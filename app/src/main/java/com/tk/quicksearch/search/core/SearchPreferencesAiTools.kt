@@ -1,6 +1,6 @@
 package com.tk.quicksearch.search.core
 
-import android.widget.Toast
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import com.tk.quicksearch.R
 import com.tk.quicksearch.overlay.OverlayModeController
 import com.tk.quicksearch.search.apps.IconPackService
@@ -14,7 +14,7 @@ import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderRegistry
 import com.tk.quicksearch.tools.aiSearch.LlmModelCatalogCache
 import com.tk.quicksearch.tools.aiSearch.LlmTextModel
 import com.tk.quicksearch.tools.aiSearch.resolveModelSelectionOrDefault
-import com.tk.quicksearch.settings.settingsDetailScreen.AiBackedToolConfigId
+import com.tk.quicksearch.settings.toolsSettings.AiBackedToolConfigId
 import com.tk.quicksearch.shared.util.isLowRamDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -81,7 +81,8 @@ internal fun SearchPreferencesDelegate.setAiBackedToolSettings(
     ) {
         scope.launch(Dispatchers.IO) {
             val normalizedModelId = modelId.trim()
-            if (normalizedModelId.isBlank()) return@launch
+            // Weather uses Open-Meteo, so it saves without a model (and without an API key).
+            if (normalizedModelId.isBlank() && toolId != AiBackedToolConfigId.WEATHER) return@launch
             when (toolId) {
                 AiBackedToolConfigId.CURRENCY_CONVERTER -> {
                     userPreferences.setCurrencyConverterProviderId(providerId)
@@ -113,16 +114,6 @@ internal fun SearchPreferencesDelegate.setAiBackedToolSettings(
                     userPreferences.setDictionaryAdvancedPayload(advancedPayload, advancedPayloadEnabled)
                 }
                 AiBackedToolConfigId.WEATHER -> {
-                    userPreferences.setWeatherProviderId(providerId)
-                    userPreferences.setWeatherModel(normalizedModelId)
-                    userPreferences.setWeatherGroundingEnabled(true)
-                    if (userPreferences.getWeatherThinkingOverride() != null ||
-                        thinkingEnabled != userPreferences.isLlmThinkingEnabled(providerId)
-                    ) {
-                        userPreferences.setWeatherThinkingEnabled(thinkingEnabled)
-                    }
-                    userPreferences.setWeatherAdvancedPayload(advancedPayload, advancedPayloadEnabled)
-                    userPreferences.setWeatherSystemPrompt(systemPrompt)
                     userPreferences.setWeatherLocation(location)
                     userPreferences.setWeatherTemperatureUnit(temperatureUnit)
                     userPreferences.setWeatherWindSpeedUnit(windSpeedUnit)
@@ -195,7 +186,7 @@ internal fun SearchPreferencesDelegate.refreshAvailableLlmModels() {
                                 if (apiKey.isNullOrBlank()) {
                                     Result.success(emptyList())
                                 } else {
-                                    fetchAvailableModels(providerId, apiKey)
+                                    fetchAvailableModels(providerId, apiKey, LlmModelCatalogCache.SETTINGS_MAX_AGE_MS)
                                 }
                             }
                         }.mapValues { (_, deferred) -> deferred.await() }
@@ -232,8 +223,9 @@ internal fun SearchPreferencesDelegate.refreshAvailableLlmModels() {
                     }
                 }
             }
+            val currentCustomTools = userPreferences.getCustomTools()
             val refreshedCustomTools =
-                userPreferences.getCustomTools().map { tool ->
+                currentCustomTools.map { tool ->
                     val models = results[tool.providerId]?.getOrNull() ?: return@map tool
                     if (tool.modelId.isNotBlank() && models.none { it.id == tool.modelId }) {
                         tool.copy(modelId = "")
@@ -241,7 +233,9 @@ internal fun SearchPreferencesDelegate.refreshAvailableLlmModels() {
                         tool
                     }
                 }
-            userPreferences.setCustomTools(refreshedCustomTools)
+            if (refreshedCustomTools != currentCustomTools) {
+                userPreferences.setCustomTools(refreshedCustomTools)
+            }
             var activeModels: List<LlmTextModel> = emptyList()
             updateFeatureState {
                 // A failed fetch keeps the previously cached catalog instead of blanking it.
@@ -271,22 +265,19 @@ internal suspend fun SearchPreferencesDelegate.showCustomProviderModelsError(err
         val app = applicationProvider()
         val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
         withContext(Dispatchers.Main) {
-            Toast.makeText(
-                app,
-                app.getString(R.string.custom_provider_models_load_failed, detail),
-                Toast.LENGTH_LONG,
-            ).show()
+            AppMessages.show(app, app.getString(R.string.custom_provider_models_load_failed, detail), long = true)
         }
     }
 
 internal suspend fun SearchPreferencesDelegate.fetchAvailableModels(
         providerId: AiSearchLlmProviderId,
         apiKey: String,
+        maxAgeMs: Long = 0L,
     ): Result<List<LlmTextModel>> {
         val provider = AiSearchLlmProviderRegistry.get(providerId, applicationProvider())
-        return provider
-            .fetchAvailableTextModels(apiKey.trim(), applicationProvider())
-            .onSuccess { LlmModelCatalogCache.put(applicationProvider(), providerId, it) }
+        return LlmModelCatalogCache.fetchIfNeeded(applicationProvider(), providerId, maxAgeMs) {
+            provider.fetchAvailableTextModels(apiKey.trim(), applicationProvider())
+        }
     }
 
 internal fun SearchPreferencesDelegate.updateBooleanPreference(

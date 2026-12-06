@@ -1,11 +1,13 @@
 package com.tk.quicksearch.widgets.mediaControlsWidget
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -16,7 +18,6 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -45,7 +46,7 @@ import com.tk.quicksearch.R
 import com.tk.quicksearch.media.AppSeekAction
 import com.tk.quicksearch.media.AppSeekActions
 import com.tk.quicksearch.media.MediaCommand
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.CenteredOnCardNudge
+import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.widgets.customButtonsWidget.CustomButtonsWidgetMediaAction
 import com.tk.quicksearch.widgets.utils.WidgetBitmapUtils
 import com.tk.quicksearch.widgets.utils.WidgetLayoutUtils
@@ -57,39 +58,67 @@ import kotlin.math.roundToInt
 
 /** Sizes mirror the At a Glance Now Playing row so the widget reads as the same component. */
 internal object MediaControlsWidgetDimens {
-    /** Spans the title and controls rows, so the art sits the same inset from the card on all sides. */
-    val ALBUM_ART_SIZE = 82.dp
+    /** Beside the title and artist; one touch target tall so the card keeps room above and below. */
+    val ALBUM_ART_SIZE = DesignTokens.MinTouchTarget
+
+    /** Art in the single-row layout, which a launcher row too short for the stacked one gets. */
+    val COMPACT_ALBUM_ART_SIZE = DesignTokens.SpacingHuge
     private val MIN_ALBUM_ART_CORNER_RADIUS = 4.dp
-    val CONTROL_BUTTON_SIZE = 54.dp
+    val CONTROL_BUTTON_SIZE = DesignTokens.MinTouchTarget
     val CONTROL_ICON_SIZE = 25.dp
     val SECONDARY_CONTROL_ICON_SIZE = 22.dp
     val PROMINENT_CIRCLE_SIZE = 40.dp
-    val TITLE_ROW_HEIGHT = 28.dp
-    val TITLE_FONT_SIZE = 17.sp
+    val TITLE_ROW_HEIGHT = DesignTokens.MinTouchTarget
+    val TITLE_FONT_SIZE = 15.sp
+    val SUBTITLE_FONT_SIZE = 13.sp
     val ART_PLACEHOLDER_ICON_SIZE = 24.dp
-    val CONTENT_PADDING_HORIZONTAL = 14.dp
-    val CONTENT_PADDING_VERTICAL = 14.dp
-    val ART_SPACING = 14.dp
-    val INNER_CONTROL_SPACING = 10.dp
+    val CONTENT_PADDING_HORIZONTAL = DesignTokens.SpacingMedium
+    val ART_SPACING = DesignTokens.SpacingMedium
+    val CONTROL_SPACING = DesignTokens.SpacingXSmall
     val PROMINENT_CIRCLE_STROKE = 1.dp
+    val PRIMARY_CONTROLS_WIDTH = CONTROL_BUTTON_SIZE * 3 + CONTROL_SPACING * 2
+    val ALL_CONTROLS_WIDTH = CONTROL_BUTTON_SIZE * 5 + CONTROL_SPACING * 4
 
-    /** How far the title/controls column starts from the card content's start edge. */
-    val COLUMN_LEADING_OFFSET = ALBUM_ART_SIZE + ART_SPACING
-    /** Card height: fits one home-screen row, and stays this compact in taller cells. */
-    const val HEIGHT_DP = 110f
+    /** The stacked layout: the art with its title and artist above the controls. */
+    val STACKED_CONTENT_HEIGHT = ALBUM_ART_SIZE + CONTROL_BUTTON_SIZE
+
+    /** Transparent touch area below the control circles, which reads as part of the bottom margin. */
+    val CONTROL_TOUCH_INSET = (CONTROL_BUTTON_SIZE - PROMINENT_CIRCLE_SIZE) / 2
 
     /**
-     * Art corners concentric with the card's: the card radius minus the art's inset (equal on the
-     * top, bottom and start edges), so both curves share a center and the gap stays even.
+     * Top padding for the stacked layout: the spare height split so the visible gaps above the art
+     * and below the control circles come out equal.
      */
-    fun albumArtCornerRadius(widgetCornerRadiusDp: Float): Dp =
+    fun stackedTopPadding(height: Dp): Dp =
+        ((height - STACKED_CONTENT_HEIGHT + CONTROL_TOUCH_INSET) / 2)
+            .coerceIn(0.dp, (height - STACKED_CONTENT_HEIGHT).coerceAtLeast(0.dp))
+
+    fun horizontalPadding(width: Dp): Dp =
+        ((width - ALL_CONTROLS_WIDTH) / 2)
+            .coerceIn(DesignTokens.SpacingXSmall, CONTENT_PADDING_HORIZONTAL)
+
+    fun canFitExtraControls(contentWidth: Dp): Boolean = contentWidth >= ALL_CONTROLS_WIDTH
+
+    /** Card height: the stacked content with 8dp above and below; stays this compact in taller cells. */
+    const val HEIGHT_DP = 120f
+
+    /** Keep album artwork rounded in proportion to the widget surface. */
+    fun albumArtCornerRadius(
+        widgetCornerRadiusDp: Float,
+        artSize: Dp,
+    ): Dp =
         (widgetCornerRadiusDp.dp - CONTENT_PADDING_HORIZONTAL)
-            .coerceIn(MIN_ALBUM_ART_CORNER_RADIUS, ALBUM_ART_SIZE / 2)
+            .coerceIn(MIN_ALBUM_ART_CORNER_RADIUS, artSize / 2)
 }
 
 class MediaControlsWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode: SizeMode = SizeMode.Exact
+
+    companion object {
+        /** Drawn at until the host reports the placed widget's size. */
+        val DEFAULT_SIZE = DpSize(WidgetLayoutUtils.DEFAULT_WIDTH_DP.dp, MediaControlsWidgetDimens.HEIGHT_DP.dp)
+    }
 
     override suspend fun provideGlance(
         context: Context,
@@ -107,7 +136,9 @@ class MediaControlsWidget : GlanceAppWidget() {
         val storedConfig = prefs.toWidgetPreferences(context).enforceVariantConstraints(WidgetVariant.MEDIA_CONTROLS)
         // Before the first save the state is empty; start dark like the configure screen does.
         val config = if (prefs.asMap().isEmpty()) storedConfig.copy(theme = WidgetTheme.DARK) else storedConfig
-        val colors = config.mediaControlsColors()
+        val isSystemDark =
+            (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val colors = config.mediaControlsColors(context, isSystemDark)
         val media = readMediaControlsSnapshot(context)
         val size = LocalSize.current
         val widthDp = WidgetLayoutUtils.resolveOr(size.width, WidgetLayoutUtils.DEFAULT_WIDTH_DP.dp)
@@ -133,6 +164,9 @@ class MediaControlsWidget : GlanceAppWidget() {
                 null
             }
 
+        val horizontalPadding = MediaControlsWidgetDimens.horizontalPadding(widthDp)
+        val stackHeader = heightDp >= MediaControlsWidgetDimens.STACKED_CONTENT_HEIGHT
+        val artSize = if (stackHeader) MediaControlsWidgetDimens.ALBUM_ART_SIZE else MediaControlsWidgetDimens.COMPACT_ALBUM_ART_SIZE
         Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Box(
                 modifier =
@@ -141,17 +175,20 @@ class MediaControlsWidget : GlanceAppWidget() {
                         .height(heightDp)
                         .then(backgroundBitmap?.let { GlanceModifier.background(ImageProvider(it)) } ?: GlanceModifier)
                         .padding(
-                            horizontal = MediaControlsWidgetDimens.CONTENT_PADDING_HORIZONTAL,
-                            vertical = MediaControlsWidgetDimens.CONTENT_PADDING_VERTICAL,
+                            start = horizontalPadding,
+                            end = horizontalPadding,
+                            top = if (stackHeader) MediaControlsWidgetDimens.stackedTopPadding(heightDp) else 0.dp,
                         ),
-                contentAlignment = Alignment.CenterStart,
+                contentAlignment = if (stackHeader) Alignment.TopStart else Alignment.CenterStart,
             ) {
                 MediaControlsContent(
                     context = context,
-                    widthDp = widthDp,
+                    stackHeader = stackHeader,
+                    contentWidth = widthDp - horizontalPadding * 2,
                     media = media,
                     colors = colors,
-                    artCornerRadius = MediaControlsWidgetDimens.albumArtCornerRadius(config.borderRadiusDp),
+                    artSize = artSize,
+                    artCornerRadius = MediaControlsWidgetDimens.albumArtCornerRadius(config.borderRadiusDp, artSize),
                     density = density,
                 )
             }
@@ -162,50 +199,90 @@ class MediaControlsWidget : GlanceAppWidget() {
 @Composable
 private fun MediaControlsContent(
     context: Context,
-    widthDp: Dp,
+    stackHeader: Boolean,
+    contentWidth: Dp,
     media: MediaControlsSnapshot,
     colors: MediaControlsColors,
+    artSize: Dp,
     artCornerRadius: Dp,
     density: Float,
 ) {
-    // Opening the player goes through an activity: only a foreground app may start another app's
-    // activity, which a widget broadcast callback is not.
+    if (stackHeader) {
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+            MediaControlsHeader(context, media, colors, artSize, artCornerRadius, density, GlanceModifier.fillMaxWidth())
+            TransportRow(
+                context,
+                MediaControlsWidgetDimens.canFitExtraControls(contentWidth),
+                media,
+                colors,
+                modifier = GlanceModifier.fillMaxWidth(),
+            )
+        }
+    } else {
+        val transportWidth = contentWidth - MediaControlsWidgetDimens.TITLE_ROW_HEIGHT
+        val showExtraControls = MediaControlsWidgetDimens.canFitExtraControls(transportWidth)
+        val minimumTransportWidth = if (showExtraControls) {
+            MediaControlsWidgetDimens.ALL_CONTROLS_WIDTH
+        } else {
+            MediaControlsWidgetDimens.PRIMARY_CONTROLS_WIDTH
+        }
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (transportWidth >= minimumTransportWidth) {
+                MediaControlsHeader(context, media, colors, artSize, artCornerRadius, density, GlanceModifier.defaultWeight())
+            }
+            TransportRow(
+                context,
+                showExtraControls,
+                media,
+                colors,
+                modifier = GlanceModifier.width(minimumTransportWidth.coerceAtMost(contentWidth)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MediaControlsHeader(
+    context: Context,
+    media: MediaControlsSnapshot,
+    colors: MediaControlsColors,
+    artSize: Dp,
+    artCornerRadius: Dp,
+    density: Float,
+    modifier: GlanceModifier,
+) {
+    // Opening the player goes through an activity because the widget callback runs in the background.
     val openAction =
         if (media.hasSession || !media.hasAccess) {
             actionStartActivity(MediaControlsOpenPlayerActivity.createIntent(context))
         } else {
             null
         }
-    val contentColor = ColorProvider(colors.content)
-
+    val title = when {
+        media.title != null -> media.title
+        !media.hasAccess -> context.getString(R.string.widget_media_controls_grant_access)
+        else -> context.getString(R.string.widget_media_controls_nothing_playing)
+    }
     Row(
-        modifier = GlanceModifier.fillMaxWidth(),
+        modifier = modifier.height(artSize.coerceAtLeast(MediaControlsWidgetDimens.TITLE_ROW_HEIGHT))
+            .then(openAction?.let { GlanceModifier.clickable(it) } ?: GlanceModifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(media, colors, artCornerRadius, density, openAction)
+        AlbumArt(media, colors, artSize, artCornerRadius, density)
         Spacer(modifier = GlanceModifier.width(MediaControlsWidgetDimens.ART_SPACING))
         Column(modifier = GlanceModifier.defaultWeight()) {
-            val title =
-                when {
-                    media.title != null -> media.title
-                    !media.hasAccess -> context.getString(R.string.widget_media_controls_grant_access)
-                    else -> context.getString(R.string.widget_media_controls_nothing_playing)
-                }
-            Box(
-                modifier =
-                    GlanceModifier
-                        .fillMaxWidth()
-                        .height(MediaControlsWidgetDimens.TITLE_ROW_HEIGHT)
-                        .then(openAction?.let { GlanceModifier.clickable(it, rippleOverride = android.R.color.transparent) } ?: GlanceModifier),
-                contentAlignment = Alignment.CenterStart,
-            ) {
+            Text(
+                text = title,
+                style = TextStyle(color = ColorProvider(colors.content), fontSize = MediaControlsWidgetDimens.TITLE_FONT_SIZE),
+                maxLines = 1,
+            )
+            media.subtitle?.let { subtitle ->
                 Text(
-                    text = title,
-                    style = TextStyle(color = contentColor, fontSize = MediaControlsWidgetDimens.TITLE_FONT_SIZE),
+                    text = subtitle,
+                    style = TextStyle(color = ColorProvider(colors.subtitle), fontSize = MediaControlsWidgetDimens.SUBTITLE_FONT_SIZE),
                     maxLines = 1,
                 )
             }
-            TransportRow(context, widthDp, media, colors)
         }
     }
 }
@@ -214,30 +291,28 @@ private fun MediaControlsContent(
 private fun AlbumArt(
     media: MediaControlsSnapshot,
     colors: MediaControlsColors,
+    size: Dp,
     cornerRadius: Dp,
     density: Float,
-    openAction: Action?,
 ) {
-    val sizePx = (MediaControlsWidgetDimens.ALBUM_ART_SIZE.value * density).roundToInt().coerceAtLeast(1)
+    val sizePx = (size.value * density).roundToInt().coerceAtLeast(1)
     val art =
         media.albumArt?.let {
             roundedAlbumArt(it, sizePx, cornerRadius.value * density)
         }
-    val clickModifier =
-        openAction?.let { GlanceModifier.clickable(it, rippleOverride = android.R.color.transparent) } ?: GlanceModifier
     if (art != null) {
         Image(
             provider = ImageProvider(art),
             contentDescription = null,
-            modifier = GlanceModifier.size(MediaControlsWidgetDimens.ALBUM_ART_SIZE).then(clickModifier),
+            modifier = GlanceModifier.size(size),
         )
     } else {
         Box(
-            modifier = GlanceModifier.size(MediaControlsWidgetDimens.ALBUM_ART_SIZE).then(clickModifier),
+            modifier = GlanceModifier.size(size),
             contentAlignment = Alignment.Center,
         ) {
             ShapeImage(
-                size = MediaControlsWidgetDimens.ALBUM_ART_SIZE,
+                size = size,
                 cornerRadius = cornerRadius,
                 fill = colors.artPlaceholder,
                 density = density,
@@ -292,9 +367,10 @@ private fun seekControl(
 @Composable
 private fun TransportRow(
     context: Context,
-    widthDp: Dp,
+    showExtraControls: Boolean,
     media: MediaControlsSnapshot,
     colors: MediaControlsColors,
+    modifier: GlanceModifier,
 ) {
     val appSeek = media.appSeek
     val outerBack: Control?
@@ -340,42 +416,23 @@ private fun TransportRow(
             else -> R.drawable.ic_media_controls_play
         }
 
-    val hasOuterControls = outerBack != null || outerForward != null
     Row(
-        modifier = GlanceModifier.fillMaxWidth(),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (hasOuterControls) {
-            Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
-                outerBack?.let { ControlButton(context, colors, it, ControlStyle.PLAIN) }
-            }
-        } else {
-            // The group alone would sit right of the card's center, since this column starts
-            // after the album art; RemoteViews cannot offset, so pad it onto the card's center.
-            val groupCount = 1 + listOfNotNull(innerBack, innerForward).size
-            val groupWidth =
-                MediaControlsWidgetDimens.PROMINENT_CIRCLE_SIZE * groupCount +
-                    MediaControlsWidgetDimens.INNER_CONTROL_SPACING * (groupCount - 1)
-            val columnWidth =
-                widthDp - MediaControlsWidgetDimens.CONTENT_PADDING_HORIZONTAL * 2 - MediaControlsWidgetDimens.COLUMN_LEADING_OFFSET
-            val startPadding =
-                ((columnWidth - MediaControlsWidgetDimens.COLUMN_LEADING_OFFSET - groupWidth) / 2 + CenteredOnCardNudge)
-                    .coerceIn(0.dp, (columnWidth - groupWidth).coerceAtLeast(0.dp))
-            Spacer(modifier = GlanceModifier.width(startPadding))
-        }
-        innerBack?.let {
-            ControlButton(context, colors, it, ControlStyle.PROMINENT)
-            Spacer(modifier = GlanceModifier.width(MediaControlsWidgetDimens.INNER_CONTROL_SPACING))
-        }
-        ControlButton(context, colors, Control(playPauseIcon, MediaCommand.PLAY_PAUSE), ControlStyle.PLAY_PAUSE)
-        innerForward?.let {
-            Spacer(modifier = GlanceModifier.width(MediaControlsWidgetDimens.INNER_CONTROL_SPACING))
-            ControlButton(context, colors, it, ControlStyle.PROMINENT)
-        }
-        if (hasOuterControls) {
-            Box(modifier = GlanceModifier.defaultWeight(), contentAlignment = Alignment.Center) {
-                outerForward?.let { ControlButton(context, colors, it, ControlStyle.PLAIN) }
-            }
+        // Spaced like the At a Glance card's controls (RemoteViews rows have no spacedBy).
+        val controls =
+            listOfNotNull(
+                outerBack?.takeIf { showExtraControls }?.let { it to ControlStyle.PLAIN },
+                innerBack?.let { it to ControlStyle.PROMINENT },
+                Control(playPauseIcon, MediaCommand.PLAY_PAUSE) to ControlStyle.PLAY_PAUSE,
+                innerForward?.let { it to ControlStyle.PROMINENT },
+                outerForward?.takeIf { showExtraControls }?.let { it to ControlStyle.PLAIN },
+            )
+        controls.forEachIndexed { index, (control, style) ->
+            if (index > 0) Spacer(modifier = GlanceModifier.width(MediaControlsWidgetDimens.CONTROL_SPACING))
+            ControlButton(context, colors, control, style)
         }
     }
 }
@@ -387,17 +444,9 @@ private fun ControlButton(
     control: Control,
     style: ControlStyle,
 ) {
-    // Circled buttons are only as wide as their circle, and plain ones fill their weighted slot,
-    // so the outer seek icons keep room on a 4-cell-wide widget.
-    val sizeModifier =
-        if (style == ControlStyle.PLAIN) {
-            GlanceModifier.fillMaxWidth()
-        } else {
-            GlanceModifier.width(MediaControlsWidgetDimens.PROMINENT_CIRCLE_SIZE)
-        }
     Box(
         modifier =
-            sizeModifier
+            GlanceModifier.width(MediaControlsWidgetDimens.CONTROL_BUTTON_SIZE)
                 .height(MediaControlsWidgetDimens.CONTROL_BUTTON_SIZE)
                 .clickable(
                     onClick =
@@ -411,7 +460,6 @@ private fun ControlButton(
                                 actionParametersOf(CustomButtonsWidgetMediaAction.MEDIA_COMMAND_KEY to control.command.value)
                             },
                         ),
-                    rippleOverride = android.R.color.transparent,
                 ),
         contentAlignment = Alignment.Center,
     ) {

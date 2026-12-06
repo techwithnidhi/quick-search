@@ -9,6 +9,8 @@ import com.tk.quicksearch.search.core.UnifiedSectionSearchConfig
 import com.tk.quicksearch.search.models.AppInfo
 import com.tk.quicksearch.search.models.ContactInfo
 import com.tk.quicksearch.search.models.FileType
+import com.tk.quicksearch.search.models.ReminderInfo
+import java.time.LocalDate
 import com.tk.quicksearch.search.utils.RecentResultRankingUtils
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -145,6 +147,96 @@ class SecondarySearchOrchestratorTest {
         assertFalse(harness.state.isSecondarySearchInProgress)
     }
 
+    @Test
+    fun `section refresh searches only that section and applies its rows`() = runTest {
+        var reminderTitle = "before"
+        val harness =
+            Harness(this) { UnifiedSearchResults(reminderResults = listOf(reminder(reminderTitle))) }
+
+        harness.search("rem")
+        advanceUntilIdle()
+        reminderTitle = "after"
+        harness.refresh(setOf(SearchSection.REMINDERS))
+        advanceUntilIdle()
+
+        val refreshConfig = harness.dataSource.configs.last()
+        assertEquals(setOf(SearchSection.REMINDERS), refreshConfig.filterValues { it.shouldSearch }.keys)
+        assertEquals(listOf("after"), harness.state.reminderResults.map { it.title })
+    }
+
+    @Test
+    fun `section refresh during a running search restarts the full search`() = runTest {
+        val harness =
+            Harness(this) {
+                delay(500)
+                UnifiedSearchResults()
+            }
+
+        harness.search("rem")
+        advanceTimeBy(100)
+        harness.refresh(setOf(SearchSection.REMINDERS))
+        advanceUntilIdle()
+
+        val lastSearched = harness.dataSource.configs.last().filterValues { it.shouldSearch }.keys
+        assertTrue(lastSearched.size > 1)
+    }
+
+    @Test
+    fun `section refresh result is dropped once a newer query starts`() = runTest {
+        val harness =
+            Harness(this) { query ->
+                if (query == "rem") delay(300)
+                UnifiedSearchResults(reminderResults = listOf(reminder(query)))
+            }
+
+        harness.search("rem")
+        advanceUntilIdle()
+        harness.refresh(setOf(SearchSection.REMINDERS))
+        advanceTimeBy(100)
+        harness.search("remind")
+        advanceUntilIdle()
+
+        assertEquals(listOf("remind"), harness.state.reminderResults.map { it.title })
+    }
+
+    @Test
+    fun `changing a Files alias chip reruns the same query with the new scope after a miss`() = runTest {
+        val allFileTypes = setOf(FileType.DOCUMENTS, FileType.PICTURES)
+        val harness =
+            Harness(
+                scope = this,
+                disabledSections = allSecondarySections,
+                initialState = SearchUiState(
+                    query = "report",
+                    detectedAliasSearchSection = SearchSection.FILES,
+                    hasFilePermission = true,
+                    enabledFileTypes = allFileTypes,
+                    showFolders = true,
+                ),
+            )
+
+        harness.refreshCurrentSearch()
+        advanceUntilIdle()
+        harness.state = harness.state.copy(aliasFileTypeFilter = FileType.DOCUMENTS)
+        harness.refreshCurrentSearch()
+        advanceUntilIdle()
+        harness.state = harness.state.copy(aliasFileTypeFilter = null)
+        harness.refreshCurrentSearch()
+        advanceUntilIdle()
+
+        assertEquals(listOf("report", "report", "report"), harness.dataSource.queries)
+        assertEquals(List(3) { SearchSection.FILES }, harness.dataSource.aliasSections)
+        assertEquals(
+            listOf(allFileTypes, setOf(FileType.DOCUMENTS), allFileTypes),
+            harness.dataSource.fileTypeFilters,
+        )
+        assertEquals(listOf(true, false, true), harness.dataSource.folderVisibility)
+        assertEquals(
+            List(3) { setOf(SearchSection.FILES) },
+            harness.dataSource.configs.map { configs -> configs.filterValues { it.shouldSearch }.keys },
+        )
+    }
+
     private class Harness(
         scope: TestScope,
         disabledSections: Set<SearchSection> = emptySet(),
@@ -171,6 +263,12 @@ class SecondarySearchOrchestratorTest {
             state = state.copy(query = query)
             orchestrator.performSecondarySearches(query)
         }
+
+        fun refreshCurrentSearch() = orchestrator.refreshCurrentSearch()
+
+        fun refresh(sections: Set<SearchSection>) {
+            orchestrator.refreshSections(state.query, sections)
+        }
     }
 
     private class FakeDataSource(
@@ -178,6 +276,9 @@ class SecondarySearchOrchestratorTest {
     ) : SecondarySearchDataSource {
         val queries = mutableListOf<String>()
         val configs = mutableListOf<Map<SearchSection, UnifiedSectionSearchConfig>>()
+        val aliasSections = mutableListOf<SearchSection?>()
+        val fileTypeFilters = mutableListOf<Set<FileType>>()
+        val folderVisibility = mutableListOf<Boolean>()
 
         override suspend fun performSearch(
             query: String,
@@ -194,6 +295,9 @@ class SecondarySearchOrchestratorTest {
         ): UnifiedSearchResults {
             queries += query
             configs += sectionSearchConfig
+            aliasSections += aliasSection
+            fileTypeFilters += enabledFileTypes
+            folderVisibility += showFolders
             val results = responder(query)
             sectionSearchConfig.filterValues { it.shouldSearch }.keys.forEach { section ->
                 val result =
@@ -245,6 +349,14 @@ class SecondarySearchOrchestratorTest {
                 lookupKey = name,
                 displayName = name,
                 phoneNumbers = emptyList(),
+            )
+
+        fun reminder(title: String) =
+            ReminderInfo(
+                reminderId = title.hashCode().toLong().let { if (it <= 0L) -it + 1L else it },
+                title = title,
+                date = LocalDate.of(2030, 1, 1),
+                timeMinutes = null,
             )
 
         fun app(name: String) =

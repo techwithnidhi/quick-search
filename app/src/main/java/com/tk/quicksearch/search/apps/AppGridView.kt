@@ -1,17 +1,9 @@
 package com.tk.quicksearch.search.apps
 
-import androidx.compose.animation.AnimatedContent
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,21 +19,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.apps.notificationDots.NotificationDotsPermission
-import com.tk.quicksearch.search.apps.notificationDots.rememberNotificationDotKeys
-import com.tk.quicksearch.search.core.AppIconShape
+import com.tk.quicksearch.search.apps.notificationDots.NotificationBadges
+import com.tk.quicksearch.search.apps.notificationDots.rememberNotificationBadges
+import com.tk.quicksearch.search.apps.AppIconShape
 import com.tk.quicksearch.app.startup.StartupTrace
-import com.tk.quicksearch.search.core.AppSuggestionTabType
-import com.tk.quicksearch.search.core.StartupPhase
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.preferences.UiPreferences
 import com.tk.quicksearch.search.models.AppInfo
 import com.tk.quicksearch.search.searchScreen.PredictedSubmitTarget
-import com.tk.quicksearch.search.searchScreen.HomeHorizontalSwipe
-import com.tk.quicksearch.search.searchScreen.LocalHomeHorizontalSwipeHandler
 import com.tk.quicksearch.search.searchScreen.components.AllAppsPill
 import com.tk.quicksearch.shared.util.getAppGridColumns
 import com.tk.quicksearch.search.folders.AppFolder
@@ -49,6 +38,7 @@ import com.tk.quicksearch.search.folders.AppFolderMember
 import com.tk.quicksearch.search.folders.AppGridFolderActions
 import com.tk.quicksearch.search.folders.FolderContentsPopup
 import com.tk.quicksearch.search.folders.appFolderMemberKey
+import com.tk.quicksearch.search.folders.homeFolders
 import com.tk.quicksearch.search.folders.ResolvedAppFolder
 import com.tk.quicksearch.search.folders.resolveAppFolders
 import kotlin.math.min
@@ -67,7 +57,6 @@ fun AppGridView(
         selectedSuggestionTab: AppSuggestionTabType,
         enabledSuggestionTabs: Set<AppSuggestionTabType>,
         onSuggestionTabSelected: (AppSuggestionTabType) -> Unit,
-        hasAppResults: Boolean,
         showAllAppsButton: Boolean,
         onAppClick: (AppInfo) -> Unit,
         onAppShortcutClick: (StaticShortcut) -> Unit,
@@ -92,15 +81,14 @@ fun AppGridView(
         iconPackPackage: String? = null,
         showAppLabels: Boolean = true,
         oneHandedMode: Boolean = false,
-        isInitializing: Boolean = false,
         isOverlayPresentation: Boolean = false,
-        startupPhase: StartupPhase = StartupPhase.COMPLETE,
         predictedTarget: PredictedSubmitTarget? = null,
         suppressTopResultIndicator: Boolean = false,
         appIconShape: AppIconShape = AppIconShape.DEFAULT,
         themedIconsEnabled: Boolean = true,
         showWallpaperBackground: Boolean = false,
         notificationDotsEnabled: Boolean = false,
+        notificationCountsEnabled: Boolean = false,
         onGridAppeared: (() -> Unit)? = null,
         suppressSuggestionsEnterAnimation: Boolean = false,
         pinnedGridShortcuts: List<StaticShortcut> = emptyList(),
@@ -111,30 +99,26 @@ fun AppGridView(
         appFolders: List<AppFolder> = emptyList(),
         folderActions: AppGridFolderActions? = null,
 ) {
-    val notificationDotKeys = rememberNotificationDotKeys(notificationDotsEnabled)
+    val notificationBadges = rememberNotificationBadges(notificationDotsEnabled, notificationCountsEnabled)
     val context = LocalContext.current
     LaunchedEffect(notificationDotsEnabled) {
         if (notificationDotsEnabled) {
             NotificationDotsPermission.requestRebind(context)
         }
     }
-    val onHomeHorizontalSwipe = LocalHomeHorizontalSwipeHandler.current
     val pinnedTitle = stringResource(R.string.app_suggestions_tab_pinned)
     val recentsTitle = stringResource(R.string.app_suggestions_tab_recent)
     val newUpdatedTitle = stringResource(R.string.app_suggestions_tab_new_updated)
     val mostUsedTitle = stringResource(R.string.common_most_used)
-    val allAppsTitle = stringResource(R.string.settings_app_shortcuts_filter_all_apps)
     val gridColumns = getAppGridColumns(phoneColumnOverride)
     val suggestionSlotCount = (rowCount * gridColumns).coerceAtLeast(1)
-    val alphabeticalApps =
-            remember(allApps) { allApps.sortedForAllApps() }
     // Folders only live in the Pinned tab, which can't be turned off while suggestions are on.
     val pinnedFolders =
             remember(appFolders, allApps, appShortcuts, disabledShortcutIds, isSearching) {
                 if (isSearching) {
                     emptyList()
                 } else {
-                    resolveAppFolders(appFolders, allApps, appShortcuts, disabledShortcutIds)
+                    resolveAppFolders(appFolders.homeFolders(), allApps, appShortcuts, disabledShortcutIds)
                 }
             }
     // Members are unpinned when moved into a folder; hiding them here too avoids a flash of their
@@ -334,14 +318,11 @@ fun AppGridView(
                                 is AppGridEntry.Gap -> entry
                             }
                         }
-        var gapIndex = 0
         return itemsFillingGaps(
-                        ordered = placedInGridOrder,
-                        added = newEntries,
-                        isGap = { it is AppGridEntry.Gap },
-                )
-                // Renumbered so the gaps added to fill the last row get unused keys.
-                .map { if (it is AppGridEntry.Gap) AppGridEntry.Gap(pinnedGridGapKey(gapIndex++)) else it }
+                ordered = placedInGridOrder,
+                added = newEntries,
+                isGap = { it is AppGridEntry.Gap },
+        )
     }
     fun orderedPinnedEntries(pinned: List<AppInfo>, includeFolders: Boolean): List<AppGridEntry> {
         if (!includeFolders) return orderedPinnedItems(pinned, includeFolders = false)
@@ -417,43 +398,32 @@ fun AppGridView(
     val onDeletePinnedFolder: (ResolvedAppFolder) -> Unit = { folder ->
         folderActions?.onDeleteFolder?.invoke(folder.id, pinnedTabOrderKeys())
     }
+    val onMovePinnedFolderToWidgetsPanel: ((ResolvedAppFolder) -> Unit)? =
+            folderActions?.let { actions ->
+                { folder -> actions.onMoveFolderToWidgetsPanel(folder.id, pinnedTabOrderKeys()) }
+            }
     val shortcutsByPackage =
             remember(appShortcuts, disabledShortcutIds) { appShortcuts.enabledByPackage(disabledShortcutIds) }
     // Fade the suggestions grid (empty query) in when it first appears. It stays in its final
     // position throughout so nothing slides. Search results appear immediately without animation.
     val initialSuggestionsAlpha = if (suppressSuggestionsEnterAnimation) 1f else 0f
     val suggestionsAlpha = remember { Animatable(initialSuggestionsAlpha) }
+    val suggestionTabTypes = remember(suggestionTabs) { suggestionTabs.map { it.type } }
+    val tabPagerState =
+            rememberSuggestionTabPagerState(
+                    selectedSuggestionTabItem?.type,
+                    suggestionTabTypes,
+                    onSuggestionTabSelected,
+            )
     val tabSwipeModifier =
-            if (suggestionTabs.size > 1) {
-                Modifier.pointerInput(suggestionTabs, selectedSuggestionTabIndex, onHomeHorizontalSwipe) {
-                    var dragAmount = 0f
-                    detectHorizontalDragGestures(
-                            onDragStart = { dragAmount = 0f },
-                            onHorizontalDrag = { _, dragDelta ->
-                                dragAmount += dragDelta
-                            },
-                            onDragEnd = {
-                                when {
-                                    dragAmount > SuggestionTabSwipeThresholdPx &&
-                                            selectedSuggestionTabIndex > 0 ->
-                                            selectSuggestionTab(selectedSuggestionTabIndex - 1)
-                                    dragAmount > SuggestionTabSwipeThresholdPx ->
-                                            onHomeHorizontalSwipe(HomeHorizontalSwipe.RIGHT)
-                                    dragAmount < -SuggestionTabSwipeThresholdPx &&
-                                            selectedSuggestionTabIndex < suggestionTabs.lastIndex ->
-                                            selectSuggestionTab(selectedSuggestionTabIndex + 1)
-                                    dragAmount < -SuggestionTabSwipeThresholdPx ->
-                                            onHomeHorizontalSwipe(HomeHorizontalSwipe.LEFT)
-                                }
-                                dragAmount = 0f
-                            },
-                            onDragCancel = { dragAmount = 0f },
-                    )
-                }
+            if (suggestionTabs.size > 1 && !isSearching && tabPagerState != null) {
+                Modifier.suggestionTabSwipe(tabPagerState, suggestionTabTypes)
             } else {
                 Modifier
             }
-    var showAllAppsDialog by remember { mutableStateOf(false) }
+    // The pill opens the same drawer as the All Apps gesture, which lives outside the Home
+    // text-contrast theme so both use the app theme's sheet colors.
+    val allAppsDrawer = LocalAllAppsDrawerController.current
     val shouldShowAllAppsButton = showAllAppsButton && !isSearching && allApps.isNotEmpty()
     Column(
             modifier = modifier.fillMaxWidth().then(tabSwipeModifier),
@@ -475,7 +445,7 @@ fun AppGridView(
             } else if (suggestionsAlpha.value < 1f) {
                 suggestionsAlpha.animateTo(
                         targetValue = 1f,
-                        animationSpec = tween(durationMillis = SuggestionsEnterDurationMillis),
+                        animationSpec = tween(durationMillis = SuggestionsEnterDurationMillis, easing = AppMotion.EmphasizedEasing),
                 )
             }
             if (!isSearching) {
@@ -485,49 +455,30 @@ fun AppGridView(
         }
 
         if (showAppGrid) {
-            val suggestionsContentModifier = Modifier.graphicsLayer {
-                alpha = suggestionsAlpha.value
-            }
+            val suggestionsContentModifier =
+                if (isSearching) Modifier
+                else Modifier.graphicsLayer { alpha = suggestionsAlpha.value }
             Column(
                     modifier = suggestionsContentModifier,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(AppGridRowSpacing),
             ) {
                 if (suggestionTabs.size > 1) {
-                    AppSuggestionTabStrip(
-                            tabs = suggestionTabs,
-                            selectedIndex = selectedSuggestionTabIndex,
-                            onSelectedIndexChange = ::selectSuggestionTab,
-                    )
+                    if (tabPagerState != null && !isSearching) {
+                        PagerTabStrip(tabPagerState, suggestionTabs, ::selectSuggestionTab)
+                    } else {
+                        AppSuggestionTabStrip(
+                                tabs = suggestionTabs,
+                                selectedIndex = selectedSuggestionTabIndex,
+                                onSelectedIndexChange = ::selectSuggestionTab,
+                        )
+                    }
                 }
                 if (suggestionTabs.size > 1 && !isSearching) {
-                    AnimatedContent(
-                            targetState = requireNotNull(selectedSuggestionTabItem),
-                            contentKey = { it.type },
-                            transitionSpec = {
-                                val movingForward = targetState.type.ordinal > initialState.type.ordinal
-                                val stiffness = Spring.StiffnessMediumLow
-                                if (movingForward) {
-                                    slideInHorizontally(
-                                            initialOffsetX = { TabSlideOffsetPx },
-                                            animationSpec = spring(stiffness = stiffness),
-                                    ) + fadeIn() togetherWith
-                                            slideOutHorizontally(
-                                                    targetOffsetX = { -TabSlideOffsetPx },
-                                                    animationSpec = spring(stiffness = stiffness),
-                                            ) + fadeOut()
-                                } else {
-                                    slideInHorizontally(
-                                            initialOffsetX = { -TabSlideOffsetPx },
-                                            animationSpec = spring(stiffness = stiffness),
-                                    ) + fadeIn() togetherWith
-                                            slideOutHorizontally(
-                                                    targetOffsetX = { TabSlideOffsetPx },
-                                                    animationSpec = spring(stiffness = stiffness),
-                                            ) + fadeOut()
-                                }
-                            },
-                            label = "appSuggestionTabSlide",
+                    SuggestionTabPager(
+                            state = requireNotNull(tabPagerState),
+                            tabs = suggestionTabs,
+                            tabType = { it.type },
                     ) { selectedTab ->
                         val tabGridEntries =
                                 gridEntriesFor(
@@ -574,13 +525,12 @@ fun AppGridView(
                                 appIconShape = appIconShape,
                                 themedIconsEnabled = themedIconsEnabled,
                                 showWallpaperBackground = showWallpaperBackground,
-                                notificationDotKeys = notificationDotKeys,
-                                showPinnedIndicators =
-                                        AppSuggestionTabType.PINNED !in enabledSuggestionTabs,
+                                notificationBadges = notificationBadges,
                                 reorderPinnedApps = selectedTab.type == AppSuggestionTabType.PINNED,
                                 onMergeEntries = onMergePinnedEntries,
                                 onFolderClick = { openFolderId = it.id },
                                 onDeleteFolder = onDeletePinnedFolder,
+                                onMoveFolderToWidgetsPanel = onMovePinnedFolderToWidgetsPanel,
                         )
                     }
                 } else {
@@ -616,23 +566,29 @@ fun AppGridView(
                             appIconShape = appIconShape,
                             themedIconsEnabled = themedIconsEnabled,
                             showWallpaperBackground = showWallpaperBackground,
-                            notificationDotKeys = notificationDotKeys,
-                            showPinnedIndicators =
-                                    !isSearching &&
-                                            AppSuggestionTabType.PINNED !in enabledSuggestionTabs,
+                            notificationBadges = notificationBadges,
                             reorderPinnedApps =
                                     selectedSuggestionTabType == AppSuggestionTabType.PINNED,
                             onMergeEntries = onMergePinnedEntries,
                             onFolderClick = { openFolderId = it.id },
                             onDeleteFolder = onDeletePinnedFolder,
+                            onMoveFolderToWidgetsPanel = onMovePinnedFolderToWidgetsPanel,
                     )
                 }
                 if (shouldShowAllAppsButton) {
-                    AllAppsPill(onClick = { showAllAppsDialog = true })
+                    AllAppsPill(
+                        onClick = allAppsDrawer::open,
+                        showWallpaperBackground = showWallpaperBackground,
+                        aboveBottomSearchBar = oneHandedMode,
+                )
                 }
             }
         } else if (shouldShowAllAppsButton) {
-            AllAppsPill(onClick = { showAllAppsDialog = true })
+            AllAppsPill(
+                        onClick = allAppsDrawer::open,
+                        showWallpaperBackground = showWallpaperBackground,
+                        aboveBottomSearchBar = oneHandedMode,
+                )
         }
     }
 
@@ -713,7 +669,7 @@ fun AppGridView(
                     suppressTopResultIndicator = true,
                     appIconShape = appIconShape,
                     themedIconsEnabled = themedIconsEnabled,
-                    notificationDotKeys = notificationDotKeys,
+                    notificationBadges = notificationBadges,
                     reorderPinnedApps = true,
                     // Dropping a member on the popup's remove zone takes it out of the folder.
                     // The popup stays open unless that empties the folder.
@@ -734,36 +690,5 @@ fun AppGridView(
                             ),
             )
         }
-    }
-
-    if (showAllAppsDialog) {
-        AllAppsDrawer(
-                title = allAppsTitle,
-                apps = alphabeticalApps,
-                onDismiss = { showAllAppsDialog = false },
-                onAppClick = { app ->
-                    showAllAppsDialog = false
-                    onAppClick(app)
-                },
-                onAppShortcutClick = onAppShortcutClick,
-                onAppInfoClick = onAppInfoClick,
-                onUninstallClick = onUninstallClick,
-                onHideApp = onHideAppIncludingFolders,
-                onDisableAppShortcut = onDisableAppShortcut,
-                onPinApp = onPinApp,
-                onUnpinApp = onUnpinAppIncludingFolders,
-                onNicknameClick = onNicknameClick,
-                onTriggerClick = onTriggerClick,
-                onOpenInSplitScreen = onOpenInSplitScreen,
-                getAppNickname = getAppNickname,
-                getAppTrigger = getAppTrigger,
-                pinnedPackageNames = effectivePinnedPackageNames,
-                shortcutsByPackage = shortcutsByPackage,
-                phoneColumnOverride = phoneColumnOverride,
-                appIconSizeStep = appIconSizeStep,
-                iconPackPackage = iconPackPackage,
-                appIconShape = appIconShape,
-                notificationDotKeys = notificationDotKeys,
-        )
     }
 }

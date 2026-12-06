@@ -4,11 +4,6 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Color as AndroidColor
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.os.Build
@@ -31,8 +26,10 @@ import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -55,12 +52,6 @@ private val appIconCacheEpoch = MutableStateFlow(0L)
 private val packageIconEpochs = MutableStateFlow<Map<String, Long>>(emptyMap())
 
 /**
- * Zoom factor when rasterizing adaptive icons for a circular mask. Keep this slightly above 1.0
- * so circular icons look full, but avoid excessive zoom that can clip edge glyphs on some apps.
- */
-private const val CircularAdaptiveIconContentScale = 1.42f
-
-/**
  * App icons are rendered at a small on-screen size. Keeping an APK's original icon bitmap can
  * exceed the hardware canvas texture limit on some devices, causing Compose to crash while it
  * records the draw pass.
@@ -73,6 +64,30 @@ private const val MaxAppIconBitmapSize = 512
  * [AppIconCache] and long lists like the all apps dialog don't reload while scrolling. Smaller
  * steps keep the default size so the 64dp surfaces elsewhere stay sharp.
  */
+private val iconPreferencesLock = Any()
+
+// Keyed by application context so a new Application (tests) never reads through a stale one.
+@Volatile
+private var sharedIconPreferences: SharedIconPreferences? = null
+
+/**
+ * Process-wide preferences reader for icon composables. The reads stay live (no cached values), so
+ * themed-icon, size, mask, and override changes are still picked up on the next recomposition.
+ */
+internal fun iconPreferences(context: Context): UserAppPreferences {
+    val appContext = context.applicationContext
+    sharedIconPreferences?.takeIf { it.context === appContext }?.let { return it.preferences }
+    return synchronized(iconPreferencesLock) {
+        sharedIconPreferences?.takeIf { it.context === appContext }?.preferences
+            ?: UserAppPreferences(appContext).also { sharedIconPreferences = SharedIconPreferences(appContext, it) }
+    }
+}
+
+private class SharedIconPreferences(
+    val context: Context,
+    val preferences: UserAppPreferences,
+)
+
 private fun appIconBitmapSize(
     context: Context,
     userPreferences: UserAppPreferences,
@@ -111,12 +126,22 @@ private object AppIconCache {
             }
         }
 
+    // Full keys include global and per-package epochs, profile, and rendering options.
+    private val misses = LruCache<String, Boolean>(256)
+
+    fun isKnownMiss(cacheKey: String): Boolean = misses.get(cacheKey) == true
+
+    fun recordMiss(cacheKey: String) {
+        misses.put(cacheKey, true)
+    }
+
     fun get(cacheKey: String): AppIconEntry? = cache.get(cacheKey)
 
     fun put(
         cacheKey: String,
         entry: AppIconEntry,
     ) {
+        misses.remove(cacheKey)
         cache.put(cacheKey, entry)
     }
 
@@ -126,11 +151,15 @@ private object AppIconCache {
 
     fun clear() {
         cache.evictAll()
+        misses.evictAll()
     }
 
     private fun imageBitmapByteCount(bitmap: ImageBitmap): Long =
         bitmap.width.toLong() * bitmap.height.toLong() * BYTES_PER_PIXEL
 }
+
+/** Bumped whenever an icon pack or per-app icon change means every drawn icon must be reloaded. */
+val appIconCacheVersion: StateFlow<Long> get() = appIconCacheEpoch
 
 fun invalidateAppIconCache() {
     AppIconCache.clear()
@@ -183,14 +212,17 @@ fun rememberAppIcon(
     val request = AppIconKeyParams(packageName, iconPackPackage, userHandleId, forceCircularMask, includeArchived)
     val context = LocalContext.current
     val densityDpi = context.resources.displayMetrics.densityDpi
-    // One instance per icon; building UserAppPreferences on every recomposition showed up in typing profiles.
-    val userPreferences = remember(context) { UserAppPreferences(context.applicationContext) }
+    // Shared by every icon: building UserAppPreferences per recomposition showed up in typing profiles,
+    // and one instance per icon kept a set of preference wrappers alive for each visible row.
+    val userPreferences = iconPreferences(context)
     val maskUnsupportedIconPackIcons =
         if (iconPackPackage == null) false
         else userPreferences.isIconPackUnsupportedIconMaskEnabled()
     val iconOverride = userPreferences.getAppIconOverride(packageName)
     val bitmapSize = appIconBitmapSize(context, userPreferences)
     val includeMonochrome = userPreferences.isThemedIconsEnabled()
+    val cornerPercent = rememberAppIconCornerPercent()
+    val maskCornerPercent = if (forceCircularMask) cornerPercent else null
     val cacheEpoch by appIconCacheEpoch.collectAsState()
     val packageEpochFlow =
         remember(request.packageName) {
@@ -207,7 +239,7 @@ fun rememberAppIcon(
             bitmapSize = bitmapSize,
             cacheEpoch = cacheEpoch,
             packageEpoch = packageEpoch,
-            forceCircularMask = forceCircularMask,
+            maskCornerPercent = maskCornerPercent,
             includeArchived = includeArchived,
             includeMonochrome = monochrome,
         )
@@ -215,14 +247,13 @@ fun rememberAppIcon(
     val cachedInitial = AppIconCache.get(cacheKey)
     // Toggling themed icons switches cache keys; the other variant keeps the icon on screen
     // instead of a placeholder, and already holds everything the non-themed variant needs.
-    val alternateKey = cacheKeyFor(!includeMonochrome)
+    // Only a cache miss needs the other variant, so a cached icon builds a single key per recomposition.
+    val alternateKey = if (cachedInitial == null) cacheKeyFor(!includeMonochrome) else null
     val alternateEntry =
-        if (cachedInitial == null) {
-            AppIconCache.get(alternateKey)?.let { entry ->
+        alternateKey?.let { key ->
+            AppIconCache.get(key)?.let { entry ->
                 if (includeMonochrome) entry else entry.copy(monochromeData = null)
             }
-        } else {
-            null
         }
 
     val iconState =
@@ -250,6 +281,11 @@ fun rememberAppIcon(
                 return@produceState
             }
 
+            if (AppIconCache.isKnownMiss(cacheKey)) {
+                value = AppIconResult(null, false)
+                return@produceState
+            }
+
             val entry =
                 withContext(Dispatchers.IO) {
                     loadAppIconEntry(
@@ -260,15 +296,18 @@ fun rememberAppIcon(
                         userHandleId = request.userHandleId,
                         densityDpi = densityDpi,
                         targetSize = bitmapSize,
-                        forceCircularMask = request.forceCircularMask,
+                        maskCornerPercent = maskCornerPercent,
                         includeArchived = request.includeArchived,
                         includeMonochrome = includeMonochrome,
+                        onMissingPackage = { AppIconCache.recordMiss(cacheKey) },
                     )
                 }
 
             if (entry != null) {
                 AppIconCache.put(cacheKey, entry)
                 value = entry.toResult()
+            } else {
+                value = AppIconResult(null, false)
             }
         }
 
@@ -293,9 +332,10 @@ private fun loadAppIconEntry(
     userHandleId: Int?,
     densityDpi: Int,
     targetSize: Int,
-    forceCircularMask: Boolean,
+    maskCornerPercent: Int?,
     includeArchived: Boolean = true,
     includeMonochrome: Boolean = false,
+    onMissingPackage: (() -> Unit)? = null,
 ): AppIconEntry? {
     val iconPackBitmap =
         iconOverride?.takeUnless { it.useSystemDefault }?.let { override ->
@@ -303,6 +343,7 @@ private fun loadAppIconEntry(
                 context = context,
                 iconPackPackage = requireNotNull(override.iconPackPackage),
                 drawableName = requireNotNull(override.drawableName),
+                maxSize = targetSize,
             )
         } ?: iconPackPackage?.takeUnless { iconOverride?.useSystemDefault == true }?.let { pack ->
             IconPackManager.loadIconBitmap(
@@ -313,6 +354,7 @@ private fun loadAppIconEntry(
                     userHandleId?.let { handleId ->
                         { loadWorkProfileActivityIcon(context, packageName, handleId, densityDpi) }
                     },
+                maxSize = targetSize,
             )
         }
 
@@ -327,7 +369,7 @@ private fun loadAppIconEntry(
                     icon = boundedIcon.asAndroidBitmap(),
                     userHandleId = userHandleId,
                     isLegacy = false,
-                    applyCircleMask = forceCircularMask,
+                    maskCornerPercent = maskCornerPercent,
                 )
             }
         }
@@ -338,7 +380,7 @@ private fun loadAppIconEntry(
                 userHandleId = userHandleId,
                 densityDpi = densityDpi,
                 targetSize = targetSize,
-                forceCircularMask = forceCircularMask,
+                maskCornerPercent = maskCornerPercent,
             )
         else ->
             loadSystemAppIcon(
@@ -346,9 +388,10 @@ private fun loadAppIconEntry(
                 packageName = packageName,
                 densityDpi = densityDpi,
                 targetSize = targetSize,
-                forceCircularMask = forceCircularMask,
+                maskCornerPercent = maskCornerPercent,
                 includeArchived = includeArchived,
                 includeMonochrome = includeMonochrome,
+                onMissingPackage = onMissingPackage,
             )
     }
 }
@@ -366,34 +409,22 @@ private fun ImageBitmap.boundedTo(targetSize: Int): ImageBitmap {
 }
 
 /**
- * Builds a work profile icon entry: [icon] is circle-cropped first when [applyCircleMask] is set,
- * then the work badge is drawn on top so it sits in the corner outside the circle.
+ * Builds a work profile icon entry: [icon] is mask-cropped first when [maskCornerPercent] is set,
+ * then the work badge is drawn on top so it sits in the corner outside the mask.
  */
 private fun workProfileIconEntry(
     context: Context,
     icon: Bitmap,
     userHandleId: Int,
     isLegacy: Boolean,
-    applyCircleMask: Boolean,
+    maskCornerPercent: Int?,
 ): AppIconEntry {
-    val shaped = if (applyCircleMask) icon.circleCropped() else icon
+    val shaped = maskCornerPercent?.let { icon.maskCropped(it) } ?: icon
     return AppIconEntry(
         bitmap = addWorkProfileBadge(context, shaped, userHandleId).asImageBitmap(),
-        isLegacy = isLegacy && !applyCircleMask,
+        isLegacy = isLegacy && maskCornerPercent == null,
         hasProfileBadge = true,
     )
-}
-
-private fun Bitmap.circleCropped(): Bitmap {
-    val size = maxOf(width, height)
-    val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(output)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val radius = size / 2f
-    canvas.drawCircle(radius, radius, radius, paint)
-    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-    canvas.drawBitmap(this, (size - width) / 2f, (size - height) / 2f, paint)
-    return output
 }
 
 private fun addWorkProfileBadge(
@@ -419,9 +450,10 @@ private fun loadSystemAppIcon(
     packageName: String,
     densityDpi: Int,
     targetSize: Int,
-    forceCircularMask: Boolean,
+    maskCornerPercent: Int?,
     includeArchived: Boolean,
     includeMonochrome: Boolean,
+    onMissingPackage: (() -> Unit)? = null,
 ): AppIconEntry? =
     runCatching {
         // Prefer the launcher activity's icon: apps with switchable icons (Telegram, Reddit,
@@ -436,7 +468,7 @@ private fun loadSystemAppIcon(
                 adaptiveToBitmap(
                     drawable = drawable,
                     targetSize = targetSize,
-                    forceCircularMask = forceCircularMask,
+                    maskCornerPercent = maskCornerPercent,
                 ).asImageBitmap()
             // Only themed icons draw the monochrome layer, so skip rasterizing it otherwise.
             val monochromeData = if (includeMonochrome && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -446,6 +478,10 @@ private fun loadSystemAppIcon(
         } else {
             val bitmap = drawable.toBoundedBitmap(targetSize).asImageBitmap()
             AppIconEntry(bitmap, isLegacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.O)
+        }
+    }.onFailure { error ->
+        if (error is android.content.pm.PackageManager.NameNotFoundException) {
+            onMissingPackage?.invoke()
         }
     }.getOrNull()
 
@@ -474,9 +510,9 @@ private fun loadWorkProfileBadgedIcon(
     userHandleId: Int,
     densityDpi: Int,
     targetSize: Int,
-    forceCircularMask: Boolean,
+    maskCornerPercent: Int?,
 ): AppIconEntry? {
-    // Load the unbadged icon so the circle mask is applied before the work badge is drawn.
+    // Load the unbadged icon so the mask is applied before the work badge is drawn.
     val drawable = loadWorkProfileActivityIcon(context, packageName, userHandleId, densityDpi) ?: return null
     return runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
@@ -486,11 +522,11 @@ private fun loadWorkProfileBadgedIcon(
                     adaptiveToBitmap(
                         drawable = drawable,
                         targetSize = targetSize,
-                        forceCircularMask = forceCircularMask,
+                        maskCornerPercent = maskCornerPercent,
                     ),
                 userHandleId = userHandleId,
                 isLegacy = false,
-                applyCircleMask = false,
+                maskCornerPercent = null,
             )
         } else {
             workProfileIconEntry(
@@ -498,7 +534,7 @@ private fun loadWorkProfileBadgedIcon(
                 icon = drawable.toBoundedBitmap(targetSize),
                 userHandleId = userHandleId,
                 isLegacy = true,
-                applyCircleMask = forceCircularMask,
+                maskCornerPercent = maskCornerPercent,
             )
         }
     }.getOrNull()
@@ -520,48 +556,6 @@ private fun loadWorkProfileActivityIcon(
     return runCatching {
         launcherApps.getActivityList(packageName, userHandle).firstOrNull()?.getIcon(densityDpi)
     }.getOrNull()
-}
-
-@RequiresApi(Build.VERSION_CODES.O)
-private fun adaptiveToBitmap(
-    drawable: AdaptiveIconDrawable,
-    targetSize: Int,
-    forceCircularMask: Boolean,
-): Bitmap {
-    if (!forceCircularMask) {
-        return drawable.toBitmap(width = targetSize, height = targetSize)
-    }
-
-    val composed = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
-    val composedCanvas = Canvas(composed)
-    drawable.background?.setBounds(0, 0, targetSize, targetSize)
-    drawable.background?.draw(composedCanvas)
-    drawable.foreground?.setBounds(0, 0, targetSize, targetSize)
-    drawable.foreground?.draw(composedCanvas)
-
-    val output = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
-    val outputCanvas = Canvas(output)
-    val paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = AndroidColor.WHITE
-        }
-    val radius = targetSize / 2f
-    outputCanvas.drawCircle(radius, radius, radius, paint)
-    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-    val matrix =
-        Matrix().apply {
-            postScale(
-                CircularAdaptiveIconContentScale,
-                CircularAdaptiveIconContentScale,
-                radius,
-                radius,
-            )
-        }
-    outputCanvas.drawBitmap(composed, matrix, paint)
-    composed.recycle()
-
-    return output
 }
 
 private fun android.graphics.drawable.Drawable.toBoundedBitmap(maxSize: Int): Bitmap {
@@ -625,13 +619,27 @@ suspend fun prefetchAppIconRequests(
     includeArchived: Boolean = true,
 ) {
     if (requests.isEmpty()) return
-    val userPreferences = UserAppPreferences(context)
+    // Preference reads and cache-key building stay off the caller's (usually main) thread too.
+    withContext(Dispatchers.IO) { prefetchAppIconRequestsOnIo(context, requests, iconPackPackage, maxCount, forceCircularMask, parallelism, includeArchived) }
+}
+
+private suspend fun prefetchAppIconRequestsOnIo(
+    context: Context,
+    requests: Collection<AppIconRequest>,
+    iconPackPackage: String?,
+    maxCount: Int,
+    forceCircularMask: Boolean,
+    parallelism: Int,
+    includeArchived: Boolean,
+): Unit = coroutineScope {
+    val userPreferences = iconPreferences(context)
     val maskUnsupportedIconPackIcons =
         if (iconPackPackage == null) false
         else userPreferences.isIconPackUnsupportedIconMaskEnabled()
     val densityDpi = context.resources.displayMetrics.densityDpi
     val bitmapSize = appIconBitmapSize(context, userPreferences)
     val includeMonochrome = userPreferences.isThemedIconsEnabled()
+    val maskCornerPercent = if (forceCircularMask) appIconCornerPercent(context) else null
 
     val requestsToLoad =
         requests
@@ -649,7 +657,7 @@ suspend fun prefetchAppIconRequests(
                         maskUnsupportedIconPackIcons = maskUnsupportedIconPackIcons,
                         userHandleId = request.userHandleId,
                         bitmapSize = bitmapSize,
-                        forceCircularMask = forceCircularMask,
+                        maskCornerPercent = maskCornerPercent,
                         includeArchived = includeArchived,
                         includeMonochrome = includeMonochrome,
                     ),
@@ -660,36 +668,34 @@ suspend fun prefetchAppIconRequests(
             .take(maxCount)
             .toList()
 
-    if (requestsToLoad.isEmpty()) return
+    if (requestsToLoad.isEmpty()) return@coroutineScope
 
-    withContext(Dispatchers.IO) {
-        requestsToLoad
-            .chunked(((requestsToLoad.size + parallelism - 1) / parallelism).coerceAtLeast(1))
-            .map { chunk ->
-                async {
-                    chunk.forEach { (request, cacheKey, iconOverride) ->
-                        ensureActive()
-                        if (AppIconCache.get(cacheKey) != null) return@forEach
-                        val entry =
-                            loadAppIconEntry(
-                                context = context,
-                                packageName = request.packageName,
-                                iconPackPackage = iconPackPackage,
-                                iconOverride = iconOverride,
-                                userHandleId = request.userHandleId,
-                                densityDpi = densityDpi,
-                                targetSize = bitmapSize,
-                                forceCircularMask = forceCircularMask,
-                                includeArchived = includeArchived,
-                                includeMonochrome = includeMonochrome,
-                            )
-                        if (entry != null) {
-                            AppIconCache.put(cacheKey, entry)
-                        }
+    requestsToLoad
+        .chunked(((requestsToLoad.size + parallelism - 1) / parallelism).coerceAtLeast(1))
+        .map { chunk ->
+            async {
+                chunk.forEach { (request, cacheKey, iconOverride) ->
+                    ensureActive()
+                    if (AppIconCache.get(cacheKey) != null) return@forEach
+                    val entry =
+                        loadAppIconEntry(
+                            context = context,
+                            packageName = request.packageName,
+                            iconPackPackage = iconPackPackage,
+                            iconOverride = iconOverride,
+                            userHandleId = request.userHandleId,
+                            densityDpi = densityDpi,
+                            targetSize = bitmapSize,
+                            maskCornerPercent = maskCornerPercent,
+                            includeArchived = includeArchived,
+                            includeMonochrome = includeMonochrome,
+                        )
+                    if (entry != null) {
+                        AppIconCache.put(cacheKey, entry)
                     }
                 }
-            }.awaitAll()
-    }
+            }
+        }.awaitAll()
 }
 
 private fun buildCacheKey(
@@ -701,14 +707,14 @@ private fun buildCacheKey(
     bitmapSize: Int,
     cacheEpoch: Long = appIconCacheEpoch.value,
     packageEpoch: Long = packageIconEpochs.value[packageName] ?: 0L,
-    forceCircularMask: Boolean = false,
+    maskCornerPercent: Int? = null,
     includeArchived: Boolean = true,
     includeMonochrome: Boolean = false,
 ): String {
     val prefix = iconPackPackage ?: "system"
     val maskSuffix = if (iconPackPackage != null) ":mask:$maskUnsupportedIconPackIcons" else ""
     val suffix = userHandleId?.let { ":work:$it" } ?: ""
-    val shapeSuffix = if (forceCircularMask) ":circle" else ""
+    val shapeSuffix = maskCornerPercent?.let { ":mask$it" }.orEmpty()
     val overrideSuffix = iconOverride?.let { ":override:${it.iconPackPackage}:${it.drawableName}" }.orEmpty()
     val archivedSuffix = if (includeArchived) "" else ":installedOnly"
     val monochromeSuffix = if (includeMonochrome) ":mono" else ""

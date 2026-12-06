@@ -7,7 +7,6 @@ HSPLcom/tk/quicksearch/app/MainActivity;-><init>()V
 HSPLcom/tk/quicksearch/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
 HSPLcom/tk/quicksearch/app/MainActivity;->initializePreferences()V
 HSPLcom/tk/quicksearch/app/MainActivity;->setupContent()V
-HSPLcom/tk/quicksearch/app/MainActivity;->installFirstFrameTrace()V
 
 Lcom/tk/quicksearch/overlay/OverlayActivity;
 HSPLcom/tk/quicksearch/overlay/OverlayActivity;-><init>()V
@@ -114,7 +113,7 @@ Lcom/tk/quicksearch/searchEngines/SecondarySearchOrchestrator;
 Lcom/tk/quicksearch/app/navigation/NavigationHandler;
 Lcom/tk/quicksearch/app/navigation/NavigationManagerKt;
 Lcom/tk/quicksearch/app/navigation/SettingsNavigationMemory;
-Lcom/tk/quicksearch/settings/settingsDetailScreen/CustomToolNavigationMemory;
+Lcom/tk/quicksearch/settings/toolsSettings/CustomToolNavigationMemory;
 
 # Handlers initialized during early lifecycle
 Lcom/tk/quicksearch/search/contacts/actions/ContactActionHandler;
@@ -124,7 +123,7 @@ Lcom/tk/quicksearch/search/apps/AppManagementService;
 Lcom/tk/quicksearch/search/contacts/ContactManagementHandler;
 Lcom/tk/quicksearch/search/files/FileManagementHandler;
 Lcom/tk/quicksearch/search/deviceSettings/DeviceSettingsManagementHandler;
-Lcom/tk/quicksearch/tools/calculator/CalculatorHandler;
+Lcom/tk/quicksearch/tools/calculator/CalculatorHandlerKt;
 
 # First-query search and Compose rendering path. These methods are reached when a user types
 # before background dex compilation has had a chance to optimize the newly installed app.
@@ -134,12 +133,8 @@ Lcom/tk/quicksearch/search/core/SearchDerivedStateDelegate;
 HSPLcom/tk/quicksearch/search/core/SearchDerivedStateDelegate;->**(**)**
 Lcom/tk/quicksearch/search/core/UnifiedSearchHandler;
 HSPLcom/tk/quicksearch/search/core/UnifiedSearchHandler;->**(**)**
-Lcom/tk/quicksearch/search/core/SearchViewModelSearchOperationsKt;
-HSPLcom/tk/quicksearch/search/core/SearchViewModelSearchOperationsKt;->**(**)**
 Lcom/tk/quicksearch/search/apps/AppSearchManager;
 HSPLcom/tk/quicksearch/search/apps/AppSearchManager;->**(**)**
-Lcom/tk/quicksearch/search/common/SearchRankingUtils;
-HSPLcom/tk/quicksearch/search/common/SearchRankingUtils;->**(**)**
 Lcom/tk/quicksearch/search/fuzzy/FuzzySearchEngine;
 HSPLcom/tk/quicksearch/search/fuzzy/FuzzySearchEngine;->**(**)**
 

@@ -1,23 +1,44 @@
 package com.tk.quicksearch.search.searchScreen
 
+import com.tk.quicksearch.search.searchScreen.components.CreateReminderPill
+import com.tk.quicksearch.search.searchScreen.components.KeyboardSwitchPill
+import com.tk.quicksearch.search.searchScreen.components.PhoneCallPill
+import com.tk.quicksearch.search.searchScreen.components.SetAlarmPill
+import com.tk.quicksearch.search.searchScreen.components.StartTimerPill
+import com.tk.quicksearch.search.searchScreen.components.TickTickTaskPill
+import com.tk.quicksearch.search.searchScreen.components.LocalQuickActionLabelSizing
+import com.tk.quicksearch.search.searchScreen.components.QuickActionLabelSizing
+import androidx.compose.runtime.CompositionLocalProvider
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.rememberResumeRefreshKey
+import com.tk.quicksearch.tools.tickTick.TickTickTaskHandler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.tools.setAlarm.SetAlarmHandler
 import com.tk.quicksearch.tools.setAlarm.StartTimerHandler
@@ -36,38 +57,149 @@ internal fun SearchQuickActionPills(
     onKeyboardSwitchToggle: () -> Unit,
     /** Clears the query once an alarm, timer, or reminder has actually been set. */
     onQuickActionCompleted: () -> Unit,
+    topPadding: Dp = DesignTokens.SpacingMedium,
+    bottomPadding: Dp = DesignTokens.SpacingMedium,
+    /** Pulls the row up into padding the content above already provides, tightening the gap. */
+    topOverlap: Dp = 0.dp,
+    /**
+     * The row leaves as part of a larger move (the number pad replacing the keyboard), so it
+     * collapses on the same curve and duration as that move instead of snapping shut at the end.
+     */
+    exitWithLayoutMove: Boolean = false,
 ) {
     val context = LocalContext.current
+    val visible =
+            keyboardSwitchText != null ||
+                    shouldShowPhoneCallAction ||
+                    detectedAlarmTime != null ||
+                    detectedTimerSeconds != null ||
+                    detectedReminderSchedule != null
+    // While the row animates out, keep drawing the pills it last showed instead of an empty padded row.
+    val current =
+            QuickActionPillContent(
+                    keyboardSwitchText,
+                    shouldShowPhoneCallAction,
+                    detectedAlarmTime,
+                    detectedTimerSeconds,
+                    detectedReminderSchedule,
+            )
+    val lastShown = remember { LastShownPills(current) }
+    if (visible) lastShown.content = current
+    val shown = lastShown.content
+    val keyboardSwitchText = shown.keyboardSwitchText
+    val shouldShowPhoneCallAction = shown.shouldShowPhoneCallAction
+    val detectedAlarmTime = shown.detectedAlarmTime
+    val detectedTimerSeconds = shown.detectedTimerSeconds
+    val detectedReminderSchedule = shown.detectedReminderSchedule
+    // TickTick can be installed or removed while Quick Search is in the background.
+    val resumeRefreshKey = rememberResumeRefreshKey()
+    val isTickTickInstalled by
+            produceState(initialValue = false, resumeRefreshKey) {
+                value = withContext(Dispatchers.IO) { TickTickTaskHandler.isInstalled(context) }
+            }
+    // Shown beside every Create Reminder pill: a time, a duration, or a full reminder schedule.
+    val showTickTickAction =
+            isTickTickInstalled &&
+                    (detectedAlarmTime != null ||
+                            detectedTimerSeconds != null ||
+                            detectedReminderSchedule != null)
+    val buttonCount =
+            listOf(
+                    keyboardSwitchText != null,
+                    shouldShowPhoneCallAction,
+                    detectedAlarmTime != null,
+                    detectedAlarmTime != null,
+                    detectedTimerSeconds != null,
+                    detectedTimerSeconds != null,
+                    detectedTimerSeconds != null,
+                    detectedReminderSchedule != null,
+                    showTickTickAction,
+            ).count { it }
+    // Three or more buttons drop their icons so the labels keep a readable size on one row.
+    val showIcons = buttonCount < 3
+    // A new set of buttons starts its shared label size over at full size.
+    val labelSizing = remember(shown, showTickTickAction) { QuickActionLabelSizing() }
+    val tickTickPill: @Composable RowScope.() -> Unit = {
+        TickTickTaskPill(
+                modifier = Modifier.weight(1f, fill = false),
+                showIcon = showIcons,
+                onClick = {
+                    // TickTick parses the date and time out of the raw text itself.
+                    if (TickTickTaskHandler.launchAddTask(context, query.trim())) {
+                        onQuickActionCompleted()
+                    } else {
+                        AppMessages.show(
+                                context,
+                                context.getString(
+                                        R.string.settings_messaging_app_not_installed,
+                                        context.getString(R.string.ticktick_app_name),
+                                ),
+                        )
+                    }
+                },
+        )
+    }
+            // The row's height (padding included) animates with the fade so the space it leaves
+            // closes in step with the pills rather than snapping shut after them.
             AnimatedVisibility(
-                    visible =
-                            keyboardSwitchText != null ||
-                                    shouldShowPhoneCallAction ||
-                                    detectedAlarmTime != null ||
-                                    detectedTimerSeconds != null ||
-                                    detectedReminderSchedule != null,
-                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                    visible = visible,
+                    // Outside the visibility clip so the overlap is not cut off while it animates.
+                    modifier =
+                            Modifier.layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                val overlap = topOverlap.roundToPx().coerceIn(0, placeable.height)
+                                layout(placeable.width, placeable.height - overlap) {
+                                    placeable.place(0, -overlap)
+                                }
+                            },
+                    enter =
+                            fadeIn(animationSpec = tween(AppMotion.DurationShort, easing = AppMotion.EmphasizedDecelerateEasing)) +
+                                    expandVertically(
+                                            expandFrom = Alignment.Top,
+                                            animationSpec = tween(AppMotion.DurationShort, easing = AppMotion.EmphasizedDecelerateEasing),
+                                    ),
+                    exit =
+                            if (exitWithLayoutMove) {
+                                fadeOut(animationSpec = tween(AppMotion.DurationExit, easing = AppMotion.EmphasizedEasing)) +
+                                    shrinkVertically(
+                                            shrinkTowards = Alignment.Top,
+                                            animationSpec = tween(AppMotion.DurationStandard, easing = AppMotion.EmphasizedEasing),
+                                    )
+                            } else {
+                                fadeOut(animationSpec = tween(AppMotion.DurationExit, easing = AppMotion.EmphasizedAccelerateEasing)) +
+                                    shrinkVertically(
+                                            shrinkTowards = Alignment.Top,
+                                            animationSpec = tween(AppMotion.DurationShort, easing = AppMotion.EmphasizedAccelerateEasing),
+                                    )
+                            },
             ) {
+                CompositionLocalProvider(LocalQuickActionLabelSizing provides labelSizing) {
                 Row(
                         modifier =
                                 Modifier.fillMaxWidth()
                                         .padding(
-                                                top = DesignTokens.SpacingSmall,
-                                                bottom = DesignTokens.SpacingSmall,
+                                                start = DesignTokens.ContentHorizontalPadding,
+                                                end = DesignTokens.ContentHorizontalPadding,
+                                                top = topPadding,
+                                                bottom = bottomPadding,
                                         ),
-                        horizontalArrangement = Arrangement.Center,
+                        horizontalArrangement =
+                                Arrangement.spacedBy(DesignTokens.SpacingSmall, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (keyboardSwitchText != null) {
                         KeyboardSwitchPill(
-                                text = keyboardSwitchText,
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+text = keyboardSwitchText,
                                 onClick = onKeyboardSwitchToggle,
                         )
                     }
                     if (shouldShowPhoneCallAction) {
-                        Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
                         PhoneCallPill(
-                                onClick = {
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+onClick = {
                                     context.startActivity(
                                             Intent(Intent.ACTION_DIAL).apply {
                                                 data = Uri.parse("tel:${Uri.encode(query)}")
@@ -77,73 +209,75 @@ internal fun SearchQuickActionPills(
                         )
                     }
                     if (detectedAlarmTime != null) {
-                        if (keyboardSwitchText != null || shouldShowPhoneCallAction) {
-                            Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
-                        }
                         SetAlarmPill(
-                                onClick = {
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+onClick = {
                                     if (SetAlarmHandler.launchSetAlarm(context, detectedAlarmTime)) {
                                         onQuickActionCompleted()
                                     } else {
-                                        android.widget.Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.set_alarm_no_clock_app),
-                                                        android.widget.Toast.LENGTH_SHORT,
-                                                )
-                                                .show()
+                                        AppMessages.show(context, context.getString(R.string.set_alarm_no_clock_app))
                                     }
+                                },
+                        )
+                        CreateReminderPill(
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+useShortLabel = true,
+                                onClick = {
+                                    val now = java.time.LocalDateTime.now()
+                                    val today = now.toLocalDate().atTime(detectedAlarmTime)
+                                    val next = if (today.isAfter(now)) today else today.plusDays(1)
+                                    ReminderEditorRequests.openNew(
+                                            initialDateTimeMillis =
+                                                    next.atZone(java.time.ZoneId.systemDefault())
+                                                            .toInstant()
+                                                            .toEpochMilli(),
+                                            initialAllDay = false,
+                                            // A bare time has no reminder title; start in the title field.
+                                            autoFocusTitle = true,
+                                            onCreated = onQuickActionCompleted,
+                                    )
                                 },
                         )
                     }
                     if (detectedTimerSeconds != null) {
-                        if (keyboardSwitchText != null ||
-                                        shouldShowPhoneCallAction ||
-                                        detectedAlarmTime != null
-                        ) {
-                            Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
-                        }
                         StartTimerPill(
-                                onClick = {
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+onClick = {
                                     val started =
                                             StartTimerHandler.launchStartTimer(
                                                     context,
                                                     detectedTimerSeconds,
                                             )
-                                    android.widget.Toast.makeText(
-                                                    context,
-                                                    context.getString(
+                                    AppMessages.show(context, context.getString(
                                                             if (started) {
                                                                 R.string.start_timer_started
                                                             } else {
                                                                 R.string.set_alarm_no_clock_app
                                                             }
-                                                    ),
-                                                    android.widget.Toast.LENGTH_SHORT,
-                                            )
-                                            .show()
+                                                    ))
                                     if (started) onQuickActionCompleted()
                                 },
                         )
-                        Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
                         SetAlarmPill(
-                                onClick = {
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+onClick = {
                                     val alarmTime =
                                             StartTimerHandler.alarmTimeFor(detectedTimerSeconds)
                                     if (SetAlarmHandler.launchSetAlarm(context, alarmTime)) {
                                         onQuickActionCompleted()
                                     } else {
-                                        android.widget.Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.set_alarm_no_clock_app),
-                                                        android.widget.Toast.LENGTH_SHORT,
-                                                )
-                                                .show()
+                                        AppMessages.show(context, context.getString(R.string.set_alarm_no_clock_app))
                                     }
                                 },
                         )
-                        Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
                         CreateReminderPill(
-                                useShortLabel = true,
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+useShortLabel = true,
                                 onClick = {
                                     ReminderEditorRequests.openNew(
                                             initialDateTimeMillis =
@@ -159,15 +293,10 @@ internal fun SearchQuickActionPills(
                         )
                     }
                     if (detectedReminderSchedule != null) {
-                        if (keyboardSwitchText != null ||
-                                        shouldShowPhoneCallAction ||
-                                        detectedAlarmTime != null ||
-                                        detectedTimerSeconds != null
-                        ) {
-                            Spacer(modifier = Modifier.size(DesignTokens.SpacingSmall))
-                        }
                         CreateReminderPill(
-                                onClick = {
+                                modifier = Modifier.weight(1f, fill = false),
+                                showIcon = showIcons,
+onClick = {
                                     val schedule = detectedReminderSchedule
                                     val dateTime = schedule.date.atTime(
                                             schedule.time ?: java.time.LocalTime.MIDNIGHT,
@@ -186,12 +315,25 @@ internal fun SearchQuickActionPills(
                                                     .toEpochMilli(),
                                             initialAllDay = schedule.time == null,
                                             autoFocusTitle = false,
+                                            initialRepeat = schedule.repeat,
                                             onCreated = onQuickActionCompleted,
                                     )
                                 },
                         )
                     }
+                    if (showTickTickAction) tickTickPill()
+                }
                 }
             }
 
 }
+
+private data class QuickActionPillContent(
+    val keyboardSwitchText: String?,
+    val shouldShowPhoneCallAction: Boolean,
+    val detectedAlarmTime: java.time.LocalTime?,
+    val detectedTimerSeconds: Int?,
+    val detectedReminderSchedule: ReminderNaturalLanguageParser.Schedule?,
+)
+
+private class LastShownPills(var content: QuickActionPillContent)

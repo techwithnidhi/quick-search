@@ -19,7 +19,6 @@ import com.tk.quicksearch.search.apps.AppGridView
 import com.tk.quicksearch.search.calendar.CalendarEventsSection
 import com.tk.quicksearch.search.contacts.ContactResultsSection
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
-import com.tk.quicksearch.search.core.AppSuggestionTabType
 import com.tk.quicksearch.search.core.SearchSection
 import com.tk.quicksearch.search.core.SectionRenderContext
 import com.tk.quicksearch.search.core.SectionRenderParams
@@ -32,9 +31,12 @@ import com.tk.quicksearch.search.bookmarks.LocalBookmarksSectionParams
 import com.tk.quicksearch.R
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.ui.theme.homeTextColor
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.AtAGlanceCardShell
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.AtAGlanceTitle
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.AtAGlanceCardShell
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.AtAGlanceTitle
 import com.tk.quicksearch.app.startup.StartupTrace
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.compactBottomDivider
+import com.tk.quicksearch.search.searchScreen.shared.LocalSearchCardLayoutEnabled
+import androidx.compose.foundation.layout.Box
 import kotlinx.coroutines.delay
 
 // ============================================================================
@@ -123,6 +125,14 @@ private fun renderContactsSection(
                 showExpandControls = context.showContactsExpandControls,
                 onExpandClick = context.contactsExpandClick,
             )
+        // Home's pinned contacts, shown as a grid when Compact Pinned Contacts is on.
+        if (
+            context.showAllContactsResults && contactsParams.compactPinnedGrid &&
+            contactsParams.hasPermission && contactsParams.contacts.isNotEmpty()
+        ) {
+            PinnedContactsGridCard(contactsParams = contactsParams)
+            return
+        }
         ContactResultsSection(
             hasPermission = contactsParams.hasPermission,
             contacts = contactsParams.contacts,
@@ -189,61 +199,71 @@ private fun renderAppsSection(
                 onNotNowClick = appsParams.onUpdateNotNowClick,
             )
         }
-        AppGridView(
-            apps = appsParams.apps,
-            allApps = appsParams.allApps,
-            pinnedAndRecentApps = appsParams.pinnedAndRecentApps,
-            pinnedApps = appsParams.pinnedApps,
-            newOrUpdatedApps = appsParams.newOrUpdatedApps,
-            mostUsedApps = appsParams.mostUsedApps,
-            appShortcuts = appsParams.appShortcuts,
-            isSearching = appsParams.isSearching,
-            hasUsagePermission = appsParams.hasUsagePermission,
-            selectedSuggestionTab = appsParams.selectedSuggestionTab,
-            enabledSuggestionTabs = appsParams.enabledSuggestionTabs,
-            onSuggestionTabSelected = appsParams.onSuggestionTabSelected,
-            hasAppResults = appsParams.hasAppResults,
-            showAllAppsButton = appsParams.showAllAppsButton,
-            onAppClick = appsParams.onAppClick,
-            onAppShortcutClick = appsParams.onAppShortcutClick,
-            onAppInfoClick = appsParams.onAppInfoClick,
-            onUninstallClick = appsParams.onUninstallClick,
-            onHideApp = appsParams.onHideApp,
-            onDisableAppShortcut = appsParams.onDisableAppShortcut,
-            onPinApp = appsParams.onPinApp,
-            onUnpinApp = appsParams.onUnpinApp,
-            onReorderPinnedApps = appsParams.onReorderPinnedApps,
-            onNicknameClick = appsParams.onNicknameClick,
-            onTriggerClick = appsParams.onTriggerClick,
-            onOpenInSplitScreen = appsParams.onOpenInSplitScreen,
-            getAppNickname = appsParams.getAppNickname,
-            getAppTrigger = appsParams.getAppTrigger,
-            pinnedPackageNames = appsParams.pinnedPackageNames,
-            disabledShortcutIds = appsParams.disabledAppShortcutIds,
-            rowCount = appsParams.rowCount,
-            phoneColumnOverride = appsParams.phoneColumnOverride,
-            appIconSizeStep = appsParams.appIconSizeStep,
-            iconPackPackage = appsParams.iconPackPackage,
-            appIconShape = appsParams.appIconShape,
-            themedIconsEnabled = appsParams.themedIconsEnabled,
-            showAppLabels = appsParams.showAppLabels,
-            oneHandedMode = appsParams.oneHandedMode,
-            isInitializing = appsParams.isInitializing,
-            startupPhase = appsParams.startupPhase,
-            isOverlayPresentation = appsParams.isOverlayPresentation,
-            predictedTarget = appsParams.predictedTarget,
-            suppressTopResultIndicator = appsParams.suppressTopResultIndicator,
-            showWallpaperBackground = appsParams.showWallpaperBackground,
-            notificationDotsEnabled = appsParams.notificationDotsEnabled,
-            onGridAppeared = appsParams.onGridAppeared,
-            suppressSuggestionsEnterAnimation = appsParams.suppressSuggestionsEnterAnimation,
-            pinnedGridShortcuts = appsParams.pinnedGridAppShortcuts,
-            pinnedAppGridOrder = appsParams.pinnedAppGridOrder,
-            onReorderPinnedAppGrid = appsParams.onReorderPinnedAppGrid,
-            pinnedGridShortcutActions = appsParams.pinnedGridShortcutActions,
-            appFolders = appsParams.appFolders,
-            folderActions = appsParams.appFolderActions,
-        )
+        // Flat layout: the grid gets the same edge-to-edge divider below it as every other home item.
+        // Card layout: search results get a little extra room above and below so the icons don't
+        // crowd the result cards; the Home suggestions keep their spacing.
+        Box(
+            modifier =
+                if (LocalSearchCardLayoutEnabled.current) {
+                    if (appsParams.isSearching) Modifier.padding(vertical = DesignTokens.SpacingXSmall) else Modifier
+                } else {
+                    Modifier.fillMaxWidth().compactBottomDivider(appsParams.showWallpaperBackground)
+                },
+        ) {
+            AppGridView(
+                apps = appsParams.apps,
+                allApps = appsParams.allApps,
+                pinnedAndRecentApps = appsParams.pinnedAndRecentApps,
+                pinnedApps = appsParams.pinnedApps,
+                newOrUpdatedApps = appsParams.newOrUpdatedApps,
+                mostUsedApps = appsParams.mostUsedApps,
+                appShortcuts = appsParams.appShortcuts,
+                isSearching = appsParams.isSearching,
+                hasUsagePermission = appsParams.hasUsagePermission,
+                selectedSuggestionTab = appsParams.selectedSuggestionTab,
+                enabledSuggestionTabs = appsParams.enabledSuggestionTabs,
+                onSuggestionTabSelected = appsParams.onSuggestionTabSelected,
+                showAllAppsButton = appsParams.showAllAppsButton,
+                onAppClick = appsParams.onAppClick,
+                onAppShortcutClick = appsParams.onAppShortcutClick,
+                onAppInfoClick = appsParams.onAppInfoClick,
+                onUninstallClick = appsParams.onUninstallClick,
+                onHideApp = appsParams.onHideApp,
+                onDisableAppShortcut = appsParams.onDisableAppShortcut,
+                onPinApp = appsParams.onPinApp,
+                onUnpinApp = appsParams.onUnpinApp,
+                onReorderPinnedApps = appsParams.onReorderPinnedApps,
+                onNicknameClick = appsParams.onNicknameClick,
+                onTriggerClick = appsParams.onTriggerClick,
+                onOpenInSplitScreen = appsParams.onOpenInSplitScreen,
+                getAppNickname = appsParams.getAppNickname,
+                getAppTrigger = appsParams.getAppTrigger,
+                pinnedPackageNames = appsParams.pinnedPackageNames,
+                disabledShortcutIds = appsParams.disabledAppShortcutIds,
+                rowCount = appsParams.rowCount,
+                phoneColumnOverride = appsParams.phoneColumnOverride,
+                appIconSizeStep = appsParams.appIconSizeStep,
+                iconPackPackage = appsParams.iconPackPackage,
+                appIconShape = appsParams.appIconShape,
+                themedIconsEnabled = appsParams.themedIconsEnabled,
+                showAppLabels = appsParams.showAppLabels,
+                oneHandedMode = appsParams.oneHandedMode,
+                isOverlayPresentation = appsParams.isOverlayPresentation,
+                predictedTarget = appsParams.predictedTarget,
+                suppressTopResultIndicator = appsParams.suppressTopResultIndicator,
+                showWallpaperBackground = appsParams.showWallpaperBackground,
+                notificationDotsEnabled = appsParams.notificationDotsEnabled,
+                notificationCountsEnabled = appsParams.notificationCountsEnabled,
+                onGridAppeared = appsParams.onGridAppeared,
+                suppressSuggestionsEnterAnimation = appsParams.suppressSuggestionsEnterAnimation,
+                pinnedGridShortcuts = appsParams.pinnedGridAppShortcuts,
+                pinnedAppGridOrder = appsParams.pinnedAppGridOrder,
+                onReorderPinnedAppGrid = appsParams.onReorderPinnedAppGrid,
+                pinnedGridShortcutActions = appsParams.pinnedGridShortcutActions,
+                appFolders = appsParams.appFolders,
+                folderActions = appsParams.appFolderActions,
+            )
+        }
         if (!renderPromptCardsFirst && shouldShowUpdateCard) {
             UpdateQuickSearchCard(
                 showWallpaperBackground = appsParams.showWallpaperBackground,
@@ -389,7 +409,7 @@ private fun renderCalendarSection(
         if (!context.hideHomeSectionTitleRows) {
             AtAGlanceTitle(calendarParams.showWallpaperBackground)
         }
-        AtAGlanceCardShell(showWallpaperBackground = calendarParams.showWallpaperBackground) {
+        AtAGlanceCardShell(showWallpaperBackground = calendarParams.showWallpaperBackground, segmented = true) {
             atAGlanceContent(false, false)
         }
     }

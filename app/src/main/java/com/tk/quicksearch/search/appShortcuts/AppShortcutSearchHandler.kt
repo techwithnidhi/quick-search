@@ -8,14 +8,13 @@ import com.tk.quicksearch.search.data.appShortcutRepository.isUserCreatedShortcu
 import com.tk.quicksearch.search.data.appShortcutRepository.removeSystemShortcutsForPackage
 import com.tk.quicksearch.search.data.appShortcutRepository.shortcutDisplayName
 import com.tk.quicksearch.search.data.appShortcutRepository.shortcutKey
-import com.tk.quicksearch.search.utils.RecentResultRankingUtils
 import com.tk.quicksearch.search.utils.CachedSearchMatcher
 import com.tk.quicksearch.search.utils.SearchQueryContext
 import com.tk.quicksearch.search.utils.SearchTextCache
 import java.util.Locale
 
 private const val MIN_QUERY_LENGTH = 2
-private const val RESULT_LIMIT = 25
+internal const val APP_SHORTCUT_RESULT_LIMIT = 25
 private const val CHROME_PACKAGE = "com.android.chrome"
 private const val BRAVE_PACKAGE = "com.brave.browser"
 
@@ -31,18 +30,34 @@ class AppShortcutSearchHandler(
     private val isLowRamDevice: Boolean = false,
     private val isDefaultHomeApp: () -> Boolean = { false },
 ) {
+    // Written on IO, read on Main and Default.
+    @Volatile
     private var availableShortcuts: List<StaticShortcut> = emptyList()
+
+    @Volatile
+    private var hasRefreshedFromSystem = false
     private val searchTextCache = SearchTextCache()
     private val searchMatcher = CachedSearchMatcher(searchTextCache)
+    private val combinedFieldsCache = AppShortcutCombinedFieldsCache()
 
     fun getAvailableShortcuts(): List<StaticShortcut> = mergeIconOverrides(availableShortcuts)
+
+    /**
+     * True when a load is still worth starting: nothing is in memory and no system refresh has
+     * finished yet. Cheap enough for every keystroke, unlike [getAvailableShortcuts].
+     */
+    fun needsInitialLoad(): Boolean = availableShortcuts.isEmpty() && !hasRefreshedFromSystem
+
+    /** Keys of the shortcuts from the last system refresh, or null until one has finished. */
+    fun refreshedShortcutKeysOrNull(): Set<String>? =
+        if (hasRefreshedFromSystem) availableShortcuts.mapTo(HashSet()) { shortcutKey(it) } else null
 
     fun removeUnavailablePackage(packageName: String): Boolean {
         repository.markPackageUnavailable(packageName)
         val updated = removeSystemShortcutsForPackage(availableShortcuts, packageName)
         if (updated == availableShortcuts) return false
         availableShortcuts = updated
-        searchTextCache.clear()
+        clearSearchCaches()
         return true
     }
 
@@ -53,26 +68,23 @@ class AppShortcutSearchHandler(
     suspend fun loadCachedShortcutsOnly(): Boolean {
         val cached = repository.loadCachedShortcuts() ?: return false
         availableShortcuts = normalizeShortcuts(cached)
-        searchTextCache.clear()
+        clearSearchCaches()
         return true
     }
 
     suspend fun refreshShortcutsFromSystem(): Boolean {
         val loaded = runCatching { repository.loadStaticShortcuts() }.getOrNull() ?: return false
         availableShortcuts = normalizeShortcuts(loaded)
-        searchTextCache.clear()
+        clearSearchCaches()
+        hasRefreshedFromSystem = true
         return true
-    }
-
-    suspend fun loadShortcuts() {
-        loadCachedShortcutsOnly()
-        refreshShortcutsFromSystem()
     }
 
     suspend fun getShortcutsByKeys(keys: Set<String>): Map<String, StaticShortcut> {
         if (keys.isEmpty()) return emptyMap()
+        // Only the cache here: a full system scan belongs to the guarded startup/refresh load.
         if (availableShortcuts.isEmpty()) {
-            loadShortcuts()
+            loadCachedShortcutsOnly()
         }
         val disabledIds = userPreferences.getDisabledAppShortcutIds()
         val raw =
@@ -86,7 +98,7 @@ class AppShortcutSearchHandler(
         val cached = repository.loadCachedShortcuts()
         if (cached != null) {
             availableShortcuts = normalizeShortcuts(cached)
-            searchTextCache.clear()
+            clearSearchCaches()
         }
 
         val pinnedIds = userPreferences.getPinnedAppShortcutIds()
@@ -168,6 +180,7 @@ class AppShortcutSearchHandler(
         secondaryRankingSignal: com.tk.quicksearch.search.models.SecondaryRankingSignal =
             userPreferences.getSecondaryRankingSignal(),
         enableFuzzyMatching: Boolean = false,
+        resultLimit: Int = APP_SHORTCUT_RESULT_LIMIT,
     ): List<StaticShortcut> =
         searchShortcutsInternal(
             queryContext = queryContext,
@@ -177,6 +190,7 @@ class AppShortcutSearchHandler(
             shortcutOpenCounts = shortcutOpenCounts,
             secondaryRankingSignal = secondaryRankingSignal,
             enableFuzzyMatching = enableFuzzyMatching,
+            resultLimit = resultLimit,
         )
 
     private fun searchShortcutsInternal(
@@ -187,6 +201,7 @@ class AppShortcutSearchHandler(
         shortcutOpenCounts: Map<String, Int>,
         secondaryRankingSignal: com.tk.quicksearch.search.models.SecondaryRankingSignal,
         enableFuzzyMatching: Boolean = false,
+        resultLimit: Int = APP_SHORTCUT_RESULT_LIMIT,
     ): List<StaticShortcut> =
         mergeIconOverrides(
             AppShortcutSearchAlgorithm.search(
@@ -198,13 +213,19 @@ class AppShortcutSearchHandler(
                 recentShortcutScores = recentShortcutScores,
                 shortcutOpenCounts = shortcutOpenCounts,
                 secondaryRankingSignal = secondaryRankingSignal,
-                resultLimit = RESULT_LIMIT,
+                resultLimit = resultLimit,
                 enableFuzzyMatching = enableFuzzyMatching,
                 isLowRamDevice = isLowRamDevice,
                 matcher = searchMatcher,
                 textCache = searchTextCache,
+                combinedFieldsCache = combinedFieldsCache,
             ),
         )
+
+    private fun clearSearchCaches() {
+        searchTextCache.clear()
+        combinedFieldsCache.clear()
+    }
 
     private fun mergeIconOverrides(shortcuts: List<StaticShortcut>): List<StaticShortcut> {
         val overrides = userPreferences.getAllAppShortcutIconOverrides()
@@ -226,14 +247,10 @@ class AppShortcutSearchHandler(
     }
 
     private fun getRecentShortcutScores(): Map<String, Int> =
-        RecentResultRankingUtils
-            .buildRecencyIndex(userPreferences.getRecentResultOpens())
-            .appShortcutScores
+        userPreferences.getRecentResultRecencyIndex().appShortcutScores
 
     private fun getShortcutOpenCounts(): Map<String, Int> =
-        RecentResultRankingUtils
-            .buildRecencyIndex(emptyList(), userPreferences.getRecentResultOpenCounts())
-            .appShortcutOpenCounts
+        userPreferences.getRecentResultRecencyIndex().appShortcutOpenCounts
 
     private fun normalizeShortcuts(shortcuts: List<StaticShortcut>): List<StaticShortcut> {
         // Chrome/Brave shortcuts are only reliable when served by LauncherApps as the default Home app.

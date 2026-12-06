@@ -1,11 +1,12 @@
 package com.tk.quicksearch.settings.shared.settingsRoute
 
+import com.tk.quicksearch.search.contacts.models.ContactActionProvider
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
 import com.tk.quicksearch.search.core.CustomTool
 import com.tk.quicksearch.search.core.SearchTarget
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.AppSuggestionTabType
-import com.tk.quicksearch.search.core.LauncherAppIcon
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
+import com.tk.quicksearch.app.LauncherAppIcon
 import com.tk.quicksearch.search.core.AccentColorMode
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.AppTheme
@@ -22,7 +23,7 @@ import com.tk.quicksearch.search.core.IconPackInfo
 import com.tk.quicksearch.search.deviceSettings.DeviceSetting
 import com.tk.quicksearch.search.other.OtherSearchItemId
 import com.tk.quicksearch.settings.appShortcutsSettings.AppShortcutSource
-import com.tk.quicksearch.settings.settingsDetailScreen.AiBackedToolConfigId
+import com.tk.quicksearch.settings.toolsSettings.AiBackedToolConfigId
 import com.tk.quicksearch.settings.shared.SettingsCommand
 import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderId
 import com.tk.quicksearch.tools.aiSearch.LlmTextModel
@@ -40,11 +41,11 @@ data class SettingsScreenState(
     val excludedSettings: List<DeviceSetting>,
     val excludedAppShortcuts: List<StaticShortcut>,
     val excludedOtherItems: List<OtherSearchItemId> = emptyList(),
+    val booleanSettings: Map<String, Boolean> = emptyMap(),
     val searchEngineOrder: List<SearchTarget>,
     val disabledSearchEngines: Set<String>,
     val enabledFileTypes: Set<FileType>,
     val showFolders: Boolean,
-    val filePreviewsEnabled: Boolean,
     val showSystemFiles: Boolean,
     val folderWhitelistPatterns: Set<String>,
     val folderBlacklistPatterns: Set<String>,
@@ -69,11 +70,7 @@ data class SettingsScreenState(
     val disabledAppShortcutIds: Set<String>,
     val primaryContactButton: ContactButtonAction,
     val secondaryContactButton: ContactButtonAction,
-    val isWhatsAppInstalled: Boolean,
-    val isWhatsAppBusinessInstalled: Boolean,
-    val isTelegramInstalled: Boolean,
-    val isSignalInstalled: Boolean,
-    val isGoogleMeetInstalled: Boolean,
+    val installedContactProviders: Set<ContactActionProvider>,
     val hasWallpaperPermission: Boolean,
     val wallpaperAvailable: Boolean,
     val wallpaperBackgroundAlpha: Float,
@@ -85,6 +82,7 @@ data class SettingsScreenState(
     val useSystemFont: Boolean,
     val homeTextColorOverride: com.tk.quicksearch.search.core.HomeTextColor?,
     val searchBarStyle: com.tk.quicksearch.search.core.SearchBarStyle = com.tk.quicksearch.search.core.SearchBarStyle(),
+    val resultCardStyle: com.tk.quicksearch.search.core.ResultCardStyle = com.tk.quicksearch.search.core.ResultCardStyle(),
     val backgroundSource: BackgroundSource,
     val customImageUri: String?,
     val selectedIconPackPackage: String? = null,
@@ -98,18 +96,15 @@ data class SettingsScreenState(
     val themedIconsEnabled: Boolean = true,
     val deviceThemeEnabled: Boolean = false,
     val amoledThemeEnabled: Boolean = false,
+    val searchChromeBlurEnabled: Boolean = true,
     val directDialEnabled: Boolean,
     val numberSearchEnabled: Boolean,
     val disabledSections: Set<SearchSection>,
     val isSearchEngineCompactMode: Boolean,
     val searchEngineCompactRowCount: Int,
-    val isSearchEngineAliasSuffixEnabled: Boolean,
+    val isAliasSuffixEnabled: Boolean,
     val isAliasTriggerAfterSpaceEnabled: Boolean,
     val amazonDomain: String? = null,
-    val calculatorEnabled: Boolean,
-    val unitConverterEnabled: Boolean,
-    val dateCalculatorEnabled: Boolean,
-    val colorVisualizerEnabled: Boolean,
     val currencyConverterEnabled: Boolean,
     val worldClockEnabled: Boolean,
     val dictionaryEnabled: Boolean,
@@ -187,7 +182,7 @@ data class SettingsScreenState(
                 shortcutEnabled = shortcutEnabled,
                 isSearchEngineCompactMode = isSearchEngineCompactMode,
                 searchEngineCompactRowCount = searchEngineCompactRowCount,
-                isSearchEngineAliasSuffixEnabled = isSearchEngineAliasSuffixEnabled,
+                isAliasSuffixEnabled = isAliasSuffixEnabled,
                 isAliasTriggerAfterSpaceEnabled = isAliasTriggerAfterSpaceEnabled,
                 amazonDomain = amazonDomain,
                 hasApiKey = hasApiKey,
@@ -210,7 +205,6 @@ data class SettingsScreenState(
             FileSearchSettingsState(
                 enabledFileTypes = enabledFileTypes,
                 showFolders = showFolders,
-                filePreviewsEnabled = filePreviewsEnabled,
                 showSystemFiles = showSystemFiles,
                 folderWhitelistPatterns = folderWhitelistPatterns,
                 folderBlacklistPatterns = folderBlacklistPatterns,
@@ -238,6 +232,7 @@ data class SettingsScreenState(
                 useSystemFont = useSystemFont,
                 homeTextColorOverride = homeTextColorOverride,
                 searchBarStyle = searchBarStyle,
+                resultCardStyle = resultCardStyle,
                 backgroundSource = backgroundSource,
                 customImageUri = customImageUri,
                 selectedIconPackPackage = selectedIconPackPackage,
@@ -251,6 +246,7 @@ data class SettingsScreenState(
                 themedIconsEnabled = themedIconsEnabled,
                 deviceThemeEnabled = deviceThemeEnabled,
                 amoledThemeEnabled = amoledThemeEnabled,
+                searchChromeBlurEnabled = searchChromeBlurEnabled,
                 accentColorMode = accentColorMode,
                 customAccentColorArgb = customAccentColorArgb,
                 openKeyboardOnLaunch = openKeyboardOnLaunch,
@@ -261,10 +257,6 @@ data class SettingsScreenState(
     val tools: ToolsSettingsState
         get() =
             ToolsSettingsState(
-                calculatorEnabled = calculatorEnabled,
-                unitConverterEnabled = unitConverterEnabled,
-                dateCalculatorEnabled = dateCalculatorEnabled,
-                colorVisualizerEnabled = colorVisualizerEnabled,
                 currencyConverterEnabled = currencyConverterEnabled,
                 worldClockEnabled = worldClockEnabled,
                 dictionaryEnabled = dictionaryEnabled,
@@ -283,11 +275,7 @@ data class SettingsScreenState(
                 disabledAppShortcutIds = disabledAppShortcutIds,
                 primaryContactButton = primaryContactButton,
                 secondaryContactButton = secondaryContactButton,
-                isWhatsAppInstalled = isWhatsAppInstalled,
-                isWhatsAppBusinessInstalled = isWhatsAppBusinessInstalled,
-                isTelegramInstalled = isTelegramInstalled,
-                isSignalInstalled = isSignalInstalled,
-                isGoogleMeetInstalled = isGoogleMeetInstalled,
+                installedContactProviders = installedContactProviders,
                 directDialEnabled = directDialEnabled,
                 numberSearchEnabled = numberSearchEnabled,
             )
@@ -311,7 +299,6 @@ data class SettingsScreenCallbacks(
     val onDeleteCustomSearchEngine: (String) -> Unit,
     val onToggleFileType: (FileType, Boolean) -> Unit,
     val onToggleFolders: (Boolean) -> Unit,
-    val onToggleFilePreviews: (Boolean) -> Unit,
     val onToggleSystemFiles: (Boolean) -> Unit,
     val onSetFolderWhitelistPatterns: (Set<String>) -> Unit,
     val onSetFolderBlacklistPatterns: (Set<String>) -> Unit,
@@ -323,7 +310,6 @@ data class SettingsScreenCallbacks(
     val onToggleOverlayMode: (Boolean) -> Unit,
     val onDismissOverlayAssistantTip: () -> Unit,
     val setAliasCode: (SearchTarget, String) -> Unit,
-    val setAliasEnabled: (SearchTarget, Boolean) -> Unit,
     val onSetPrimaryContactButton: (ContactButtonAction) -> Unit,
     val onSetSecondaryContactButton: (ContactButtonAction) -> Unit,
     val onWallpaperBackgroundAlphaChange: (Float) -> Unit,
@@ -352,20 +338,13 @@ data class SettingsScreenCallbacks(
     val onToggleSection: (SearchSection, Boolean) -> Unit,
     val onToggleSearchEngineCompactMode: (Boolean) -> Unit,
     val onSetSearchEngineCompactRowCount: (Int) -> Unit,
-    val onToggleSearchEngineAliasSuffixEnabled: (Boolean) -> Unit,
+    val onToggleAliasSuffixEnabled: (Boolean) -> Unit,
     val onToggleAliasTriggerAfterSpaceEnabled: (Boolean) -> Unit,
     val onSetAmazonDomain: (String?) -> Unit,
-    val onSetCalculatorAlias: (String) -> Unit,
-    val onSetUnitConverterAlias: (String) -> Unit,
-    val onSetDateCalculatorAlias: (String) -> Unit,
     val onSetCurrencyConverterAlias: (String) -> Unit,
     val onSetWorldClockAlias: (String) -> Unit,
     val onSetDictionaryAlias: (String) -> Unit,
     val onSetSearchSectionAlias: (String, String) -> Unit,
-    val onToggleCalculator: (Boolean) -> Unit,
-    val onToggleUnitConverter: (Boolean) -> Unit,
-    val onToggleDateCalculator: (Boolean) -> Unit,
-    val onToggleColorVisualizer: (Boolean) -> Unit,
     val onToggleCurrencyConverter: (Boolean) -> Unit,
     val onToggleWorldClock: (Boolean) -> Unit,
     val onToggleDictionary: (Boolean) -> Unit,
@@ -409,8 +388,8 @@ data class SettingsScreenCallbacks(
     val onDeleteCustomAppShortcut: (StaticShortcut) -> Unit,
     val onLaunchDeviceSetting: (DeviceSetting) -> Unit,
     val onLaunchCalendarEvent: (CalendarEventInfo) -> Unit,
-    val onRequestAppUninstall: (AppInfo) -> Unit,
-    val onOpenAppInfo: (AppInfo) -> Unit,
+    val onHideCalendarEvent: (CalendarEventInfo) -> Unit,
+    val onUnhideCalendarEvent: (CalendarEventInfo) -> Unit,
     val onAddHomeScreenWidget: () -> Unit,
     val onAddQuickSettingsTile: () -> Unit,
     val onSetDefaultAssistant: () -> Unit,
@@ -466,10 +445,9 @@ data class SettingsScreenCallbacks(
                 onUpdateCustomSearchEngine = onUpdateCustomSearchEngine,
                 onDeleteCustomSearchEngine = onDeleteCustomSearchEngine,
                 setAliasCode = setAliasCode,
-                setAliasEnabled = setAliasEnabled,
                 onToggleSearchEngineCompactMode = onToggleSearchEngineCompactMode,
                 onSetSearchEngineCompactRowCount = onSetSearchEngineCompactRowCount,
-                onToggleSearchEngineAliasSuffixEnabled = onToggleSearchEngineAliasSuffixEnabled,
+                onToggleAliasSuffixEnabled = onToggleAliasSuffixEnabled,
                 onToggleAliasTriggerAfterSpaceEnabled = onToggleAliasTriggerAfterSpaceEnabled,
                 onSetAmazonDomain = onSetAmazonDomain,
                 onSetSearchSectionAlias = onSetSearchSectionAlias,
@@ -557,7 +535,7 @@ data class SearchEngineSettingsState(
     val shortcutEnabled: Map<String, Boolean>,
     val isSearchEngineCompactMode: Boolean,
     val searchEngineCompactRowCount: Int,
-    val isSearchEngineAliasSuffixEnabled: Boolean,
+    val isAliasSuffixEnabled: Boolean,
     val isAliasTriggerAfterSpaceEnabled: Boolean,
     val amazonDomain: String?,
     val hasApiKey: Boolean,
@@ -578,7 +556,6 @@ data class SearchEngineSettingsState(
 data class FileSearchSettingsState(
     val enabledFileTypes: Set<FileType>,
     val showFolders: Boolean,
-    val filePreviewsEnabled: Boolean,
     val showSystemFiles: Boolean,
     val folderWhitelistPatterns: Set<String>,
     val folderBlacklistPatterns: Set<String>,
@@ -604,6 +581,7 @@ data class AppearanceSettingsState(
     val useSystemFont: Boolean,
     val homeTextColorOverride: com.tk.quicksearch.search.core.HomeTextColor?,
     val searchBarStyle: com.tk.quicksearch.search.core.SearchBarStyle = com.tk.quicksearch.search.core.SearchBarStyle(),
+    val resultCardStyle: com.tk.quicksearch.search.core.ResultCardStyle = com.tk.quicksearch.search.core.ResultCardStyle(),
     val backgroundSource: BackgroundSource,
     val customImageUri: String?,
     val selectedIconPackPackage: String?,
@@ -617,6 +595,7 @@ data class AppearanceSettingsState(
     val themedIconsEnabled: Boolean,
     val deviceThemeEnabled: Boolean = false,
     val amoledThemeEnabled: Boolean = false,
+    val searchChromeBlurEnabled: Boolean = true,
     val accentColorMode: AccentColorMode,
     val customAccentColorArgb: Int,
     val openKeyboardOnLaunch: Boolean,
@@ -625,10 +604,6 @@ data class AppearanceSettingsState(
 )
 
 data class ToolsSettingsState(
-    val calculatorEnabled: Boolean,
-    val unitConverterEnabled: Boolean,
-    val dateCalculatorEnabled: Boolean,
-    val colorVisualizerEnabled: Boolean,
     val currencyConverterEnabled: Boolean,
     val worldClockEnabled: Boolean,
     val dictionaryEnabled: Boolean,
@@ -645,11 +620,7 @@ data class AppShortcutsSettingsState(
     val disabledAppShortcutIds: Set<String>,
     val primaryContactButton: ContactButtonAction,
     val secondaryContactButton: ContactButtonAction,
-    val isWhatsAppInstalled: Boolean,
-    val isWhatsAppBusinessInstalled: Boolean,
-    val isTelegramInstalled: Boolean,
-    val isSignalInstalled: Boolean,
-    val isGoogleMeetInstalled: Boolean,
+    val installedContactProviders: Set<ContactActionProvider>,
     val directDialEnabled: Boolean,
     val numberSearchEnabled: Boolean,
 )
@@ -680,10 +651,9 @@ data class SearchEngineSettingsCallbacks(
     val onUpdateCustomSearchEngine: (String, String, String, String?, String?) -> Unit,
     val onDeleteCustomSearchEngine: (String) -> Unit,
     val setAliasCode: (SearchTarget, String) -> Unit,
-    val setAliasEnabled: (SearchTarget, Boolean) -> Unit,
     val onToggleSearchEngineCompactMode: (Boolean) -> Unit,
     val onSetSearchEngineCompactRowCount: (Int) -> Unit,
-    val onToggleSearchEngineAliasSuffixEnabled: (Boolean) -> Unit,
+    val onToggleAliasSuffixEnabled: (Boolean) -> Unit,
     val onToggleAliasTriggerAfterSpaceEnabled: (Boolean) -> Unit,
     val onSetAmazonDomain: (String?) -> Unit,
     val onSetSearchSectionAlias: (String, String) -> Unit,

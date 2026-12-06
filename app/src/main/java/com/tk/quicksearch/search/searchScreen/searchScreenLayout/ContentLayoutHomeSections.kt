@@ -1,8 +1,12 @@
 package com.tk.quicksearch.search.searchScreen.searchScreenLayout
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ripple
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,10 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
-import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -39,18 +42,18 @@ import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.searchEngines.*
 import com.tk.quicksearch.settings.settingsDetailScreen.PriorityReorderDialog
 import com.tk.quicksearch.settings.appearanceSettings.withHiddenPinnedSectionsRestored
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.ui.theme.homeTextColor
 import com.tk.quicksearch.search.searchScreen.shared.LocalSearchCardLayoutEnabled
 import com.tk.quicksearch.search.searchScreen.shared.SearchResultCard
 import com.tk.quicksearch.search.searchScreen.shared.LocalCardlessStackSpacing
 import com.tk.quicksearch.search.searchScreen.shared.EdgeDistances
-import com.tk.quicksearch.search.searchScreen.shared.cardlessDividerColor
+import com.tk.quicksearch.search.searchScreen.shared.SearchResultCardDefaults
 import com.tk.quicksearch.search.searchScreen.shared.leftOr
 import com.tk.quicksearch.search.searchScreen.shared.rightOr
 import com.tk.quicksearch.search.searchScreen.shared.trackEdgeDistances
 import com.tk.quicksearch.R
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 
 /**
  * Side inset for a collapsed pinned-section header. Flat cards bleed [DesignTokens.SpacingSmall]
@@ -68,12 +71,13 @@ internal fun collapsedPinnedHeaderInset(): Dp =
 private val CompactHeaderCentering = 1.dp
 
 /**
- * Draws a flat header row's divider across the full screen width (the results column bleeds to the
- * edges, see [compactEdgeBleed]), half the stack spacing below the row like flat card dividers.
+ * Draws a divider across the full screen width (the results column bleeds to the edges, see
+ * [compactEdgeBleed]), half the stack spacing below this node like flat card dividers. Used under
+ * flat header rows and the app grid.
  */
 @Composable
-private fun Modifier.compactHeaderDivider(showWallpaperBackground: Boolean): Modifier {
-    val dividerColor = cardlessDividerColor(showWallpaperBackground)
+internal fun Modifier.compactBottomDivider(showWallpaperBackground: Boolean): Modifier {
+    val dividerColor = SearchResultCardDefaults.dividerColor(showWallpaperBackground)
     val below = LocalCardlessStackSpacing.current / 2
     val edges = remember { EdgeDistances() }
     return trackEdgeDistances(edges).drawWithContent {
@@ -86,14 +90,30 @@ private fun Modifier.compactHeaderDivider(showWallpaperBackground: Boolean): Mod
     }
 }
 
-/** Flat header titles: small, letter-spaced caps. */
+/**
+ * Counterpart of [compactBottomDivider] for the open top end of a bottom-anchored ([isReversed])
+ * flat list: pads this node down by half the stack spacing and draws a full-width divider above its
+ * content, so the topmost item is closed off like the last one in a top-down list.
+ */
 @Composable
-private fun compactHeaderTitleStyle(): TextStyle =
-    MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp)
+internal fun Modifier.reversedListTopDivider(isReversed: Boolean, showWallpaperBackground: Boolean): Modifier {
+    if (!isReversed || LocalSearchCardLayoutEnabled.current) return this
+    val dividerColor = SearchResultCardDefaults.dividerColor(showWallpaperBackground)
+    val above = LocalCardlessStackSpacing.current / 2
+    val edges = remember { EdgeDistances() }
+    return trackEdgeDistances(edges)
+        .drawWithContent {
+            drawContent()
+            val left = edges.leftOr(0).toFloat()
+            val right = edges.rightOr(0).toFloat()
+            val stroke = DesignTokens.BorderWidth.toPx()
+            drawLine(dividerColor, Offset(-left, stroke / 2), Offset(size.width + right, stroke / 2), strokeWidth = stroke)
+        }.padding(top = above)
+}
 
 /**
  * Title row of a home section: optional leading icon, title, and an expand chevron when
- * [isExpanded] is set. With the card layout off it becomes a flat row with a small caps title and a
+ * [isExpanded] is set. With the card layout off it becomes a flat row with a
  * divider below it, sized like the rows it heads.
  */
 @Composable
@@ -106,20 +126,22 @@ internal fun HomeSectionHeaderRow(
 ) {
     val compactHeader = !LocalSearchCardLayoutEnabled.current
     Row(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
             .then(
                 if (compactHeader) {
-                    Modifier.compactHeaderDivider(showWallpaperBackground)
+                    // Include the full header height when the title reserves a larger touch target.
+                    Modifier.compactBottomDivider(showWallpaperBackground)
                 } else {
                     Modifier
                 },
             )
+            .then(modifier)
+            .fillMaxWidth()
             .padding(
                 start = DesignTokens.SpacingLarge,
                 end = DesignTokens.SpacingLarge,
-                top = if (compactHeader) DesignTokens.SpacingXSmall - CompactHeaderCentering else DesignTokens.SpacingXXSmall,
-                bottom = if (compactHeader) DesignTokens.SpacingXSmall + CompactHeaderCentering else DesignTokens.SpacingXXSmall,
+                top = if (compactHeader) DesignTokens.SpacingXSmall - CompactHeaderCentering else DesignTokens.SpacingXSmall,
+                bottom = if (compactHeader) DesignTokens.SpacingXSmall + CompactHeaderCentering else DesignTokens.SpacingXSmall,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -137,22 +159,35 @@ internal fun HomeSectionHeaderRow(
                 )
             }
             Text(
-                text = if (compactHeader) title.uppercase(Locale.getDefault()) else title,
-                style = if (compactHeader) compactHeaderTitleStyle() else MaterialTheme.typography.titleSmall,
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
                 color = homeTextColor(),
+                modifier = Modifier.semantics { heading() },
             )
         }
         if (isExpanded != null) {
-            Icon(
-                imageVector = if (isExpanded) MaterialSymbols.ExpandLess else MaterialSymbols.ExpandMore,
-                contentDescription = stringResource(
-                    if (isExpanded) R.string.desc_collapse else R.string.desc_expand,
-                ),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(DesignTokens.IconSizeSmall),
-            )
+            HomeSectionExpandIndicator(isExpanded = isExpanded)
         }
     }
+}
+
+/**
+ * Expand/collapse affordance of a home section header: one chevron that turns on the expressive default
+ * spatial spring.
+ */
+@Composable
+private fun HomeSectionExpandIndicator(isExpanded: Boolean) {
+    val rotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = AppMotion.defaultSpatial(),
+        label = "homeSectionChevron",
+    )
+    Icon(
+        imageVector = MaterialSymbols.ExpandMore,
+        contentDescription = stringResource(if (isExpanded) R.string.desc_collapse else R.string.desc_expand),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(DesignTokens.IconSizeSmall).graphicsLayer { rotationZ = rotation },
+    )
 }
 
 /**
@@ -170,7 +205,7 @@ internal fun HomeSectionTitle(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = homeTextColor(),
-            modifier = Modifier.padding(horizontal = DesignTokens.SpacingLarge).then(modifier),
+            modifier = Modifier.padding(horizontal = DesignTokens.SpacingLarge).then(modifier).semantics { heading() },
         )
     } else {
         HomeSectionHeaderRow(
@@ -194,7 +229,7 @@ internal fun HomeSectionCollapsibleContent(
 ) {
     // Flat headers draw their divider in this gap, so it matches the spacing between home items.
     val headerGap =
-        if (LocalSearchCardLayoutEnabled.current) DesignTokens.SpacingXXSmall else HomeSectionContentSpacing
+        if (LocalSearchCardLayoutEnabled.current) DesignTokens.SpacingXSmall else HomeSectionContentSpacing
     AnimatedVisibility(
         visible = visible,
         enter = expandVertically(),
@@ -229,8 +264,9 @@ internal fun HomePinnedSection(
         val compactHeader = !LocalSearchCardLayoutEnabled.current
         val headerGestures =
             Modifier.combinedClickable(
+                role = Role.Button,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 onClick = {
                     val newExpanded = !isExpanded
                     isExpanded = newExpanded
@@ -254,13 +290,13 @@ internal fun HomePinnedSection(
                 SearchResultCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 60.dp),
+                        .heightIn(min = DesignTokens.ListItemMinHeight),
                     showWallpaperBackground = effectiveShowWallpaperBackground,
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 60.dp)
+                            .heightIn(min = DesignTokens.ListItemMinHeight)
                             .then(headerGestures),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -284,7 +320,6 @@ internal fun HomePinnedSectionOrderDialog(
     if (showPinnedSectionOrderDialog) {
         val pinnedSectionOrderItems =
             state.homePinnedSectionOrder.filter { section ->
-                FeatureFlags.isSearchSectionEnabled(section) &&
                     !(state.pinnedAppShortcutsInAppGrid && section == SearchSection.APP_SHORTCUTS)
             }
         PriorityReorderDialog(
@@ -329,5 +364,9 @@ internal fun homePinnedSectionHasItems(
                 sectionContext.shouldRenderBookmarks && sectionContext.bookmarksList.isNotEmpty()
             // Noted items appear only in Top matches.
             SearchSection.NOTED -> false
-            SearchSection.APPS, SearchSection.APP_SETTINGS -> true
+            SearchSection.APP_SETTINGS ->
+                sectionContext.shouldRenderAppSettings &&
+                    !sectionContext.isDeviceSettingsExpanded &&
+                    sectionContext.appSettingsList.isNotEmpty()
+            SearchSection.APPS -> true
         }

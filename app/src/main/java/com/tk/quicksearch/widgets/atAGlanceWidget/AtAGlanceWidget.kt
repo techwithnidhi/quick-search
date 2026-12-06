@@ -1,5 +1,6 @@
 package com.tk.quicksearch.widgets.atAGlanceWidget
 
+import com.tk.quicksearch.widgets.utils.WidgetMaterialYou
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.Configuration
@@ -69,22 +70,37 @@ internal object AtAGlanceWidgetDimens {
     val TEXT_SPACING = 2.dp
     val BUTTON_SPACING = 8.dp
     val CHIP_TOP_SPACING = 6.dp
+
+    /** Thicker than home's 4dp bar so it reads at widget size, but well under the unsized default. */
+    val PROGRESS_HEIGHT = 8.dp
     val HORIZONTAL_PADDING = 16.dp
     val LIST_VERTICAL_PADDING = 4.dp
     val ROW_VERTICAL_PADDING = 12.dp
     val DIVIDER_HEIGHT = 1.dp
     // The 16dp icon sits in a larger box so taps near it don't land on the row and open it instead.
-    val DISMISS_BUTTON_SIZE = 36.dp
+    val DISMISS_BUTTON_SIZE = 48.dp
     val DISMISS_ICON_SIZE = 16.dp
     val HANG_UP_BUTTON_SIZE = 36.dp
     val BUTTON_ICON_SIZE = 20.dp
     val CHIP_ICON_SIZE = 16.dp
+
+    /** A navigation's turn tile; its app badge hangs past the tile's corner. */
+    val MANEUVER_TILE_SIZE = 40.dp
+    val MANEUVER_ICON_SIZE = 24.dp
+    val MANEUVER_BADGE_SIZE = 16.dp
+    val MANEUVER_BADGE_OVERHANG = 4.dp
+
+    /** Between a navigation's arrival block and its divider, as home's 16dp. */
+    val ETA_DIVIDER_SPACING = 16.dp
 
     // Home's bodyMedium, bodySmall, bodyLarge, headlineSmall, labelMedium and labelSmall.
     val TITLE_FONT_SIZE = 14.sp
     val SUBTITLE_FONT_SIZE = 12.sp
     val LARGE_TITLE_FONT_SIZE = 16.sp
     val LARGE_SUBTITLE_FONT_SIZE = 20.sp
+
+    /** A navigation's distance to the next turn, above its instruction. */
+    val HEADLINE_FONT_SIZE = 20.sp
     val CODE_FONT_SIZE = 24.sp
     val LABEL_FONT_SIZE = 12.sp
     val FOOTER_FONT_SIZE = 11.sp
@@ -102,6 +118,11 @@ internal object AtAGlanceWidgetDimens {
 class AtAGlanceWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode: SizeMode = SizeMode.Exact
+
+    companion object {
+        /** Drawn at until the host reports the placed widget's size. */
+        val DEFAULT_SIZE = DpSize(DEFAULT_WIDTH_DP.dp, DEFAULT_HEIGHT_DP.dp)
+    }
 
     override suspend fun provideGlance(
         context: Context,
@@ -166,7 +187,7 @@ class AtAGlanceWidget : GlanceAppWidget() {
         return if (width > 0 && height > 0) {
             DpSize(width.dp, height.dp)
         } else {
-            DpSize(DEFAULT_WIDTH_DP.dp, DEFAULT_HEIGHT_DP.dp)
+            DEFAULT_SIZE
         }
     }
 
@@ -205,7 +226,7 @@ class AtAGlanceWidget : GlanceAppWidget() {
                 // Day/night colors let the launcher switch the card with the system theme.
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                     GlanceModifier
-                        .background(DayNightColorProvider(day = dayColors.background, night = nightColors.background))
+                        .background(WidgetMaterialYou.backgroundProvider(config, dayColors.background, nightColors.background))
                         .cornerRadius(config.borderRadiusDp.dp)
                 // Corner radii need Android 12+ in Glance, so older versions draw the card as a bitmap.
                 else ->

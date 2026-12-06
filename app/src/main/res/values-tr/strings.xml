@@ -11,7 +11,6 @@
 <!-- ============================================================================
      App &amp; Search Entry
      ============================================================================ -->
-<string name="app_name">Quick Search</string>
 <string name="direct_answer_contact_name">AI Yanıtı</string>
 <string name="direct_search_enter_query">Lütfen aramak için bir sorgu girin.</string>
 <string name="direct_search_ask_follow_up">Takip sorusu sor</string>
@@ -24,14 +23,11 @@
 <string name="quick_search_help_intro">Quick Search özellikleri ve ayarları hakkında yanıt almak için @help\'ten sonra bir soru yazın.</string>
 <string name="gemini_web_search_quota_fallback_tip">Gemini web arama kotasına ulaşıldığı için bu yanıt web araması kullanılmadan oluşturuldu.</string>
 <string name="direct_search_powered_by">Destekleyen:</string>
-<string name="empty_state_subtitle">Önerileri görmek için bir uygulama başlatın veya aramanızı detaylandırın.</string>
-<string name="empty_state_title">Henüz gösterilecek bir şey yok</string>
 <string name="error_action_not_available">İşlem kullanılabilir değil</string>
 <string name="error_gemini_empty_response">Gemini\'den boş yanıt</string>
 <string name="error_gemini_load_models_failed">Gemini modelleri yüklenemedi</string>
 <string name="error_gemini_request_failed">İstek başarısız oldu (%1$d)</string>
 <string name="error_unknown">Bilinmeyen hata</string>
-<string name="gemini_model_flash_latest">Gemini Flash (En Yeni)</string>
 <string name="keyboard_switch_back">Normal klavye</string>
 <string name="keyboard_switch_to_number">Sayı klavyesi</string>
 <string name="no_results_found">Sonuç bulunamadı. Web\'de aramak için aşağıdaki arama motorlarından birine dokunmayı deneyin.</string>
@@ -77,14 +73,16 @@
 <string name="action_add_trigger">Tetikleyici</string>
 <string name="action_app_info">Uygulama bilgisi</string>
 <string name="action_open_in_google_play">Google Play\'de aç</string>
-<string name="action_manage_all_apps">Tüm uygulamaları yönet</string>
 <string name="action_app_shortcuts_settings">Uygulama kısayolu ayarları</string>
 <string name="action_files_settings">Dosya ayarları</string>
+<string name="action_at_a_glance_settings">Bir Bakışta ayarları</string>
+<string name="glance_navigation_eta">Varış</string>
 <string name="action_contacts_settings">Kişi ayarları</string>
     <string name="action_lock_app">Kilitle</string>
     <string name="action_unlock_app">Kilidi aç</string>
     <string name="app_lock_prompt_lock">%1$s uygulamasını kilitle</string>
     <string name="app_lock_prompt_unlock">%1$s uygulamasının kilidini aç</string>
+    <string name="app_lock_unlock_device_credential">Cihaz kimlik bilgileriyle kilidi aç</string>
     <string name="app_lock_unavailable">Bu uygulamanın kilidini açmak için Quick Search\'ü açın</string>
 <string name="action_change_icon">Simgeyi değiştir</string>
 <string name="icon_picker_search">Simgeleri ara</string>
@@ -113,11 +111,17 @@
 <string name="action_open_folder">Klasörü aç</string>
 <string name="action_open_keyboard">Klavyeyi aç</string>
 <string name="action_open_settings">Ayarları aç</string>
+<string name="keyboard_shortcut_open_top_result">En iyi sonucu aç veya ara</string>
+<string name="keyboard_shortcut_previous_result">Önceki sonucu seç</string>
+<string name="keyboard_shortcut_next_result">Sonraki sonucu seç</string>
 <string name="settings_gestures_title">Hareketler</string>
 <string name="settings_gestures_desc">Kaydırma işlemlerini özelleştir</string>
 <string name="settings_gesture_swipe_right">Sağa Kaydır</string>
 <string name="settings_gesture_widget_panel">Widget Paneli</string>
 <string name="widget_pinned_to_home">Ana ekrana eklendi</string>
+<string name="widget_move_to_panel">Widget Paneline taşı</string>
+<string name="folder_move_to_home_screen">Ana ekrana taşı</string>
+<string name="widget_moved_to_panel">Widget Paneline taşındı</string>
 <string name="settings_gesture_swipe_left">Sola Kaydır</string>
 <string name="settings_gesture_swipe_up">Yukarı Kaydır</string>
 <string name="settings_gesture_swipe_down">Aşağı Kaydır</string>
@@ -130,9 +134,7 @@
 <string name="overlay_pinned_glance_empty">Gösterilecek bir şey yok</string>
 <string name="settings_gesture_play_pause_media">Medyayı duraklat/oynat</string>
 <string name="settings_notch_gestures_title">Çentik Hareketleri</string>
-<string name="settings_notch_gestures_desc">Herhangi bir uygulamada çentiğe veya kamera deliğine dokunun</string>
 <string name="settings_home_gestures_title">Ana Ekran Hareketleri</string>
-<string name="settings_home_gestures_desc">Ana ekranda herhangi bir yere kaydırın veya dokunun</string>
 <string name="settings_notch_accessibility_needed">Erişilebilirlik izni gerekiyor</string>
 <string name="settings_notch_single_tap_search_title">Çentiğe Tek Dokunma</string>
 <string name="settings_notch_double_tap_search_title">Çentiğe Çift Dokunma</string>
@@ -147,14 +149,17 @@
 <string name="settings_gesture_view_all_apps">Tüm uygulamaları görüntüle</string>
 <string name="settings_gesture_lock_screen">Ekranı Kilitle</string>
 <string name="settings_gesture_lock_screen_requires_accessibility">Erişilebilirlik İzni Gerekir</string>
-<string name="accessibility_lock_screen_service_label">Quick Search</string>
-<string name="accessibility_lock_screen_service_description">Quick Search\'ün ana ekrandaki çift dokunma hareketiyle ekranı kilitlemesine, çentiğe dokunmalara yanıt vermesine, herhangi bir uygulamada kenardan kaydırma veya kayan bir düğmeyle açılmasına ve Quick Search dışında açılan uygulamalar için SpeedBump göstermesine izin verir. Yalnızca hangi uygulamanın açık olduğunu kontrol eder, ekran içeriğini okumaz.</string>
+<string name="accessibility_lock_screen_service_description">Quick Search\'ün ana ekrandaki çift dokunma hareketiyle ekranı kilitlemesine, çentiğe dokunmalara yanıt vermesine, herhangi bir uygulamada kenardan kaydırma veya kayan bir düğmeyle açılmasına ve Quick Search dışında açılan uygulamalar için SpeedBump göstermesine ya da kilit açmayı istemesine izin verir. Yalnızca hangi uygulamanın açık olduğunu kontrol eder, ekran içeriğini okumaz.</string>
+<string name="accessibility_service_stopped_hint">Android, Quick Search erişilebilirlik hizmetini durdurdu. Erişilebilirlik ayarlarından kapatıp tekrar açın.</string>
 <string name="accessibility_permission_disclaimer_title">Erişilebilirlik İzni Bildirimi</string>
-<string name="accessibility_lock_screen_disclosure_message">Quick Search Erişilebilirlik’i şunlar için kullanır:\n\n• Ekranı kilitlemek için çift dokunma hareketini etkinleştirmek.\n• Kenardan kaydırma hareketleriyle Quick Search’ü açmak.\n• Kayan düğmeyle Quick Search’ü açmak.\n• Çentiğe dokunduğunuzda işlemleri çalıştırmak.\n• SpeedBump uygulanan bir uygulama Quick Search dışında açıldığında SpeedBump göstermek. Bunun için yalnızca hangi uygulamanın açık olduğunu kontrol eder.\n\nEkran içeriğinizi veya diğer kişisel verilerinizi okumaz, toplamaz, saklamaz ya da paylaşmaz.</string>
+<string name="accessibility_lock_screen_disclosure_message">Quick Search Erişilebilirlik’i şunlar için kullanır:\n\n• Ekranı kilitlemek için çift dokunma hareketini etkinleştirmek.\n• Kenardan kaydırma hareketleriyle Quick Search’ü açmak.\n• Kayan düğmeyle Quick Search’ü açmak.\n• Çentiğe dokunduğunuzda işlemleri çalıştırmak.\n• SpeedBump veya Uygulama Kilidi uygulanan bir uygulama Quick Search dışında açıldığında SpeedBump göstermek veya kilit açmayı istemek. Bunun için yalnızca hangi uygulamanın açık olduğunu kontrol eder.\n\nEkran içeriğinizi veya diğer kişisel verilerinizi okumaz, toplamaz, saklamaz ya da paylaşmaz.</string>
 <string name="settings_gesture_none">Hiçbiri</string>
 <string name="settings_gesture_custom">Özel (Uygulamalar, Dosyalar vb.)</string>
 <string name="settings_keyboard_gestures_title">Klavye Hareketleri</string>
 <string name="settings_keyboard_gestures_desc">Yalnızca ana ekranda kaydırılabilir içerik olmadığında çalışır</string>
+<string name="settings_home_gestures_card_desc">Kaydırmalar, çift dokunma, iki parmakla kaydırma vb.</string>
+<string name="settings_notch_gestures_card_desc">Tek dokunma, çift dokunma, uzun basma vb.</string>
+<string name="settings_keyboard_gestures_card_desc">Klavyeyi açma, klavyeyi kapatma vb.</string>
 <string name="action_pin_app">Sabitle</string>
     <string name="action_pin_to_notifications">Bildirimlere sabitle</string>
     <string name="action_unpin_from_notifications">Bildirimlerden kaldır</string>
@@ -227,6 +232,7 @@
 <string name="dialog_done">Bitti</string>
 <string name="dialog_edit_alias_error_prefix">Bu kısaltma zaten kullanımda.</string>
 <string name="dialog_edit_alias_error_trigger_conflict">Bu kısaltma mevcut bir tetikleyici ile çakışıyor.</string>
+<string name="dialog_alias_multiple_hint">Birden fazla kısaltmayı virgülle ayırın</string>
 <string name="dialog_edit_alias_for_search_type_title">"%1$s" için kısaltmayı düzenle</string>
 <string name="dialog_edit_alias_title">Kısaltmayı düzenle</string>
 <string name="dialog_edit_amazon_domain_error">Geçersiz alan adı</string>
@@ -234,6 +240,8 @@
 <string name="dialog_edit_amazon_domain_message">Ülkeniz için Amazon alan adını güncelleyin.</string>
 <string name="dialog_edit_amazon_domain_title">Amazon alan adını düzenle</string>
 <string name="dialog_gemini_model_picker_title">Model seçin</string>
+<string name="ai_search_multi_model_action">Birden Fazla Modelle Ara</string>
+<string name="ai_search_multi_model_search">Ara</string>
 <string name="dialog_nickname_message">"%1$s" için virgülle ayırarak bir veya daha fazla takma ad girin. Bunlardan herhangi birini kullanarak arama yapabilirsiniz.</string>
 <string name="dialog_ok">Devam et</string>
 <string name="dialog_okay">Tamam</string>
@@ -245,7 +253,7 @@
 <string name="dialog_trigger_error_alias_conflict">Bu tetikleyici mevcut bir kısaltma ile çakışıyor.</string>
 <string name="dialog_trigger_error_taken">Bu tetikleyici zaten kullanımda.</string>
 <string name="dialog_trigger_hint">Tetikleyici kelime</string>
-<string name="dialog_trigger_message">"%1$s" için tek kelimelik bir tetikleyici girin.</string>
+<string name="dialog_trigger_message">\"%1$s\" için tek kelimelik bir tetikleyici girin. Birden fazla tetikleyiciyi virgülle ayırın.</string>
 <string name="exclude_marker"> - </string>
 <string name="permission_action_manage_android">Android ayarlarından yönet</string>
 <string name="permission_settings_dialog_message">Bu işlem %1$s izni gerektiriyor. İzin vermek için sistem ayarlarına yönlendirileceksiniz.</string>
@@ -263,8 +271,12 @@
 <string name="desc_navigate_back">Geri git</string>
 <string name="desc_navigate_forward">İleri git</string>
 <string name="desc_open_settings">Quick Search ayarlarını aç</string>
+<string name="desc_open_device_settings">Cihaz ayarlarını aç</string>
+<string name="desc_show_options">Seçenekleri göster</string>
 <string name="desc_selected">Seçildi</string>
 <string name="desc_voice_search_icon">Sesli aramayı başlat</string>
+<string name="desc_voice_search_stop">Dinlemeyi durdur</string>
+<string name="voice_search_listening">Dinleniyor…</string>
 
 <!-- ============================================================================
      Search Result Sections &amp; Ranking
@@ -274,11 +286,13 @@
 <string name="app_suggestions_tab_recent">Son kullanılanlar</string>
 <string name="app_suggestions_tabs_dialog_message">Ana ekranda hangi uygulama önerisi sekmelerinin görüneceğini seçin.</string>
 <string name="app_suggestions_tabs_dialog_title">Uygulama Önerisi Sekmeleri</string>
-<string name="app_suggestions_enabled_tabs_picker_hint">Sekmeleri Seç</string>
-<string name="app_suggestions_tab_required_toast">En az bir uygulama önerisi sekmesini etkin tutmalısınız</string>
 <string name="app_suggestions_toggle_desc">Ana ekranda önerilen uygulamaları göster veya gizle</string>
 <string name="app_suggestions_toggle_title">Uygulama önerileri</string>
 <string name="show_all_apps_button_toggle_desc">Uygulama önerilerinin altında \"Tüm uygulamalar\" düğmesini göster</string>
+<string name="all_apps_show_button_checkbox">Düğmeyi uygulama önerilerinin altında göster</string>
+<string name="full_app_names_toggle_title">Tam uygulama adlarını göster</string>
+<string name="full_app_names_toggle_desc">Uygulama sonuçlarındaki uzun uygulama adlarını kesmek yerine alt satıra kaydır</string>
+<string name="full_app_names_checkbox_label">Tam adları göster</string>
 <string name="app_suggestions_usage_access_link">kullanım erişimi izni</string>
 <string name="app_suggestions_usage_access_tip">Daha uygun öneriler görmek için kullanım erişimi izni verin</string>
 <string name="clear_query_toggle_desc">Uygulama başlatıldığında eski sorguyu otomatik olarak temizle</string>
@@ -287,6 +301,7 @@
 <string name="open_keyboard_toggle_desc">Uygulama başlatıldığında klavyeyi otomatik olarak aç</string>
 <string name="open_keyboard_toggle_title">Açılışta klavyeyi aç</string>
 <string name="recent_queries_toggle_desc">Genişletmeden önce gösterilen öğe sayısı</string>
+<string name="recent_queries_toggle_off_desc">Arama çubuğu boşken son aramaları göster</string>
 <string name="fuzzy_search_toggle_title">Bulanık arama</string>
 <string name="fuzzy_search_toggle_desc">Aramanızda yazım hatası olsa bile sonuçları bulun.</string>
 <string name="secondary_ranking_title">Arama sonucu sıralaması</string>
@@ -321,16 +336,15 @@
 <string name="section_media">Medya Kontrolleri</string>
 <string name="section_settings">Cihaz ayarları</string>
 <string name="search_section_menu_title">Şurada ara</string>
-<string name="top_match_title">En iyi eşleşme</string>
-<string name="top_matches_count_label">Eşleşme sayısı</string>
+<string name="top_matches_count_label">Sonuç sayısı</string>
 <string name="top_matches_priority_desc">En iyi eşleşmelerdeki öğelerin önceliğini değiştir ve devre dışı bırak</string>
-<string name="top_matches_priority_dialog_info">Önceliği değiştirmek için basılı tutup sürükle; belirli sonuç türlerini etkinleştirmek veya devre dışı bırakmak için anahtarı kullan.</string>
+<string name="top_matches_priority_dialog_info">Sıralamak için basılı tutup sürükle. Sonuç türlerini aç veya kapat.</string>
 <string name="top_matches_priority_title">En iyi eşleşmeleri yönet</string>
 <string name="top_matches_title">En iyi eşleşmeler</string>
 <string name="top_matches_toggle_desc">Tüm türlerde en iyi eşleşen sonuçları tek bir listede göster.</string>
 <string name="top_result_indicator_toggle_desc">Klavye ile açılabilecek en üstteki sonucu vurgula.</string>
 <string name="top_result_indicator_toggle_title">En iyi sonuç göstergesi</string>
-<string name="open_top_result_using_keyboard_toggle_title">En iyi sonucu klavyeyle aç</string>
+<string name="open_top_result_using_keyboard_toggle_title">Enter en iyi sonucu açar</string>
 <string name="open_top_result_using_keyboard_toggle_desc">Klavyedeki Enter/Bitti tuşu en iyi sonucu açar</string>
 <string name="include_non_launchable_apps_toggle_title">Başlatılamayan Uygulamalar</string>
 <string name="include_non_launchable_apps_toggle_desc">Arama sonuçlarında başlatma etkinliği olmayan uygulamaları da göster.</string>
@@ -339,9 +353,16 @@
     <string name="notification_dots_toggle_title">Bildirim noktaları</string>
     <string name="notification_dots_toggle_desc">Bildirimi olan uygulamalarda bildirim noktalarını göster</string>
     <string name="desc_notification_dot">Bildirimleri var</string>
-    <string name="show_in_recents_toggle_title">Son kullanılanlarda göster</string>
+    <string name="notification_dots_style_dots">Noktalar</string>
+    <string name="notification_dots_style_count">Sayı</string>
+    <plurals name="desc_notification_count">
+        <item quantity="one">%d bildirim</item>
+        <item quantity="other">%d bildirim</item>
+    </plurals>
+    <string name="show_in_recents_toggle_title">Son kullanılan uygulamalarda göster</string>
     <string name="show_in_recents_toggle_desc">Quick Search\'ü cihazınızın son kullanılan uygulamalarında göster</string>
 <string name="web_search_suggestions_title">Web önerileri</string>
+<string name="web_search_suggestions_desc">Yazarken arama önerileri göster</string>
 
 <!-- ============================================================================
      Apps
@@ -359,32 +380,27 @@
 <string name="error_uninstall_app">%1$s kaldırılamadı</string>
 <string name="error_uninstall_self">Quick Search uygulamasını buradan kaldıramazsın.</string>
 <string name="failed_to_refresh_apps">Uygulamalar yenilenemedi</string>
-<string name="settings_app_apk_size_format">APK boyutu: %1$.2f Mb</string>
-<string name="settings_app_columns_4">4</string>
-<string name="settings_app_columns_5">5</string>
 <string name="settings_app_columns_title">Satır başına uygulama</string>
 <string name="settings_app_result_rows_title">Uygulama sonuç satırları</string>
-<string name="settings_app_icon_size_percent">%1$d%%</string>
 <string name="settings_app_icon_size_title">Uygulama simge boyutu</string>
 <string name="settings_app_info_install_date">Yükleme tarihi</string>
 <string name="settings_app_info_last_update">Son güncelleme</string>
 <string name="settings_app_info_minimum_sdk">Minimum SDK</string>
 <string name="settings_app_info_not_available">Kullanılamıyor</string>
-<string name="settings_app_info_package_name">Paket adı</string>
 <string name="settings_app_info_target_sdk">Hedef SDK</string>
 <string name="settings_app_info_version">Sürüm</string>
+<string name="settings_app_info_package_name">Paket adı</string>
 <string name="settings_app_info_version_code">Sürüm kodu</string>
-<string name="settings_app_sort_api_level">API seviyesi</string>
 <string name="settings_app_sort_apk_size">APK boyutu</string>
 <string name="settings_app_sort_ascending">Artan düzende sırala</string>
 <string name="settings_app_sort_by_format">Sıralama ölçütü: %1$s</string>
+<string name="settings_app_sort_by_label">Sıralama ölçütü</string>
 <string name="settings_app_sort_descending">Azalan düzende sırala</string>
-<string name="settings_app_sort_least_used">En az kullanılan</string>
 <string name="settings_app_sort_name">Ad</string>
+<string name="settings_app_sort_usage">Kullanım</string>
 <string name="settings_app_uninstall_selected_format">Kaldır (%1$d)</string>
-<string name="settings_apps_empty">Uygulama bulunamadı.</string>
+<string name="all_apps_select_to_uninstall">Kaldırılacak uygulamaları seçin</string>
 <string name="settings_manage_apps_desc">Uygulamalarını yönet</string>
-<string name="settings_manage_apps_title">Uygulamaları yönet</string>
 <string name="settings_refresh_apps_disabled">Uygulama araması devre dışı, uygulama verileri yenilenemiyor</string>
 <string name="settings_refresh_apps_title">Uygulamaları yenile</string>
 <string name="usage_permission_subtitle">Son kullanılan uygulamalarını önerilerde görmek istiyorsan kullanım erişimi izni ver.</string>
@@ -397,6 +413,7 @@
 <string name="error_shortcut_creation_failed">Kısayol oluşturulamadı</string>
 <string name="error_shortcut_disabled">Kısayol devre dışı.</string>
 <string name="error_shortcut_launch_failed">Kısayol başlatılamadı: %1$s.</string>
+<string name="error_shortcut_unavailable">Quick Search kısayola erişemiyor</string>
 <string name="error_shortcut_no_activity_resolves">İstemi (intent) karşılayan hiçbir aktivite bulunamadı.</string>
 <string name="error_shortcut_requires_permission">Kısayol şu izni gerektiriyor: %1$s.</string>
 <string name="error_shortcuts_not_supported">Ana ekrana kısayol ekleme bu cihazda desteklenmiyor</string>
@@ -428,7 +445,6 @@
 <string name="settings_app_shortcuts_description_with_enabled_count">Kısayollarını görmek için herhangi bir uygulamaya dokun. Özel kısayolları etkinleştir, devre dışı bırak veya ekle.\n\n%1$s kısayol · %2$s etkin</string>
 <string name="settings_app_shortcuts_edit_dialog_title">Kısayolu düzenle</string>
 <string name="settings_app_shortcuts_empty">Uygulama kısayolu bulunamadı.</string>
-<string name="settings_app_shortcuts_loading">Kısayollar yükleniyor…</string>
 <string name="settings_app_shortcuts_disable_all">Tüm kısayolları devre dışı bırak</string>
 <string name="settings_app_shortcuts_card_all_disabled">Tüm kısayollar devre dışı</string>
 <string name="settings_app_shortcuts_expand_all">Tümünü genişlet</string>
@@ -440,7 +456,6 @@
 <string name="settings_app_shortcuts_shortcut_name_label">Kısayol adı</string>
 <string name="settings_app_shortcuts_update_failed">Kısayol güncellenemedi.</string>
 <string name="settings_app_shortcuts_update_success">Kısayol güncellendi.</string>
-<string name="settings_app_shortcuts_url_label">URL</string>
 <string name="shortcut_song_search_label">Şarkı arama</string>
 <string name="shortcut_watch_later_label">Daha sonra izle</string>
 
@@ -450,17 +465,12 @@
 <string name="contact_method_call_label">Ara</string>
 <string name="contact_method_email_label">E-posta gönder</string>
 <string name="contact_method_fallback_label">Diğer</string>
-<string name="contact_method_google_meet_label">Google Meet</string>
 <string name="contact_method_message_label">Mesaj gönder</string>
-<string name="contact_method_signal_message_label">Signal</string>
 <string name="contact_method_signal_video_call_label">Signal görüntülü arama</string>
 <string name="contact_method_signal_voice_call_label">Signal sesli arama</string>
-<string name="contact_method_telegram_message_label">Telegram</string>
 <string name="contact_method_telegram_video_call_label">Telegram görüntülü arama</string>
 <string name="contact_method_telegram_voice_call_label">Telegram sesli arama</string>
 <string name="contact_method_view_in_contacts_label">Kişiler uygulamasında görüntüle</string>
-<string name="contact_method_whatsapp_message_label">WhatsApp</string>
-<string name="contact_method_whatsapp_business_label">WhatsApp Business</string>
 <string name="contact_method_whatsapp_video_call_label">WhatsApp görüntülü arama</string>
 <string name="contact_method_whatsapp_voice_call_label">WhatsApp sesli arama</string>
 <string name="contact_button_sms">SMS</string>
@@ -479,10 +489,7 @@
 <string name="contacts_action_hint_message">İpucu: Buradaki herhangi bir işleme basılı tutarak kişiye özel hale getirebilirsin.</string>
 <string name="contacts_action_next_number">Sonraki telefon numarası</string>
 <string name="contacts_action_previous_number">Önceki telefon numarası</string>
-<string name="contacts_action_signal">Signal ile ulaş</string>
 <string name="contacts_action_sms">Mesaj gönder</string>
-<string name="contacts_action_telegram">Telegram ile ulaş</string>
-<string name="contacts_action_whatsapp">WhatsApp ile ulaş</string>
 <string name="contacts_no_methods_available">Kullanılabilir iletişim yöntemi yok</string>
 <string name="contacts_refreshed_successfully">Kişiler başarıyla yenilendi</string>
 <string name="contacts_section_permission_subtitle">Kişi araması yapabilmek için kişiler izni gereklidir</string>
@@ -501,14 +508,13 @@
 <string name="error_telegram_chat_failed">Telegram sohbeti açılamadı</string>
 <string name="error_telegram_not_installed">Telegram yüklü değil</string>
 <string name="error_whatsapp_call_failed">WhatsApp araması başarısız oldu. Lütfen WhatsApp\'ın yüklü olduğundan emin olun.</string>
+<string name="error_whatsapp_call_unavailable_opened_chat">WhatsApp bu kişiyi doğrudan arayamıyor. Bunun yerine sohbet açıldı.</string>
 <string name="error_whatsapp_chat_failed">WhatsApp sohbeti açılamadı</string>
 <string name="error_whatsapp_not_installed">WhatsApp yüklü değil</string>
 <string name="error_whatsapp_video_call_failed">WhatsApp görüntülü araması açılamadı</string>
 <string name="error_whatsapp_video_call_missing_data">WhatsApp görüntülü araması yapılamıyor - kişi verisi eksik</string>
 <string name="error_whatsapp_video_call_unavailable">WhatsApp görüntülü aramalar için kullanılamıyor</string>
 <string name="settings_call_permission_title">Telefon</string>
-<string name="permissions_background_usage_title">Arka Planda Kullanıma İzin Ver</string>
-<string name="permissions_background_usage_desc">Daha hızlı uygulama başlatma için arka plan kullanımına izin verin.</string>
 <string name="settings_calls_texts_title">Aramalar &amp; Mesajlar</string>
 <string name="settings_contact_first_button_title">Birinci Düğme</string>
 <string name="settings_contact_second_button_title">İkinci Düğme</string>
@@ -527,6 +533,12 @@
 <string name="file_extension_label">.%s dosyaları</string>
 <string name="file_info_modified">Son değiştirilme</string>
 <string name="file_info_path">Yol</string>
+<string name="action_folder_info">Klasör Bilgisi</string>
+<string name="file_info_contents">İçerik</string>
+<plurals name="file_info_item_count">
+    <item quantity="one">%d öğe</item>
+    <item quantity="other">%d öğe</item>
+</plurals>
 <string name="file_path_sd_card">SD kart</string>
 <string name="file_info_size">Boyut</string>
 <string name="file_info_type">Tür</string>
@@ -559,13 +571,8 @@
 <!-- ============================================================================
      Calendar
      ============================================================================ -->
-<string name="app_settings_create_calendar_event_desc">Yeni bir etkinlik oluştur ve ekle</string>
-<string name="app_settings_create_calendar_event_title">Yeni takvim etkinliği</string>
 <string name="calendar_create_event_name_hint">Etkinlik adı</string>
 <string name="calendar_create_event_select_date">Tarih seç</string>
-<string name="calendar_create_event_sync_notice">Bu etkinlik cihaz takviminle senkronize edilmez</string>
-<string name="calendar_create_event_title">Yeni etkinlik</string>
-<string name="calendar_edit_event_title">Etkinliği düzenle</string>
 <string name="calendar_relative_ago_format">%1$s önce</string>
 <plurals name="calendar_relative_days">
     <item quantity="one">%d gün</item>
@@ -576,7 +583,6 @@
     <item quantity="other">%d saat</item>
 </plurals>
 <string name="calendar_relative_in_format">%1$s içinde</string>
-<string name="calendar_relative_in_minutes">%1$d dakika içinde</string>
 <plurals name="calendar_relative_minutes">
     <item quantity="one">%d dakika</item>
     <item quantity="other">%d dakika</item>
@@ -618,9 +624,12 @@
 <string name="error_open_calendar_event">Takvim etkinliği açılamadı</string>
 <string name="settings_calendar_events_empty">Takvim etkinliği bulunmuyor.</string>
 <string name="settings_calendar_include_past_events_desc">Geçmiş etkinlikleri arama sonuçlarına dahil et.</string>
+<string name="settings_calendar_show_hidden_events">Gizli öğeleri göster</string>
+<string name="settings_calendar_hide_hidden_events">Gizli öğeleri gizle</string>
 <string name="settings_calendar_include_past_events_title">Geçmiş etkinlikler</string>
 <string name="settings_calendar_permission_title">Takvim</string>
-    <string name="settings_calendar_default_title">Etkinlikleri şurada aç...</string>
+    <string name="settings_calendar_default_title">Etkinlikleri şununla aç</string>
+    <string name="settings_calendar_options_title">Seçenekler</string>
 <string name="settings_calendar_view_all_events_desc">Tüm etkinlikleri görüntüle</string>
 
 <!-- ============================================================================
@@ -643,7 +652,6 @@
 <string name="notes_editor_notification_note_title">Bildirim notu</string>
 <string name="notes_empty_note_subtext">Boş not</string>
 <string name="notes_quick_note_title">Hızlı not</string>
-<string name="notes_quick_note_toggle_desc">Kaydırma navigasyonundan Hızlı Not\'u aç</string>
 <string name="notes_title_hint">Başlık</string>
 <string name="notes_untitled">Başlıksız</string>
 <string name="settings_notes_view_all_desc">Tüm notları görüntüle</string>
@@ -680,7 +688,6 @@
 <string name="settings_shortcut_location">Konum</string>
 <string name="settings_shortcut_mobile_data">Mobil veri</string>
 <string name="settings_shortcut_network">Ağ &amp; İnternet</string>
-<string name="settings_shortcut_nfc">NFC</string>
 <string name="settings_shortcut_notification_listener">Bildirim erişimi</string>
     <string name="settings_shortcut_notification_history">Bildirim Geçmişi</string>
     <string name="notification_history_permission_desc">Bildirimleri burada toplamak için bildirim erişimine izin verin. Bu listede yalnızca erişim verildikten sonra alınan bildirimler görünür.</string>
@@ -698,7 +705,6 @@
 <string name="settings_shortcut_storage">Depolama</string>
 <string name="settings_shortcut_usage_access">Kullanım erişimi</string>
 <string name="settings_shortcut_voice_input">Dijital asistan</string>
-<string name="settings_shortcut_vpn">VPN</string>
 <string name="settings_shortcut_wifi">Wi\u2011Fi</string>
 <string name="settings_unable_to_open_settings">Ayarlar açılamadı</string>
 
@@ -713,8 +719,6 @@
 <string name="settings_features_export_failed">Özellik dokümantasyonu kaydedilemedi.</string>
 <string name="settings_features_saved_to_downloads">İndirilenler\'e kaydedildi</string>
 <string name="settings_features_sections_title">İçindekiler</string>
-<string name="settings_search_description_change_app_theme">Uygulama temasını değiştir</string>
-<string name="settings_search_description_change_font_size">Uygulama yazı tipi boyutunu değiştir</string>
 <string name="settings_search_description_change_icon_pack">Simge paketini değiştir</string>
 <string name="settings_search_description_change_layout">Uygulama düzeni seçeneklerini değiştir</string>
 <string name="settings_search_description_change_wallpaper">Duvar kağıdı görünümünü değiştir</string>
@@ -727,23 +731,45 @@
 <string name="customize_search_engines">Arama motorlarını özelleştir</string>
 <string name="settings_app_theme_aurora">Aurora</string>
 <string name="settings_app_theme_forest">Orman</string>
-<string name="settings_app_theme_monochrome">Mono</string>
+<string name="settings_app_theme_monochrome">Varsayılan</string>
+<string name="settings_app_theme_colorful">Renkli</string>
 <string name="settings_app_theme_sunset">Gün batımı</string>
+<string name="settings_app_theme_custom_dialog_title">Bir renk seçin</string>
+<string name="settings_app_theme_amber">Kehribar</string>
+<string name="settings_app_theme_teal">Camgöbeği</string>
+<string name="settings_app_theme_lavender">Lavanta</string>
+<string name="settings_app_theme_indigo">Çivit</string>
+<string name="settings_app_theme_slate">Arduvaz</string>
+<string name="settings_app_theme_rose">Gül</string>
+<string name="settings_app_theme_mocha">Moka</string>
 <string name="settings_app_theme_title">Tema</string>
 <string name="settings_appearance_desc">Duvar kağıdı, arama motoru stilleri, tek el modu vb.</string>
 <string name="settings_appearance_title">Görünüm</string>
 <string name="settings_assistant_voice_mode_desc">Dijital asistan olarak başlatıldığında sesli yazmayı aç</string>
 <string name="settings_assistant_voice_mode_title">Asistan ses modu</string>
-<string name="settings_beta_features_disabled">Beta özellikleri devre dışı</string>
-<string name="settings_beta_features_enabled">Yeni beta özellikleri etkin</string>
-<string name="settings_beta_features_unavailable">Yeni özellik bulunmuyor</string>
 <string name="settings_beta_tag">Beta</string>
 <string name="settings_bottom_searchbar_desc">Arama çubuğunu ekranın altına yerleştir</string>
 <string name="settings_bottom_searchbar_title">Alt arama çubuğu</string>
 <string name="settings_compact_layout_title">Kompakt düzen</string>
+<string name="settings_layout_card_title">Düzen</string>
+<string name="settings_font_card_desc">Yazı tipi boyutu, sistem yazı tipi, metin rengi vb.</string>
+<string name="settings_theme_card_desc">Koyu mod, vurgu rengi, Material You vb.</string>
+<string name="settings_background_card_desc">Duvar kâğıdı, özel görsel, bulanıklık vb.</string>
+<string name="settings_background_overlay_unavailable">Katman modu arka plan olarak her zaman temanızı kullanır</string>
+<string name="settings_search_bar_card_desc">Renkler, kenarlık, köşeler vb.</string>
+<string name="settings_result_cards_card_desc">Köşe yarıçapı, saydamlık, bulanıklık vb.</string>
+<string name="settings_layout_card_desc">Arama motoru stili, kompakt düzen vb.</string>
+<string name="settings_pinned_items_card_title">Sabitlenmiş Öğeler</string>
+<string name="settings_pinned_items_card_desc">Bölümleri birleştirme, bölüm sırası vb.</string>
+<string name="settings_apps_card_desc">Simge boyutu, sütunlar, simge paketi vb.</string>
+<string name="settings_search_options_card_desc">Uygulama önerileri, arama geçmişi vb.</string>
+<string name="settings_more_options_apps_card_desc">Bildirim noktaları, uygulama kilidi vb.</string>
+<string name="settings_more_options_search_card_desc">Arama ipuçları, klavyeyi açma vb.</string>
+<string name="settings_search_engine_options_card_desc">Arama sonuçlarının nerede açılacağını seç</string>
+<string name="settings_calendar_options_card_desc">Etkinlikleri şununla aç, geçmiş etkinlikler vb.</string>
 <string name="settings_compact_layout_desc">Ekrana daha fazla içerik sığması için Ana ekran ve Aramada kartsız düzen</string>
 <string name="settings_cache_cleared_toast">Önbellek temizlendi. Uygulama dizini yeniden oluşturuluyor\u2026</string>
-<string name="settings_circular_app_icons_desc">Uygulama simgelerini yuvarlak olmaya zorla</string>
+<string name="settings_circular_app_icons_desc">Uygulama simgelerinin köşe yarıçapını değiştir</string>
 <string name="settings_circular_app_icons_title">Yuvarlak uygulama simgeleri</string>
 <string name="settings_compact_rows_one_row">Tek satır</string>
 <string name="settings_compact_rows_two_rows">İki satır</string>
@@ -752,11 +778,10 @@
 <string name="settings_default_assistant_title">Varsayılan asistan</string>
 <string name="settings_default_launcher_desc">Bu uygulamayı varsayılan ana ekran uygulaman olarak ayarla.</string>
 <string name="settings_default_launcher_title">Varsayılan başlatıcı</string>
-<string name="settings_amoled_theme_desc">Mono teması için gerçek siyah arka plan kullan</string>
+<string name="settings_amoled_theme_desc">Koyu modda gerçek siyah arka plan kullan</string>
 <string name="settings_amoled_theme_title">AMOLED Teması</string>
 <string name="settings_device_theme_blocked_toast">Material You teması etkinken devre dışı</string>
 <string name="settings_device_theme_desc">Cihazının dinamik renk paletini uygulama teması olarak kullan</string>
-<string name="settings_device_theme_title">Material You</string>
 <string name="settings_edit_label">Düzenle</string>
 <string name="settings_font_size_big">Büyük</string>
 <string name="settings_font_size_extra_small">Çok küçük</string>
@@ -764,6 +789,7 @@
 <string name="settings_font_size_medium">Orta</string>
 <string name="settings_font_size_small">Küçük</string>
 <string name="settings_font_size_title">Yazı tipi boyutu</string>
+<string name="settings_font_card_title">Yazı Tipi</string>
 <string name="settings_home_screen_widget_confirm_message">Ana ekranına Quick Search widget\'ı eklemek üzeresin. Birçok özelleştirme seçeneği sunan widget ayarları sayfasına erişmek için widget\'a basılı tut.</string>
 <string name="settings_home_screen_widget_desc">Ana ekranına Quick Search widget\'ı ekle.</string>
 <string name="settings_home_screen_widget_title">Ana ekran widget\'ı</string>
@@ -771,6 +797,9 @@
 <string name="settings_icon_off_desc">Sola kaydırarak veya arama yaparak ayarlara istediğin zaman erişebilirsin.</string>
 <string name="settings_mic_icon_title">Mikrofon simgesi</string>
 <string name="settings_mic_icon_desc">Sesli aramayı arama çubuğundan başlat.</string>
+<string name="settings_search_bar_buttons_title">Arama Çubuğu Düğmeleri</string>
+<string name="settings_search_bar_buttons_desc">Arama çubuğunda hangi düğmelerin görüneceğini seçin.</string>
+<string name="settings_search_bar_icon_mic">Mikrofon</string>
 <string name="settings_icon_required_by_gesture_desc">Bu simgeyi kapatmak için Sola Kaydırma Hareketini \"Ayarları Aç\" olarak ayarlayın.</string>
 <string name="settings_icon_pack_empty">Simge paketi bulunamadı.</string>
 <string name="settings_icon_pack_description_no_packs">Uygulama simgeleri için bir simge paketi ayarlayın.</string>
@@ -805,20 +834,30 @@
 <string name="settings_app_language_desc">Mevcut: %1$s</string>
 <string name="settings_app_language_picker_title">Uygulama dilini seçin</string>
 <string name="settings_app_language_system_default">Sistem varsayılanı</string>
+<string name="settings_app_language_voice_search_english">Sesli aramada İngilizce kullan</string>
 <string name="settings_launcher_icon_reset_default">Varsayılana sıfırla</string>
 <string name="settings_launcher_icon_title">Uygulama simgesini değiştir</string>
 <string name="settings_search_bar_style_title">Arama çubuğu</string>
+<string name="settings_result_card_style_title">Ana ekran ve sonuç kartları</string>
+<string name="settings_result_card_blur_desc">Kartların arkasındaki duvar kağıdını bulanıklaştır.</string>
 <string name="settings_search_bar_background_color_label">Arka plan rengi</string>
 <string name="settings_search_bar_color_accent">Vurgu</string>
 <string name="settings_layout_option_bottom_desc">Kolay erişim için en ilgili öğeler altta görünür</string>
 <string name="settings_layout_option_bottom_title">Tek el modu</string>
-<string name="settings_unified_pinned_items_title">Birleştirilmiş Sabitlenen Öğeler</string>
+<string name="settings_unified_pinned_items_title">Sabitlenmiş Bölümleri Birleştir</string>
 <string name="settings_unified_pinned_items_desc">Sabitlenen öğeleri ana ekranda tek bir birleştirilmiş liste olarak göster.</string>
 <string name="settings_show_status_bar_title">Durum çubuğunu göster</string>
 <string name="settings_show_status_bar_desc">Ekranın üstünde Android durum çubuğunu göster.</string>
+<string name="settings_search_chrome_blur_title">Bulanık Arka Plan</string>
+<string name="settings_search_chrome_blur_desc">Arama çubuğunun arkasını bulanıklaştır.</string>
     <string name="settings_pinned_sections_order_title">Sabitlenmiş Bölüm Sırası</string>
     <string name="settings_pinned_sections_order_desc">Ana ekrandaki sabitlenmiş bölümleri yeniden sıralayın</string>
     <string name="settings_pinned_sections_order_dialog_info">Ana ekrandaki sabitlenmiş bölümlerin sırasını değiştirmek için basılı tutup sürükleyin.</string>
+    <string name="settings_compact_pinned_contacts_title">Kompakt Sabitlenmiş Kişiler</string>
+    <string name="settings_compact_pinned_contacts_desc">Sabitlenmiş kişileri ızgara görünümünde göster</string>
+    <string name="settings_compact_pinned_contact_labels_title">Sabitlenmiş Kişi Etiketleri</string>
+    <string name="settings_compact_pinned_contact_labels_desc">Kompakt sabitlenmiş kişiler ızgarasında kişilerin altında adları göster</string>
+    <string name="settings_compact_pinned_contact_labels_checkbox_label">Etiketleri Göster</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_title">Uygulama Izgarasında Sabitlenmiş Uygulama Kısayolları</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_desc">Sabitlenmiş uygulama kısayollarını uygulamalarla birlikte uygulama ızgarasında göster.</string>
 <string name="settings_more_options_desc">Çeşitli özelleştirme seçenekleri</string>
@@ -845,10 +884,8 @@
 <string name="settings_refresh_contacts_title">Kişileri yenile</string>
 <string name="settings_refresh_data_note">Veriler otomatik olarak yenilenir. Manuel olarak yenilemeye zorlamak için bu butonları kullan.</string>
 <string name="settings_refresh_data_title">Verileri yenile</string>
-<string name="settings_refresh_icon_packs">Simge paketlerini yenile</string>
-<string name="settings_refreshing_icon_packs">Simge paketleri listesi yenileniyor</string>
 <string name="settings_scroll_to_top">En üste kaydır</string>
-<string name="settings_search_hints_desc">Dönüşümlü arama ipuçlarını etkinleştir/devre dışı bırak</string>
+<string name="settings_search_hints_desc">Arama çubuğunda dönüşümlü örnek aramalar göster</string>
 <string name="settings_search_hints_title">Arama ipuçları</string>
 <string name="settings_search_results_desc">Sonuç türlerini, web önerilerini ve arama geçmişini yönet</string>
 <string name="settings_search_results_title">Arama sonuçları</string>
@@ -858,8 +895,6 @@
 <string name="settings_themed_icons_desc">Uygulama simgelerini temana uyacak şekilde renklendir ve uyarla</string>
 <string name="settings_themed_icons_title">Temalı uygulama simgeleri</string>
 <string name="settings_tools_desc">Hesap makinesi, birim dönüştürücü, sözlük ve daha fazlası</string>
-<string name="settings_tools_gemini_api_desc">Bir API anahtarı eklemek daha fazla aracı etkinleştirir.</string>
-<string name="settings_tools_gemini_api_title">AI sağlayıcısını yapılandır</string>
 <string name="settings_tools_info_examples_header">Arama çubuğunda sorabileceğin şeylere dair some örnekler</string>
 <string name="settings_tools_title">Araçlar</string>
 <string name="settings_at_a_glance_title">Bir Bakışta</string>
@@ -867,7 +902,6 @@
 <string name="custom_info_edit_title">Ayrıntıları Düzenle</string>
 <string name="custom_info_prompt">İstem</string>
 <string name="custom_info_set_date_time">Tarih ve saat ayarla</string>
-<string name="custom_info_desc">İstemlerinize yapay zekâ yanıtları, seçtiğiniz saatlerde ana ekranda</string>
 <string name="settings_ai_api_key_required_message">Bu özellik bir AI sağlayıcı API anahtarı gerektirir.</string>
 <string name="settings_ai_api_key_required_title">API Anahtarı Gerekli</string>
 <string name="settings_ai_api_key_setup_action">Anahtarı ayarla</string>
@@ -876,7 +910,7 @@
 <string name="custom_info_send_notification">Bildirim gönder</string>
 <string name="custom_info_preview">Önizle</string>
 <string name="custom_info_saved">Kaydedildi</string>
-<string name="custom_info_delete_confirm_title">%1$s silinsin mi?</string>
+<string name="dialog_delete_item_title">%1$s silinsin mi?</string>
 <string name="custom_info_delete_confirm_message">Bu özel bilgi ve zamanlaması kalıcı olarak silinecek.</string>
 <string name="settings_at_a_glance_desc">Ana ekranınızda doğru zamanda görünen faydalı bilgiler</string>
 <string name="settings_at_a_glance_alarms_title">Alarmlar</string>
@@ -923,6 +957,10 @@
     <string name="app_notifications_want_all">Tüm bildirimleri istiyorum</string>
     <string name="app_notifications_add_keyword">“%1$s” ekle</string>
     <string name="app_notifications_recent_matches">Son eşleşmeler</string>
+    <string name="app_notification_reply_hint">Yanıtla</string>
+    <string name="app_notification_send_reply">Yanıtı gönder</string>
+    <string name="app_notification_reply_sent">Yanıt gönderildi</string>
+    <string name="app_notification_unavailable">Bu bildirim artık kullanılamıyor</string>
     <plurals name="app_notifications_age_minutes">
         <item quantity="one">%d dk</item>
         <item quantity="other">%d dk</item>
@@ -945,13 +983,13 @@
 <string name="settings_use_system_font_desc">Cihazının yazı tipi stilini takip et</string>
 <string name="settings_use_system_font_title">Sistem yazı tipini kullan</string>
 <string name="settings_accent_color_from_wallpaper">Duvar kağıdı</string>
-<string name="settings_accent_color_none">Yok</string>
 <string name="settings_accent_color_picker_title">Vurgu rengi</string>
 <string name="settings_accent_color_wallpaper_required_toast">Önce duvar kağıdı arka planını ayarlayın</string>
+<string name="settings_accent_color_default_theme_required_toast">Önce Varsayılan temaya geçin</string>
 <string name="settings_wallpaper_accent_desc">Vurgu rengini duvar kağıdından türetin veya özel bir renk seçin</string>
 <string name="settings_wallpaper_accent_title">Vurgu rengi</string>
 <string name="settings_wallpaper_blur_label">Bulanıklık</string>
-<string name="settings_wallpaper_card_title">Duvar kağıdı arka planı</string>
+<string name="settings_wallpaper_card_title">Ana Ekran Arka Planı</string>
 <string name="settings_wallpaper_transparency_label">Şeffaflık</string>
 
 <!-- ============================================================================
@@ -966,14 +1004,8 @@
 <string name="settings_add_search_engine_error_multiple_placeholders">{{query}} ifadesini yalnızca bir kez kullan.</string>
 <string name="settings_add_search_engine_error_placeholder">URL {{query}} içermelidir</string>
 <string name="settings_add_search_engine_error_required">Lütfen bir URL şablonu gir.</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_meta">Meta AI</string>
-    <string name="settings_ai_provider_opencode">OpenCode</string>
-<string name="settings_ai_provider_openai">OpenAI</string>
 <string name="settings_alias_label">Kısaltma:</string>
-<string name="settings_amazon_domain_default">amazon.com</string>
 <string name="settings_amazon_domain_label">Alan adı:</string>
-<string name="settings_api_key_saved_last4">Kaydedilen anahtar sonu: ****%1$s</string>
 <string name="settings_api_key_setup_desc">İlgili AI sağlayıcısındaki modellere erişmek için API anahtarlarını yapılandır.</string>
 <string name="settings_api_key_setup_nav_desc">Sağlayıcı API anahtarlarını ekle veya kaldır</string>
 <string name="settings_configure_api_key_title">API anahtarını yapılandır</string>
@@ -982,7 +1014,6 @@
 <string name="custom_provider_models_load_failed">Bu sağlayıcıdan modeller yüklenemedi: %1$s</string>
 <string name="settings_custom_provider_advanced_payload_desc">Bu sağlayıcı aracılığıyla gönderilen her isteğe birleştirilir.</string>
 <string name="settings_custom_provider_advanced_payload_error">Geçerli bir JSON nesnesi girin.</string>
-<string name="settings_custom_provider_advanced_payload_hint" translatable="false">Example: { \"tools\": [{ \"type\": \"openrouter:web_search\" }] }</string>
 <string name="settings_custom_provider_advanced_payload_title">Gelişmiş İstek Yükü</string>
 <string name="settings_free_api_key_tip_description">Ücretsiz bir Gemini API Anahtarı alma adımları.</string>
 <string name="settings_open_free_api_key_guide">Ücretsiz API anahtarı kılavuzunu aç</string>
@@ -990,14 +1021,14 @@
 <string name="settings_direct_search_how_to">Ücretsiz API anahtarı al</string>
 <string name="settings_direct_search_model_label">Model</string>
 <string name="settings_select_model">Model seç</string>
-<string name="settings_ai_model_with_provider">%1$s · %2$s</string>
 <string name="ai_error_selected_model_unavailable">Seçilen model kullanılamıyor. Lütfen ayarlardan başka bir model seçin.</string>
-<string name="settings_loading_models">Modeller yükleniyor…</string>
 <string name="settings_direct_search_personal_context">Kişisel bağlam</string>
 <string name="settings_direct_search_personal_context_hint">Cevaplar oluşturulurken AI\'ın kullanmasını istediğin bilgileri ek.</string>
 <string name="settings_direct_search_personal_context_unsupported">Kişisel bağlam bu model için desteklenmiyor.</string>
 <string name="settings_direct_search_setup_nav_desc">AI destekli aramayı etkinleştirmek için bir API anahtarı ek</string>
 <string name="settings_direct_search_setup_nav_title">AI arama</string>
+<string name="settings_ai_search_setup_title">AI Aramayı Kur</string>
+<string name="settings_ai_search_setup_desc">Uygulamadan çıkmadan AI yanıtları almak için bir API anahtarı ekleyin</string>
 <string name="settings_direct_search_thinking_label">Düşünme</string>
 <string name="settings_edit_search_engine_dialog_title">Arama motorunu düzenle</string>
 <string name="settings_gemini_api_config_desc">AI destekli arama ve araçlar için AI sağlayıcını yapılandır</string>
@@ -1005,11 +1036,17 @@
 <string name="settings_gemini_api_key_paste_hint">Yapıştırmak için dokun</string>
 <string name="settings_gemini_api_key_reset">Anahtarı sıfırla</string>
 <string name="settings_gemini_api_key_saving">Kaydediliyor...</string>
-<string name="settings_gemini_guide_url" translatable="false">https://medium.com/@tejakarlapudi.apps/setting-up-gemini-api-key-in-quick-search-25ee92aa4311</string>
 <string name="settings_model_picker_search_hint">Modelleri ara</string>
 <string name="settings_model_picker_more_models_hint">En yeni modeller gösteriliyor. Diğerlerini bulmak için arayın.</string>
-<string name="settings_search_engine_alias_suffix_desc">Sorgunun sonuna bir kısaltma eklediğinde arama motorunu tetikler. Kısaltmalar sorgunun başında da her zaman çalışır.</string>
+<string name="settings_search_engine_alias_suffix_desc">Kısaltmaları sorgunun sonuna yazdığında da tetikle</string>
+<string name="settings_alias_suffix_space_required">Kısaltmadan sonra boşluk gerekli</string>
+<string name="dialog_alias_info_search_type_start_or_end">%1$s aramasını tetiklemek için bu kısaltmayı sorgunuzun başına veya sonuna yazın.</string>
+<string name="dialog_alias_info_tool_start_or_end">%1$s moduna geçmek için bu kısaltmayı sorgunuzun başına veya sonuna yazın.</string>
 <string name="settings_search_engine_alias_suffix_title">Sorgudan sonra kısaltma</string>
+<string name="settings_search_engine_options_title">Arama Motoru Seçenekleri</string>
+<string name="settings_search_options_title">Arama Seçenekleri</string>
+<string name="settings_open_search_results_in_title">Arama sonuçlarını şurada aç</string>
+<string name="settings_search_results_in_app_browser_toggle">Arama sonuçlarını uygulama içi tarayıcıda aç</string>
 <string name="settings_search_engine_browser_default">Varsayılan tarayıcı</string>
 <string name="settings_search_engine_browser_label">Şurada aç:</string>
 <string name="settings_search_engine_display_compact_desc">Klavyenin üzerinde yatay bir liste olarak her zaman görünür</string>
@@ -1023,8 +1060,6 @@
 <!-- ============================================================================
      Settings - Backup, Feedback &amp; About
      ============================================================================ -->
-<string name="release_notes_action_all_features">Tüm özellikler</string>
-<string name="release_notes_action_more">Eski sürümleri görüntüle</string>
 <string name="release_notes_previous_versions">Önceki sürümler</string>
 <string name="release_notes_previous_versions_unavailable">Önceki sürümler yüklenemedi</string>
 <string name="release_notes_action_got_it">Anladım</string>
@@ -1044,7 +1079,17 @@
 <string name="settings_backup_export_option_pinned_items_title">Sabitlenen öğeler</string>
 <string name="settings_backup_export_option_api_keys">API anahtarları</string>
 <string name="settings_backup_export_selection_title">Verileri dışa aktar</string>
-<string name="settings_backup_export_success">Ayarlar başarıyla dışa aktarıldı.</string>
+<string name="auto_backup_schedule_title">Otomatik yedeklemeyi planla</string>
+<string name="auto_backup_title">Otomatik Yedekleme</string>
+<string name="auto_backup_schedule_desc">Verileri dışa aktar bölümünde işaretli öğeleri seçtiğiniz bir klasöre yedekler.</string>
+<string name="auto_backup_frequency_every_3_days">3 günde bir</string>
+<string name="auto_backup_choose_folder">Klasör seç</string>
+<string name="auto_backup_folder_title">Yedekleme klasörü</string>
+<string name="auto_backup_kept_backups_title">Saklanacak yedek sayısı</string>
+<string name="auto_backup_status_last_backup">Son yedekleme %1$s</string>
+<string name="auto_backup_status_pending">İlk yedekleme bekleniyor</string>
+<string name="auto_backup_status_failed">Son yedekleme başarısız</string>
+<string name="auto_backup_folder_failed">Bu klasör kullanılamadı. Başka bir klasör seçin.</string>
 <string name="settings_backup_import_button">İçe aktar</string>
 <string name="settings_backup_import_failed">Ayarlar içe aktarılamadı.</string>
 <string name="settings_backup_import_success">Ayarlar başarıyla içe aktarıldı.</string>
@@ -1052,9 +1097,8 @@
 <string name="settings_backup_import_warning_title">Ayarlar içe aktarılsın mı?</string>
 <string name="settings_backup_restore_desc">Uygulama ayarlarını dışa aktar veya içe aktar</string>
 <string name="settings_backup_restore_title">Yedekle &amp; Geri yükle</string>
-<string name="settings_feedback_developer_desc">%1$s tarafından geliştirildi</string>
 <string name="settings_feedback_developer_name">Teja Karlapudi</string>
-<string name="settings_feedback_developer_title">%1$s v%2$s</string>
+<string name="settings_feedback_developer_made_by">Geliştiren</string>
 <string name="settings_feedback_github_desc">Bu projenin kaynak kodunu GitHub\'da görüntüle</string>
 <string name="settings_feedback_github_title">Geliştirme</string>
 <string name="settings_feedback_rate_desc">Uygulamayı faydalı buluyorsan 5 yıldız ver 🙏</string>
@@ -1062,7 +1106,6 @@
 <string name="settings_feedback_send_desc">Hataları bildir veya özellik iste</string>
 <string name="settings_feedback_send_title">Geri bildirim gönder</string>
 <string name="settings_open_source_licenses_load_failed">Lisanslar yüklenemedi.</string>
-<string name="settings_open_source_licenses_loading">Lisanslar yükleniyor…</string>
 <string name="settings_open_source_licenses_tap_to_view">Lisans metnini görüntülemek için dokun</string>
 <string name="settings_open_source_licenses_title">Açık kaynak lisansları</string>
 
@@ -1100,7 +1143,6 @@
 <string name="date_calculator_category_time_ranges">Zaman aralıkları</string>
 <string name="date_calculator_info_title">Tarih &amp; Saat hesaplayıcı</string>
 <string name="date_calculator_invalid_date">Geçersiz veya tanınmayan tarih ya da saat</string>
-<string name="date_calculator_toggle_action_desc">Tarih &amp; saat hesaplayıcıyı aç veya kapat</string>
 <string name="date_calculator_toggle_desc">Kullanım örnekleri</string>
 <string name="dictionary_example_label">Örnek: %1$s</string>
 <string name="dictionary_definition_not_found">“%1$s” için tanım bulunamadı</string>
@@ -1110,17 +1152,15 @@
 <string name="dictionary_toggle_desc">Örnek: define serendipity</string>
 <string name="dictionary_toggle_title">Sözlük</string>
 <string name="weather_toggle_title">Hava Durumu</string>
-<string name="weather_toggle_desc">Belirtilen konum için bugünün hava durumu</string>
+<string name="weather_toggle_desc">Seçilen konum için hava durumu</string>
 <string name="weather_location_label">Varsayılan konum</string>
 <string name="weather_location_hint">Örnek: İstanbul</string>
 <string name="weather_error_location_required">Bir konum girin veya Ayarlar’da varsayılan konum belirleyin</string>
 <string name="get_weather">Hava durumunu getir</string>
-<string name="weather_in_location">%1$s için hava durumu</string>
 <string name="weather_temperature_unit_label">Sıcaklık birimi</string>
 <string name="weather_temperature_unit_celsius">Santigrat (°C)</string>
 <string name="weather_temperature_unit_fahrenheit">Fahrenhayt (°F)</string>
 <string name="get_currency_value">Döviz değerini al</string>
-<string name="get_time">Saati al</string>
 <string name="search_in_dictionary">Sözlükte ara</string>
 <string name="unit_converter_category_angle">Açı</string>
 <string name="unit_converter_category_area">Alan</string>
@@ -1137,8 +1177,6 @@
 <string name="unit_converter_enter_conversion_hint">Bir dönüşüm gir (örn. 5lbs in kgs)</string>
 <string name="unit_converter_info_title">Birim dönüştürücü</string>
 <string name="unit_converter_invalid_or_unsupported_query">Geçersiz veya desteklenmeyen dönüşüm</string>
-<string name="unit_converter_toggle_action_desc">Birim dönüştürücüyü aç veya kapat</string>
-<string name="world_clock_error_not_recognized">Bu saat isteği çözümlenemedi. Bir şehir, ülke, saat dilimi veya net bir saat girmeyi dene.</string>
 <string name="world_clock_toggle_desc">Örnek: Time in Tokyo</string>
 <string name="world_clock_toggle_title">Dünya saati</string>
 
@@ -1157,6 +1195,14 @@
 <string name="shortcut_voice_search_short_label">Sesli arama</string>
 <string name="voice_input_not_available">Sesli yazma şu anda kullanılamıyor.</string>
 <string name="widget_background_color_custom_dialog_title">Özel renk</string>
+<string name="color_picker_hex">Onaltılık renk (#RRGGBB)</string>
+<string name="color_picker_hue">Renk tonu</string>
+<string name="color_picker_saturation">Doygunluk</string>
+<string name="color_picker_brightness">Parlaklık</string>
+<string name="color_picker_increase_saturation">Doygunluğu artır</string>
+<string name="color_picker_decrease_saturation">Doygunluğu azalt</string>
+<string name="color_picker_increase_brightness">Parlaklığı artır</string>
+<string name="color_picker_decrease_brightness">Parlaklığı azalt</string>
 <string name="widget_border_color">Kenarlık rengi</string>
 <string name="widget_custom_button_add_desc">Özel buton ekle</string>
 <string name="widget_custom_buttons_dialog_hint">Uygulamalar, Uygulama Kısayolları, Kişiler, Dosyalar, Klasörler, Notlar &amp; Cihaz ayarlarında arama yap.</string>
@@ -1193,14 +1239,30 @@
 <string name="widget_countdown_format_detailed">Ayrıntılı</string>
 <string name="widget_countdown_format_progress">İlerleme %</string>
 <string name="widget_countdown_progress_hint">Tarihi belirlediğinizden bu yana geçen sürenin oranını gösterir.</string>
+<string name="widget_world_clock_widget_title">Dünya Saati Widget\'ı</string>
+<string name="widget_reminders_widget_title">Hatırlatıcılar Widget\'ı</string>
+<string name="widget_reminders_empty">Yaklaşan hatırlatıcı yok</string>
+<string name="widget_reminders_show_today_tomorrow">Bugün ve yarın için yaklaşan anımsatıcıları göster</string>
+<plurals name="widget_reminders_show_next_days">
+    <item quantity="one">Sonraki %d gün için yaklaşan anımsatıcıları göster</item>
+    <item quantity="other">Sonraki %d gün için yaklaşan anımsatıcıları göster</item>
+</plurals>
+<string name="widget_world_clock_locations">Konumlar</string>
+<string name="widget_world_clock_add_location">Konum ekle</string>
+<string name="widget_world_clock_search_hint">Ülke veya saat dilimi ara</string>
+<string name="widget_world_clock_no_results">Konum bulunamadı</string>
+<string name="widget_world_clock_edit_name">Saat Adını Düzenle</string>
+<string name="widget_world_clock_tap_action">Dokunma eylemi</string>
+<string name="widget_world_clock_tap_action_clock">Saat uygulaması</string>
+<string name="widget_world_clock_tap_action_tip">Başka bir şey seçene kadar widget\'a dokunmak saat uygulamanızı açar.</string>
 <string name="widget_icon_center">Ortala</string>
 <string name="widget_icon_left">Sola hizala</string>
 <string name="widget_icon_off">Kapalı</string>
-<string name="widget_loading_state">Widget ayarları yükleniyor…</string>
 <string name="widget_mic_action_default">Varsayılan</string>
 <string name="widget_mic_action_digital_assistant">Asistan</string>
-<string name="widget_mic_action_digital_assistant_limitation">Android kısıtlamaları nedeniyle, Google varsayılan dijital asistan uygulaması olarak ayarlanmadığı sürece asistanı tetikleyemezsin.</string>
-<string name="widget_mic_action_digital_assistant_link_phrase">dijital asistan uygulaması</string>
+<string name="widget_mic_action_digital_assistant_current">%1$s şu anda dijital asistanın olarak ayarlı, değiştirmek için buraya dokun.</string>
+<string name="widget_mic_action_digital_assistant_none">Dijital asistan ayarlı değil, ayarlamak için buraya dokun.</string>
+<string name="widget_mic_action_digital_assistant_tap_here">buraya dokun</string>
 <string name="widget_mic_icon">Mikrofon simgesi</string>
 <string name="widget_search_icon">Arama simgesi</string>
 <string name="widget_settings_title">Arama widget\'ı</string>
@@ -1219,12 +1281,29 @@
 <string name="widget_toggle_show_label">Quick Search metni</string>
 <string name="widget_toggle_show_empty_date">Öğe olmadığında tarihi göster</string>
 <string name="widgets_panel_title">Widget\'lar</string>
+<string name="widget_edit_layout">Widget düzenini düzenle</string>
+<string name="widget_move_left">Sola taşı</string>
+<string name="widget_move_right">Sağa taşı</string>
+<string name="widget_increase_width">Genişliği artır</string>
+<string name="widget_decrease_width">Genişliği azalt</string>
+<string name="widget_increase_height">Yüksekliği artır</string>
+<string name="widget_decrease_height">Yüksekliği azalt</string>
+<string name="widgets_panel_lock_layout">Düzeni kilitle</string>
+<string name="widgets_panel_unlock_layout">Düzenin kilidini aç</string>
+<string name="widgets_panel_page_zone_previous">Önceki sayfa</string>
+<string name="widgets_panel_page_zone_next">Sonraki sayfa</string>
+<string name="widgets_panel_page_zone_new">Yeni sayfa</string>
 <string name="widgets_picker_empty">Widget bulunamadı.</string>
-<string name="widgets_picker_loading">Widget\'lar yükleniyor...</string>
 <string name="widgets_picker_preview_unavailable">Önizleme mevcut değil</string>
 <string name="widgets_picker_title">Widget ekle</string>
 <string name="widgets_picker_widget_count">%1$d widget</string>
 <string name="widgets_picker_widget_grid_size">%1$d x %2$d</string>
+<string name="widget_add_to_stack">Yığına ekle</string>
+<string name="widget_stack_picker_empty">Bu boyuta uyan widget yok.</string>
+<string name="widget_stack_picker_subtitle">Bu yığına sığabilecek widget\'lar</string>
+<string name="widget_reorder_stack">Yığını yeniden sırala</string>
+<string name="widget_reorder_stack_info">Yeniden sıralamak için sürükleyin. En üstteki widget önce gösterilir.</string>
+<string name="widget_stack_page_indicator">Sayfa %1$d / %2$d</string>
 
 <!-- ============================================================================
      Permissions &amp; Onboarding
@@ -1233,14 +1312,15 @@
 <string name="permissions_calling_desc">Arama ekranını açmadan kişilerini doğrudan aramak için gereklidir.</string>
 <string name="settings_notifications_permission_title">Bildirim gönderme</string>
     <string name="permissions_notifications_desc">Hatırlatıcı bildirimleri ve arama sonuçlarını bildirim paneline sabitlemek için gereklidir</string>
-    <string name="permissions_notification_access_desc">Bildirim noktaları ve bildirim geçmişi özelliklerini etkinleştirmek için gereklidir</string>
+    <string name="permissions_notification_access_desc">Bildirim noktaları, bildirim geçmişi ve kullanışlı Bir Bakışta özelliklerini etkinleştirmek için gereklidir.</string>
 <string name="permissions_accessibility_lock_screen_title">Erişilebilirlik</string>
-<string name="permissions_accessibility_lock_screen_desc">Ekranı kilitlemek için çift dokunma hareketi, çentik hareketleri, Quick Search’ü kenardan kaydırma hareketi ya da kayan düğmeyle başlatmak ve Quick Search dışında SpeedBump için gereklidir.</string>
+<string name="permissions_accessibility_lock_screen_desc">Hareketleri, kayan düğmeyi ve SpeedBump’ı etkinleştirir.</string>
+<string name="permissions_microphone_title">Mikrofon</string>
+<string name="permissions_microphone_desc">Tam ekran bir istem yerine sade bir animasyonla, doğrudan arama çubuğunda sesle yazmak için gerekir.</string>
 <string name="permissions_contacts_desc">Kişilerinde arama yapmak için gereklidir.</string>
 <string name="permissions_files_desc">Belgelerin ve diğer dosyaların arasında arama yapmak için gereklidir.</string>
 <string name="permissions_files_title">Dosya erişimi</string>
 <string name="permissions_granted">İzin verildi</string>
-<string name="permissions_mandatory_indicator">*</string>
 <string name="permissions_reminder_dialog_message">Daha sonra %1$s izni hakkında fikrini değiştirirsen, uygulama ayarlarından bu izni verebilirsin.</string>
 <string name="permissions_reminder_dialog_title">İzinler verilmedi</string>
 <string name="permissions_screen_subtitle">Tüm izinler isteğe bağlıdır. Yalnızca ek özelliklerin kilidini açarlar ve verilerin cihazında kalır.</string>
@@ -1248,6 +1328,10 @@
 <string name="permissions_open_source_desc">Bu izinlerin tam olarak nasıl kullanıldığını görün.</string>
 <string name="permissions_open_source_action">Kodu görüntülemek için dokunun.</string>
 <string name="permissions_screen_optional_emphasis">isteğe bağlıdır</string>
+<string name="permissions_trust_optional">Her izin isteğe bağlıdır</string>
+<string name="permissions_trust_on_device">Verilerin cihazda kalır</string>
+<string name="permissions_trust_open_source">Tamamen açık kaynak</string>
+<string name="permissions_trust_view_code">Kodu Gör</string>
 <string name="permissions_usage_desc">Son kullandığın uygulamaları önerilerde göstermek için gereklidir.</string>
 <string name="setup_action_next">Sonraki</string>
 <string name="setup_action_skip_permissions">İzin vermeden devam et</string>
@@ -1275,33 +1359,12 @@
 <string name="browser_in_app_name">Uygulama içi tarayıcı</string>
 <string name="open_with_engine">%1$s ile aç</string>
 <string name="search_engine_ai_mode">AI modu</string>
-<string name="search_engine_amazon">Amazon</string>
-<string name="search_engine_bing">Bing</string>
 <string name="search_engine_brave">Brave Search</string>
-<string name="search_engine_chatgpt">ChatGPT</string>
-<string name="search_engine_claude">Claude</string>
 <string name="search_engine_custom">Özel arama</string>
-    <string name="search_engine_duckduckgo">DuckDuckGo</string>
-    <string name="search_engine_fdroid">F-Droid</string>
-    <string name="search_engine_facebook_marketplace">Facebook Marketplace</string>
-<string name="search_engine_gemini">Gemini</string>
-<string name="search_engine_google">Google</string>
 <string name="search_engine_google_drive">Google Drive</string>
 <string name="search_engine_google_maps">Google Maps</string>
 <string name="search_engine_google_photos">Google Photos</string>
-<string name="search_engine_google_play">Google Play</string>
-<string name="search_engine_grok">Grok</string>
-<string name="search_engine_onboarding_description">Arama sorgunu yazıp bu arama motorlarından herhangi birine dokunduğunda, ilgili uygulama içinde arama tetiklenir. Üzerlerine uzun basarak bunları düzenleyebilirsin.</string>
-<string name="search_engine_perplexity">Perplexity</string>
-<string name="search_engine_reddit">Reddit</string>
-<string name="search_engine_spotify">Spotify</string>
-<string name="search_engine_startpage">Startpage</string>
-<string name="search_engine_waze">Waze</string>
 <string name="search_engine_wikipedia">Wikipedia</string>
-<string name="search_engine_x">X</string>
-<string name="search_engine_you_com">You.com</string>
-<string name="search_engine_youtube">YouTube</string>
-<string name="search_engine_youtube_music">YouTube Music</string>
 <string name="search_on_engine">%1$s üzerinde ara</string>
 
 <!-- ============================================================================
@@ -1309,6 +1372,8 @@
      ============================================================================ -->
 <string name="auto_close_overlay_toggle_desc">Sonuç açıldıktan sonra uygulamayı otomatik olarak kapat</string>
 <string name="auto_close_overlay_toggle_title">Uygulamayı otomatik kapat</string>
+<string name="open_keyboard_button_toggle_title">Klavyeyi Aç Düğmesi</string>
+<string name="open_keyboard_button_toggle_desc">Klavye açık değilken klavyeyi aç ve mikrofon düğmesini göster.</string>
 <string name="excluded_item_type_app_results">Uygulama (Sonuçlar)</string>
 <string name="excluded_item_type_app_shortcut">Uygulama kısayolu</string>
 <string name="excluded_item_type_app_suggestions">Uygulama (Öneriler)</string>
@@ -1351,9 +1416,7 @@
     <string name="widget_custom_button_change_colour">Rengi değiştir</string>
     <string name="widget_custom_button_choose_colour">Klasör rengini seç</string>
     <string name="search_engine_google_translate">Google Çeviri</string>
-    <string name="search_engine_kagi">Kagi</string>
     <string name="search_engine_kagi_assistant">Kagi Assistant</string>
-    <string name="search_engine_muse">Muse</string>
     <string name="tasker_integration_title">Tasker Eylemleri</string>
     <string name="tasker_integration_description">Yayın intent\'leri (broadcast intents) kullanarak Tasker eylemleri oluşturun.</string>
     <string name="tasker_add_intent_title">Tasker Yayın Intent\'i Ekle</string>
@@ -1371,7 +1434,8 @@
 <string name="icon_picker_no_icon_packs">Uygulama simgesini değiştirmek için yüklü simge paketi yok.</string>
 <string name="icon_picker_download_icon_packs">İndir</string>
     <string name="app_menu_usage_today">Bugün %1$s kullanıldı · %2$s kez açıldı</string>
-    <string name="app_menu_version">v%1$s</string>
+    <string name="app_menu_version">Sürüm %1$s</string>
+    <string name="app_menu_details_hint">Uygulama hakkında daha fazla bilgi için sola kaydırın</string>
     <plurals name="app_menu_opened_count"><item quantity="one">%d kez</item><item quantity="other">%d kez</item></plurals>
     <plurals name="app_menu_usage_hours"><item quantity="one">%d sa.</item><item quantity="other">%d sa.</item></plurals>
     <plurals name="app_menu_usage_minutes"><item quantity="one">%d dk.</item><item quantity="other">%d dk.</item></plurals>
@@ -1386,9 +1450,12 @@
     <string name="speed_bump_explainer_just_enabled">Az önce %1$s için açtın</string>
     <string name="speed_bump_overlay_prompt">%1$s birazdan açılacak…</string>
     <string name="speed_bump_overlay_title">Derin bir nefes al</string>
-    <string name="speed_bump_title">SpeedBump</string>
+    <string name="speed_bump_pause_action">SpeedBump’ı duraklat</string>
+    <string name="speed_bump_pause_menu_title">%1$s için SpeedBump’ı duraklat</string>
     <string name="speed_bump_outside_quick_search_title">SpeedBump\'ı Genişlet</string>
     <string name="speed_bump_outside_quick_search_desc">Uygulamalar Quick Search dışında açıldığında SpeedBump\'ı uygula</string>
+    <string name="app_lock_outside_quick_search_title">Uygulama Kilidini Genişlet</string>
+    <string name="app_lock_outside_quick_search_desc">Kilitli uygulamalar Quick Search dışında açıldığında kilit açma iste</string>
     <string name="home_upcoming_alarm">Yaklaşan alarm</string>
     <string name="home_upcoming_alarm_hide_app">%1$s alarmlarını gizle</string>
     <string name="home_low_battery_saver_off">Pil Tasarrufu\'nu açmak için dokunun</string>
@@ -1433,7 +1500,6 @@
     <string name="settings_tavily_mode_when_unsupported">Yedek olarak</string>
     <string name="settings_tavily_mode_always_desc">Her modelde web araması için kullanılır.</string>
     <string name="settings_tavily_mode_when_unsupported_desc">Yalnızca seçili model web’de arama yapamadığında kullanılır.</string>
-    <string name="settings_weather_no_web_search_warning">Hava Durumu web sonuçlarına ihtiyaç duyar. Web aramasını destekleyen bir model seçin veya API Anahtarı Kurulumu bölümünden Tavily API anahtarı ekleyin.</string>
     <string name="tavily_search_failed_toast">Tavily web araması başarısız oldu. Web sonuçları olmadan yanıtlanıyor.</string>
     <string name="search_hint_reminders">Hatırlatıcılarda ara…</string>
     <string name="search_hint_bookmarks">Yer işaretlerinde ara…</string>
@@ -1483,7 +1549,6 @@
     <string name="bookmarks_link_label">Bağlantı</string>
     <string name="bookmarks_invalid_link">Geçerli bir web adresi girin</string>
     <string name="reminders_permission_hint">Hatırlatıcı bildirimlerini göstermek için izin gerekiyor. İzin vermek için dokunun.</string>
-    <string name="reminders_home_card_dismiss">Ana ekrandan kaldır</string>
     <string name="settings_include_past_reminders_title">Geçmiş hatırlatıcılar</string>
     <string name="settings_include_past_reminders_desc">Geçmiş hatırlatıcıları arama sonuçlarında göster</string>
     <string name="app_setting_create_reminder">Hatırlatıcı oluştur</string>

@@ -1,5 +1,6 @@
 package com.tk.quicksearch.search.searchScreen.searchRoute
 
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -7,15 +8,13 @@ import com.tk.quicksearch.R
 import android.content.Context
 import android.content.Intent
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.SearchViewModel
 import com.tk.quicksearch.search.models.AppInfo
 import com.tk.quicksearch.search.models.DeviceFile
 import com.tk.quicksearch.search.apps.speedBump.SpeedBumpOverlay
 import com.tk.quicksearch.shared.permissions.PermissionSettingsDialog
-import com.tk.quicksearch.settings.settingsDetailScreen.DefaultCalendarDialog
-import com.tk.quicksearch.settings.settingsDetailScreen.SecondaryRankingDialog
+import com.tk.quicksearch.settings.calendarSettings.DefaultCalendarDialog
 import com.tk.quicksearch.settings.appearanceSettings.IconPackPickerDialog
 
 internal fun launchSystemWallpaperPicker(context: Context) {
@@ -23,14 +22,10 @@ internal fun launchSystemWallpaperPicker(context: Context) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(
-            context,
-            context.getString(
+        AppMessages.show(context, context.getString(
                 R.string.common_error_unable_to_open,
                 context.getString(R.string.action_change_wallpaper),
-            ),
-            Toast.LENGTH_SHORT,
-        ).show()
+            ))
     }
 }
 
@@ -42,8 +37,6 @@ internal fun SearchRouteOverlays(
     pendingPermissionSettingsType: Int?,
     onPermissionConfirm: () -> Unit,
     onPermissionDismiss: () -> Unit,
-    showSecondaryRankingDialog: Boolean,
-    onSecondaryRankingDismiss: () -> Unit,
     showIconPackDialog: Boolean,
     onIconPackDismiss: () -> Unit,
     showDefaultCalendarDialog: Boolean,
@@ -67,16 +60,6 @@ internal fun SearchRouteOverlays(
             )
         }
 
-        if (showSecondaryRankingDialog) {
-            SecondaryRankingDialog(
-                selectedSignal = uiState.secondaryRankingSignal,
-                onSignalSelected = { signal ->
-                    viewModel.setSecondaryRankingSignal(signal)
-                    viewModel.onQueryChange(uiState.query)
-                },
-                onDismiss = onSecondaryRankingDismiss,
-            )
-        }
 
         if (showIconPackDialog) {
             IconPackPickerDialog(

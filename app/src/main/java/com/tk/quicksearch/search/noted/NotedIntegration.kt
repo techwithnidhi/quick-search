@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.tk.quicksearch.BuildConfig
+import com.tk.quicksearch.search.data.preferences.ReminderPreferences
 
 /**
  * Gate for the Noted integration. Noted is found by its search provider's authority, and the
@@ -27,6 +28,16 @@ object NotedIntegration {
     /** `items?keys=<kind>:<id>,...` returns those items in order, leaving out gone or completed ones. */
     const val ITEMS_PATH = "items"
     const val KEYS_PARAM = "keys"
+
+    /**
+     * Insert with [COLUMN_TEXT] to put that text at the top of Noted's Quick Note. Query for one
+     * [COLUMN_TEXT] row with its full text (none while locked), or update with [COLUMN_TEXT] to replace it.
+     */
+    const val QUICK_NOTE_PATH = "quick_note"
+
+    /** One [COLUMN_TITLE] row per normalized calendar event name hidden in Noted's Calendar. */
+    const val HIDDEN_CALENDAR_EVENTS_PATH = "hidden_calendar_events"
+    const val COLUMN_TEXT = "text"
     const val QUERY_PARAM = "q"
     const val LIMIT_PARAM = "limit"
     const val RESULT_LIMIT = 20
@@ -42,6 +53,12 @@ object NotedIntegration {
     const val COLUMN_LIST_TITLE = "list_title"
     const val COLUMN_DUE_AT = "due_at"
     const val COLUMN_DUE_TIME_SET = "due_time_set"
+
+    /** Optional on a task insert: how many [COLUMN_REPEAT_UNIT]s between repeats. */
+    const val COLUMN_REPEAT_INTERVAL = "repeat_interval"
+
+    /** Optional on a task insert: "day", "week", "month" or "year". */
+    const val COLUMN_REPEAT_UNIT = "repeat_unit"
     const val COLUMN_UPDATED_AT = "updated_at"
     const val COLUMN_DUE_LOCAL_DATE = "due_local_date"
     const val COLUMN_DAYS_TRACK = "days_track"
@@ -68,6 +85,7 @@ object NotedIntegration {
         packageName = notedPackage
         isAvailable = available
         checked = true
+        if (changed) NotedHiddenCalendarEvents.invalidate()
         return changed
     }
 
@@ -76,6 +94,13 @@ object NotedIntegration {
         if (!checked) refresh(context)
         return isAvailable
     }
+
+    /**
+     * Noted is connected and the More Options "Noted Integration" toggle is on: reminders go to Noted,
+     * and the Quick Note alias works. Noted search results only need [isAvailable].
+     */
+    fun isEnabled(context: Context): Boolean =
+        ensureChecked(context) && ReminderPreferences(context).isUseNotedEnabled()
 
     private fun hasReadPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, READ_PERMISSION) == PackageManager.PERMISSION_GRANTED

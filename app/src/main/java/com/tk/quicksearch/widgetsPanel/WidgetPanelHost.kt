@@ -1,27 +1,41 @@
 package com.tk.quicksearch.widgetsPanel
 
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Outline
+import android.os.Build
+import android.os.Process
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.RemoteViews
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.GraphicsContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.CrashLogManager
 import com.tk.quicksearch.shared.util.MemoryDiagnostics
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.withContext
 
 private const val WIDGET_EDIT_LONG_PRESS_CONFIRMATION_MS = 100L
 
-// Matches DesignTokens.WidgetPanelCardShape used by the Quick Note card.
+// Matches AppShapes.widgetPanelCard used by the Quick Note card.
 private val widgetCornerRadiusDp = DesignTokens.WidgetPanelCornerRadius.value
 
 /**
@@ -32,6 +46,7 @@ private val widgetCornerRadiusDp = DesignTokens.WidgetPanelCornerRadius.value
 internal class WidgetPanelHost(
     context: Context,
     hostId: Int,
+    private val isPanelHost: Boolean = false,
 ) : AppWidgetHost(context, hostId) {
     init {
         MemoryDiagnostics.widgetHostCreated()
@@ -42,8 +57,12 @@ internal class WidgetPanelHost(
         null
     var onWidgetDragEnd: ((appWidgetId: Int) -> Unit)? = null
     var onWidgetTouch: ((appWidgetId: Int) -> Boolean)? = null
-    /** Reports whether a provider has supplied content for a hosted widget yet. */
-    var onWidgetContentChanged: ((appWidgetId: Int, hasContent: Boolean) -> Unit)? = null
+
+    /**
+     * Whether each widget's provider has supplied content yet. Kept with the views, so a surface
+     * that shows its kept views again does not flash a loading placeholder over them.
+     */
+    val widgetContentAvailable: SnapshotStateMap<Int, Boolean> = mutableStateMapOf()
 
     /**
      * Provider for whether the surrounding scroll container is currently scrolling/flinging.
@@ -54,23 +73,119 @@ internal class WidgetPanelHost(
 
     private val liveViews = mutableSetOf<WidgetPanelHostView>()
 
+    /** The latest view made for each widget, kept while detached so showing it again reuses it. */
+    private val viewsById = mutableMapOf<Int, WidgetPanelHostView>()
+
+    private val appContext = context.applicationContext
+    private val appWidgetManager = AppWidgetManager.getInstance(appContext)
+
+    /** Provider info by widget id; refreshed by the provider-change callbacks below. */
+    private val providerInfoCache = ConcurrentHashMap<Int, AppWidgetProviderInfo>()
+
+    private var isLifecycleStarted = false
+    private var isSuspended = false
+
+    /**
+     * The provider of [appWidgetId], or null when the id is no longer bound. Answers repeat lookups
+     * from memory; the first one is a call into the system, so prefer [preloadProviderInfo] off the
+     * main thread where a surface can wait for it.
+     */
+    fun providerInfo(appWidgetId: Int): AppWidgetProviderInfo? =
+        providerInfoCache[appWidgetId]
+            ?: appWidgetManager.getAppWidgetInfo(appWidgetId)?.also { providerInfoCache[appWidgetId] = it }
+
+    /** Looks up [appWidgetIds] on a background thread; returns the ids that are still bound. */
+    suspend fun preloadProviderInfo(appWidgetIds: Collection<Int>): Set<Int> =
+        withContext(Dispatchers.IO) {
+            appWidgetIds.filterTo(HashSet()) { providerInfo(it) != null }
+        }
+
+    /**
+     * Returns the host view for [appWidgetId]. A view this host made earlier that is no longer on
+     * screen (Home hides its widgets while a query is typed) is reused as is, instead of fetching
+     * and inflating the provider's views again.
+     */
+    fun obtainView(
+        context: Context,
+        appWidgetId: Int,
+        info: AppWidgetProviderInfo,
+        graphicsContext: GraphicsContext,
+    ): AppWidgetHostView {
+        val cached = viewsById[appWidgetId]
+        if (
+            cached != null &&
+            !cached.isAttachedToWindow &&
+            cached.context === context &&
+            cached.appWidgetInfo?.provider == info.provider
+        ) {
+            (cached.parent as? ViewGroup)?.removeView(cached)
+            if (liveViews.add(cached)) MemoryDiagnostics.widgetViewCreated()
+            return cached
+        }
+        return createView(context, appWidgetId, info).also { view ->
+            if (isPanelHost && info.profile == Process.myUserHandle()) {
+                (view as WidgetPanelHostView).startSnapshotCapture(appWidgetId, info.provider, graphicsContext)
+            }
+        }
+    }
+
+    /** Ids of widgets whose kept view can be shown again without fetching and inflating it. */
+    fun keptViewIds(): Set<Int> =
+        viewsById.filterValues { !it.isAttachedToWindow }.keys.toSet()
+
+    /** Drops kept views of widgets that are no longer shown by this surface. */
+    fun retainViews(appWidgetIds: Set<Int>) {
+        val iterator = viewsById.entries.iterator()
+        while (iterator.hasNext()) {
+            val (appWidgetId, view) = iterator.next()
+            if (appWidgetId !in appWidgetIds && !view.isAttachedToWindow) {
+                view.releaseCallbacks()
+                iterator.remove()
+            }
+        }
+    }
+
+    override fun deleteAppWidgetId(appWidgetId: Int) {
+        super.deleteAppWidgetId(appWidgetId)
+        removeSnapshot(appWidgetId)
+        providerInfoCache.remove(appWidgetId)
+        widgetContentAvailable.remove(appWidgetId)
+        viewsById.remove(appWidgetId)?.let { view -> if (!view.isAttachedToWindow) view.releaseCallbacks() }
+    }
+
+    fun removeSnapshot(appWidgetId: Int) {
+        viewsById[appWidgetId]?.stopSnapshotCapture()
+        WidgetPanelSnapshots.remove(appContext, appWidgetId)
+    }
+
     override fun onCreateView(
         context: Context,
         appWidgetId: Int,
         appWidget: AppWidgetProviderInfo?,
     ): AppWidgetHostView =
-        WidgetPanelHostView(context).also { view ->
+        WidgetPanelHostView(context, isPanelHost).also { view ->
             appWidget?.provider?.packageName?.let(CrashLogManager::registerHostedWidgetPackage)
             view.onLongPress = { onWidgetLongPress?.invoke(appWidgetId) }
+            view.isLongPressEnabled = { onWidgetLongPress != null }
             view.onDragMove = { dx, dy -> onWidgetDragMove?.invoke(appWidgetId, dx, dy) }
             view.onDragEnd = { onWidgetDragEnd?.invoke(appWidgetId) }
             view.onTouchStarted = { onWidgetTouch?.invoke(appWidgetId) ?: false }
-            view.onContentChanged = { hasContent -> onWidgetContentChanged?.invoke(appWidgetId, hasContent) }
+            if (isPanelHost) {
+                viewsById[appWidgetId]?.stopSnapshotCapture()
+                widgetContentAvailable.remove(appWidgetId)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    view.setExecutor(panelInflationExecutor)
+                }
+            }
+            view.onContentChanged = { hasContent ->
+                if (viewsById[appWidgetId] === view) widgetContentAvailable[appWidgetId] = hasContent
+            }
             view.isScrollInProgressProvider = { isScrollInProgressProvider() }
             view.onDetached = {
                 if (liveViews.remove(view)) MemoryDiagnostics.widgetViewsReleased(1)
             }
             liveViews.add(view)
+            viewsById[appWidgetId] = view
             MemoryDiagnostics.widgetViewCreated()
         }
 
@@ -78,10 +193,12 @@ internal class WidgetPanelHost(
         appWidgetId: Int,
         appWidget: AppWidgetProviderInfo,
     ) {
+        providerInfoCache[appWidgetId] = appWidget
         super.onProviderChanged(appWidgetId, appWidget)
     }
 
     override fun onProvidersChanged() {
+        providerInfoCache.clear()
         super.onProvidersChanged()
     }
 
@@ -102,7 +219,18 @@ internal class WidgetPanelHost(
      * so the newest surface takes over updates and hands them back when it is released.
      */
     fun startListeningShared() {
+        // Listening again would make the system resend, and this host re-apply, every widget's views.
+        if (activeHosts.lastOrNull() === this) return
         activeHosts.remove(this)
+        val current = activeHosts.lastOrNull()
+        if (!isPanelHost && current != null && current.isPanelHost && !current.isSuspended) {
+            // The panel is on screen. Returning from a widget's bind or configure screen starts
+            // every host again; taking updates from the panel here would send a just-added
+            // widget's first views to this host, leaving the panel's view loading. Queue behind
+            // the panel instead, taking over when it stops listening.
+            activeHosts.add(activeHosts.size - 1, this)
+            return
+        }
         activeHosts.add(this)
         startListening()
     }
@@ -116,8 +244,14 @@ internal class WidgetPanelHost(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> startListeningShared()
-                    Lifecycle.Event.ON_STOP -> pauseListening()
+                    Lifecycle.Event.ON_START -> {
+                        isLifecycleStarted = true
+                        applyListening()
+                    }
+                    Lifecycle.Event.ON_STOP -> {
+                        isLifecycleStarted = false
+                        applyListening()
+                    }
                     else -> Unit
                 }
             }
@@ -125,8 +259,38 @@ internal class WidgetPanelHost(
         return { lifecycle.removeObserver(observer) }
     }
 
+    /**
+     * Stops applying widget updates while [suspended], such as while Home hides its widgets for a
+     * query. Like a stopped surface, the system sends the missed updates when listening resumes.
+     */
+    fun setSuspended(suspended: Boolean) {
+        if (isSuspended == suspended) return
+        isSuspended = suspended
+        applyListening()
+    }
+
+    private fun applyListening() {
+        when {
+            isLifecycleStarted && !isSuspended -> startListeningShared()
+            // While the app is in the foreground, the panel keeps listening after its page closes.
+            // Listening again makes the system resend every widget's views, and re-applying them
+            // on entry visibly reloads the widgets (lists blank, backgrounds flash). Applying the
+            // occasional update to the kept views off screen is cheaper than that.
+            isPanelHost && isLifecycleStarted && viewsById.isNotEmpty() -> listenInBackground()
+            else -> pauseListening()
+        }
+    }
+
+    /** Listens without taking updates from a surface that is showing its widgets now. */
+    private fun listenInBackground() {
+        if (this in activeHosts) return
+        activeHosts.add(0, this)
+        if (activeHosts.size == 1) startListening()
+    }
+
     /** Stops this host's updates, handing them back to the previous surface if it was the listener. */
     private fun pauseListening() {
+        if (this !in activeHosts) return
         val wasActiveListener = activeHosts.lastOrNull() === this
         activeHosts.remove(this)
         val nextListener = activeHosts.lastOrNull()
@@ -137,15 +301,33 @@ internal class WidgetPanelHost(
         }
     }
 
-    fun release() {
-        val releasedViewCount = liveViews.size
-        liveViews.toList().forEach { it.releaseCallbacks() }
-        liveViews.clear()
+    /**
+     * Called when the surface showing this host is disposed but the host is kept for its next
+     * showing: drops the surface's callbacks, keeping the widget views (and, for the panel, their
+     * updates while the app is in the foreground).
+     */
+    fun detachSurface() {
         onWidgetLongPress = null
         onWidgetDragMove = null
         onWidgetDragEnd = null
         onWidgetTouch = null
-        onWidgetContentChanged = null
+        isScrollInProgressProvider = { false }
+        setSuspended(true)
+    }
+
+    fun release() {
+        val releasedViewCount = liveViews.size
+        liveViews.toList().forEach { it.releaseCallbacks() }
+        liveViews.clear()
+        viewsById.values.forEach { it.releaseCallbacks() }
+        viewsById.clear()
+        providerInfoCache.clear()
+        widgetContentAvailable.clear()
+        isLifecycleStarted = false
+        onWidgetLongPress = null
+        onWidgetDragMove = null
+        onWidgetDragEnd = null
+        onWidgetTouch = null
         isScrollInProgressProvider = { false }
         pauseListening()
         clearViews()
@@ -154,6 +336,8 @@ internal class WidgetPanelHost(
     }
 
     private companion object {
+        val panelInflationExecutor = Dispatchers.Default.limitedParallelism(2).asExecutor()
+
         // Main-thread only: hosts are created and released from composition effects.
         val activeHosts = mutableListOf<WidgetPanelHost>()
     }
@@ -169,14 +353,72 @@ internal class WidgetPanelHost(
  */
 private class WidgetPanelHostView(
     context: Context,
+    private val isPanelHost: Boolean,
 ) : AppWidgetHostView(context) {
     var onLongPress: (() -> Unit)? = null
+    var isLongPressEnabled: () -> Boolean = { false }
     var onDragMove: ((deltaX: Float, deltaY: Float) -> Unit)? = null
     var onDragEnd: (() -> Unit)? = null
     var onTouchStarted: (() -> Boolean)? = null
     var onContentChanged: ((Boolean) -> Unit)? = null
     var onDetached: (() -> Unit)? = null
     var isScrollInProgressProvider: () -> Boolean = { false }
+    private var snapshotCapture: WidgetPanelSnapshots.Capture? = null
+    private var fallbackView: View? = null
+    private var reportedContent = false
+    private val reportDrawnContent = Runnable {
+        val hasContent = renderedContent() != null
+        if (reportedContent != hasContent) {
+            reportedContent = hasContent
+            onContentChanged?.invoke(hasContent)
+        }
+    }
+
+    fun startSnapshotCapture(appWidgetId: Int, provider: ComponentName, graphicsContext: GraphicsContext) {
+        snapshotCapture =
+            WidgetPanelSnapshots.Capture(this, { renderedContent() != null }, appWidgetId, provider, graphicsContext)
+    }
+
+    fun stopSnapshotCapture() {
+        snapshotCapture?.cancel()
+        snapshotCapture = null
+    }
+
+    private fun renderedContent(): View? =
+        getChildAt(0)?.takeIf { it !== fallbackView }
+
+    // The panel covers its placeholder with a loading card, so a blank view is enough. The
+    // provider's initial layout must not be used: when its first update uses that same layout,
+    // Android applies the update onto the placeholder instead of adding a new view, and the
+    // widget's content would never be told apart from the placeholder.
+    override fun getDefaultView(): View =
+        if (isPanelHost) View(context).also(::rememberFallbackView) else super.getDefaultView()
+
+    override fun getErrorView(): View = super.getErrorView().also(::rememberFallbackView)
+
+    private fun rememberFallbackView(view: View) {
+        if (!isPanelHost) return
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        fallbackView = view
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        if (!isPanelHost) {
+            super.dispatchDraw(canvas)
+            return
+        }
+        // Android may still be inflating the widget or showing its default/error view.
+        // Keep the preview until the provider's content is actually drawn.
+        val hasContent = renderedContent() != null
+        if (hasContent) {
+            super.dispatchDraw(canvas)
+            snapshotCapture?.onDraw()
+        }
+        if (hasContent != reportedContent) {
+            removeCallbacks(reportDrawnContent)
+            post(reportDrawnContent)
+        }
+    }
 
     fun cancelPendingLongPress() {
         longPressArmed = false
@@ -185,7 +427,11 @@ private class WidgetPanelHostView(
 
     fun releaseCallbacks() {
         removeCallbacks(longPressRunnable)
+        removeCallbacks(reportDrawnContent)
+        stopSnapshotCapture()
+        if (isPanelHost && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setExecutor(null)
         onLongPress = null
+        isLongPressEnabled = { false }
         onDragMove = null
         onDragEnd = null
         onTouchStarted = null
@@ -207,7 +453,7 @@ private class WidgetPanelHostView(
 
     override fun updateAppWidget(remoteViews: RemoteViews?) {
         super.updateAppWidget(remoteViews)
-        onContentChanged?.invoke(remoteViews != null)
+        if (!isPanelHost) onContentChanged?.invoke(remoteViews != null)
     }
 
     init {
@@ -237,6 +483,7 @@ private class WidgetPanelHostView(
         Runnable {
             if (!longPressArmed || longPressFired) return@Runnable
             longPressArmed = false
+            if (!isLongPressEnabled()) return@Runnable
             longPressFired = true
             dragHandled = true
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -263,7 +510,7 @@ private class WidgetPanelHostView(
                 // Don't arm long-press if the surrounding scroll is mid-fling — the user is
                 // tapping to stop momentum, not asking to edit. The short confirmation buffer
                 // prevents a delayed RemoteViews touch-up from being mistaken for a long press.
-                if (!isScrollInProgressProvider()) {
+                if (isLongPressEnabled() && !isScrollInProgressProvider()) {
                     longPressArmed = true
                     postDelayed(
                         longPressRunnable,
@@ -301,7 +548,8 @@ private class WidgetPanelHostView(
         return handled || (ev.actionMasked == MotionEvent.ACTION_DOWN && longPressArmed)
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = longPressFired
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+        longPressFired || (isPanelHost && renderedContent() == null)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         // The synthetic cancel sent to the widget's children must not end the drag that the
@@ -324,6 +572,8 @@ private class WidgetPanelHostView(
 
     override fun onDetachedFromWindow() {
         removeCallbacks(longPressRunnable)
+        removeCallbacks(reportDrawnContent)
+        snapshotCapture?.cancel()
         onDetached?.invoke()
         super.onDetachedFromWindow()
     }

@@ -100,23 +100,37 @@ internal fun AtAGlanceWidgetRowContent(
                     if (!row.tappable) return@let modifier
                     modifier.clickable(
                         onClick = actionStartActivity(AtAGlanceWidgetActionActivity.createIntent(context, row)),
-                        rippleOverride = android.R.color.transparent,
                     )
                 },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowIcon(context, row.icon, colors)
-        Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
+        row.icon?.let { icon ->
+            RowIcon(context, icon, colors)
+            Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
+        }
         Column(modifier = GlanceModifier.defaultWeight()) {
             RowText(context, row, colors, textScale)
         }
+        row.eta?.let { eta ->
+            Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
+            EtaBlock(eta, colors, textScale)
+        }
         row.pill?.let { pill ->
             Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
-            Pill(pill, colors, textScale)
+            Pill(context, pill, colors, textScale)
         }
         if (row.trailing.isNotEmpty()) {
-            row.trailing.forEach { button ->
-                Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.BUTTON_SPACING))
+            row.trailing.forEachIndexed { index, button ->
+                // A wider gap after the pill keeps a value like a call's duration clear of its button.
+                val gap =
+                    if (index == 0 && row.pill != null && button.style == AtAGlanceWidgetButtonStyle.HANG_UP) {
+                        16.dp
+                    } else if (index == 0 && row.pill != null) {
+                        AtAGlanceWidgetDimens.ICON_TEXT_SPACING
+                    } else {
+                        AtAGlanceWidgetDimens.BUTTON_SPACING
+                    }
+                Spacer(modifier = GlanceModifier.width(gap))
                 RowButton(context, row, button, colors, textScale)
             }
         }
@@ -141,6 +155,24 @@ private fun RowText(
     textScale: Float,
 ) {
     val isCritical = row.titleStyle == AtAGlanceWidgetTitleStyle.CRITICAL
+    row.headline?.let { headline ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            row.headlineIcon?.let { icon ->
+                RowIcon(context, icon, colors)
+                Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.BUTTON_SPACING))
+            }
+            Text(
+                text = headline,
+                style =
+                    TextStyle(
+                        color = colors.title,
+                        fontSize = AtAGlanceWidgetDimens.HEADLINE_FONT_SIZE * textScale,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                maxLines = 1,
+            )
+        }
+    }
     Text(
         text = row.title,
         style =
@@ -184,7 +216,6 @@ private fun RowText(
                                 AtAGlanceWidgetTap(AtAGlanceWidgetTapType.OTP, key = row.tap.key, packageName = row.tap.packageName),
                             ),
                         ),
-                    rippleOverride = android.R.color.transparent,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -212,9 +243,10 @@ private fun RowText(
     }
     row.progress?.let { progress ->
         TextGap()
+        Spacer(modifier = GlanceModifier.height(4.dp))
         LinearProgressIndicator(
             progress = progress,
-            modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(AtAGlanceWidgetDimens.PROGRESS_HEIGHT).padding(end = 4.dp),
             color = colors.title,
             backgroundColor = colors.progressTrack,
         )
@@ -230,6 +262,41 @@ private fun RowText(
     }
 }
 
+/** Home's navigation arrival block: a hairline, then "ETA", the arrival time and the time left, right aligned. */
+@Composable
+private fun EtaBlock(
+    eta: AtAGlanceWidgetEta,
+    colors: AtAGlanceWidgetRowColors,
+    textScale: Float,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = GlanceModifier.width(1.dp).fillMaxHeight().background(colors.progressTrack)) {}
+        Spacer(modifier = GlanceModifier.width(AtAGlanceWidgetDimens.ETA_DIVIDER_SPACING))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = eta.label,
+                style = TextStyle(color = colors.subtitle, fontSize = AtAGlanceWidgetDimens.FOOTER_FONT_SIZE * textScale),
+                maxLines = 1,
+            )
+            Text(
+                text = eta.arrival,
+                style =
+                    TextStyle(
+                        color = colors.title,
+                        fontSize = AtAGlanceWidgetDimens.LARGE_TITLE_FONT_SIZE * textScale,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                maxLines = 1,
+            )
+            Text(
+                text = eta.timeLeft,
+                style = TextStyle(color = colors.title, fontSize = AtAGlanceWidgetDimens.SUBTITLE_FONT_SIZE * textScale),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun TextGap() {
     Spacer(modifier = GlanceModifier.height(AtAGlanceWidgetDimens.TEXT_SPACING))
@@ -237,6 +304,7 @@ private fun TextGap() {
 
 @Composable
 private fun Pill(
+    context: Context,
     pill: AtAGlanceWidgetPill,
     colors: AtAGlanceWidgetRowColors,
     textScale: Float,
@@ -251,10 +319,24 @@ private fun Pill(
         modifier =
             GlanceModifier
                 .background(ImageProvider(background), colorFilter = ColorFilter.tint(container))
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                // TextView's font padding sits a lone label about 1dp low, so text-only pills lift it.
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (pill.icon == null) 3.dp else 4.dp,
+                    bottom = if (pill.icon == null) 5.dp else 4.dp,
+                ),
         contentAlignment = Alignment.Center,
     ) {
-        LabelText(pill.text, content, textScale)
+        if (pill.icon == null) {
+            LabelText(pill.text, content, textScale)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                VectorImage(context, pill.icon, content, 16.dp)
+                Spacer(modifier = GlanceModifier.width(4.dp))
+                LabelText(pill.text, content, textScale)
+            }
+        }
     }
 }
 
@@ -283,7 +365,6 @@ private fun RowButton(
     val click =
         GlanceModifier.clickable(
             onClick = actionStartActivity(AtAGlanceWidgetActionActivity.createIntent(context, row, button.tap)),
-            rippleOverride = android.R.color.transparent,
         )
     when (button.style) {
         AtAGlanceWidgetButtonStyle.HANG_UP ->
@@ -393,7 +474,6 @@ private fun DismissButton(
                 .size(AtAGlanceWidgetDimens.DISMISS_BUTTON_SIZE)
                 .clickable(
                     onClick = actionRunCallback<AtAGlanceWidgetDismissAction>(AtAGlanceWidgetDismissAction.parameters(row)),
-                    rippleOverride = android.R.color.transparent,
                 ),
         contentAlignment = Alignment.Center,
     ) {
@@ -423,6 +503,7 @@ private fun RowIcon(
                 colorFilter = ColorFilter.tint(colors.tint(icon.tint)),
             )
         is AtAGlanceWidgetIcon.App -> AppImage(context, icon.packageName, colors, size)
+        is AtAGlanceWidgetIcon.Maneuver -> ManeuverTile(context, icon, colors)
         is AtAGlanceWidgetIcon.Battery ->
             Box(modifier = GlanceModifier.size(size)) {
                 Image(
@@ -438,6 +519,32 @@ private fun RowIcon(
                     colorFilter = ColorFilter.tint(colors.error),
                 )
             }
+    }
+}
+
+/** Home's navigation tile: the turn arrow on a tonal rounded square, the app's icon badged in its corner. */
+@Composable
+private fun ManeuverTile(
+    context: Context,
+    icon: AtAGlanceWidgetIcon.Maneuver,
+    colors: AtAGlanceWidgetRowColors,
+) {
+    Box(
+        modifier = GlanceModifier.size(AtAGlanceWidgetDimens.MANEUVER_TILE_SIZE + AtAGlanceWidgetDimens.MANEUVER_BADGE_OVERHANG),
+        contentAlignment = Alignment.BottomEnd,
+    ) {
+        Box(modifier = GlanceModifier.fillMaxWidth().fillMaxHeight(), contentAlignment = Alignment.TopStart) {
+            Box(
+                modifier =
+                    GlanceModifier
+                        .size(AtAGlanceWidgetDimens.MANEUVER_TILE_SIZE)
+                        .background(ImageProvider(R.drawable.widget_at_a_glance_tile_faint), colorFilter = ColorFilter.tint(colors.title)),
+                contentAlignment = Alignment.Center,
+            ) {
+                VectorImage(context, icon.vector, colors.title, AtAGlanceWidgetDimens.MANEUVER_ICON_SIZE)
+            }
+        }
+        AppImage(context, icon.packageName, colors, AtAGlanceWidgetDimens.MANEUVER_BADGE_SIZE)
     }
 }
 

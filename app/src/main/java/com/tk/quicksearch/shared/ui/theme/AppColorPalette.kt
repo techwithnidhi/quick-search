@@ -14,14 +14,14 @@ import com.tk.quicksearch.search.core.AppTheme
 /** Frosted card fill for light app-theme (gradient) result surfaces; mirrors dark wallpaper scrim alpha. */
 internal const val LightResultCardFrostAlpha = 0.72f
 
-/** Alpha applied to the compact search engine strip and open-keyboard button in all scenarios. */
-internal const val CompactSectionAlpha = 0.8f
-
 /** Search result card scrim over wallpaper / custom image background in light mode. */
 internal const val LightWallpaperSearchResultCardAlpha = 0.9f
 
 /** Result cards, compact engine strip, and search color theme surfaces over wallpaper / custom image in dark mode. */
 internal const val DarkWallpaperSearchSurfaceAlpha = 0.70f
+
+/** Scales the result card scrim when a frosted wallpaper is drawn behind the card. */
+internal const val FrostedResultCardScrimFactor = 0.72f
 
 /** Search bar scrim fill alpha for the dark palette (black). */
 internal const val SearchBarBackgroundAlphaDark = 0.65f

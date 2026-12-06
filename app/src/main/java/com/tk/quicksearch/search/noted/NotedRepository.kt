@@ -1,5 +1,7 @@
 package com.tk.quicksearch.search.noted
 
+import com.tk.quicksearch.reminders.ReminderRepeat
+import com.tk.quicksearch.shared.time.ScheduleRepeat
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -68,16 +70,27 @@ class NotedRepository(
     }
 
     /**
-     * Adds a task to Noted's To Do list. A date-only task passes local midnight of its day.
-     * Returns false when Noted is unavailable or refused it, so the caller can save it elsewhere.
+     * Adds a task to Noted's To Do list. A date-only task passes local midnight of its day; a null
+     * [dueAtMillis] adds an unscheduled task. Returns false when Noted is unavailable or refused it, so the caller can save it elsewhere.
      */
-    suspend fun createTask(title: String, dueAtMillis: Long, isDueTimeSet: Boolean): Boolean {
+    suspend fun createTask(
+        title: String,
+        dueAtMillis: Long?,
+        isDueTimeSet: Boolean,
+        repeat: ScheduleRepeat? = null,
+    ): Boolean {
         if (!NotedIntegration.ensureChecked(appContext)) return false
         val values =
             ContentValues().apply {
                 put(NotedIntegration.COLUMN_TITLE, title)
-                put(NotedIntegration.COLUMN_DUE_AT, dueAtMillis)
-                put(NotedIntegration.COLUMN_DUE_TIME_SET, if (isDueTimeSet) 1 else 0)
+                if (dueAtMillis != null) {
+                    put(NotedIntegration.COLUMN_DUE_AT, dueAtMillis)
+                    put(NotedIntegration.COLUMN_DUE_TIME_SET, if (isDueTimeSet) 1 else 0)
+                }
+                if (repeat != null) {
+                    put(NotedIntegration.COLUMN_REPEAT_INTERVAL, repeat.interval)
+                    put(NotedIntegration.COLUMN_REPEAT_UNIT, ReminderRepeat.unitName(repeat.unit))
+                }
             }
         return withContext(Dispatchers.IO) {
             guarded("task insert", false) {
@@ -94,11 +107,48 @@ class NotedRepository(
         title: String,
         dueAtMillis: Long,
         isDueTimeSet: Boolean,
+        repeat: ScheduleRepeat? = null,
         onResult: (added: Boolean) -> Unit,
     ) {
         backgroundScope.launch {
-            val added = createTask(title, dueAtMillis, isDueTimeSet)
+            val added = createTask(title, dueAtMillis, isDueTimeSet, repeat)
             onResult(added)
+        }
+    }
+
+    /** Puts [text] at the top of Noted's Quick Note. Returns whether Noted took it. */
+    suspend fun addToQuickNote(text: String): Boolean {
+        if (!NotedIntegration.ensureChecked(appContext)) return false
+        val values = ContentValues().apply { put(NotedIntegration.COLUMN_TEXT, text) }
+        val uri = providerUri(NotedIntegration.QUICK_NOTE_PATH).build()
+        return withContext(Dispatchers.IO) {
+            guarded("quick note", false) { appContext.contentResolver.insert(uri, values) != null }
+        }
+    }
+
+    /**
+     * The full text of Noted's Quick Note, or null when Noted is unavailable, the Quick Note is locked,
+     * or this Noted version can't share it. Blocking.
+     */
+    fun quickNoteTextBlocking(): String? {
+        if (!NotedIntegration.ensureChecked(appContext)) return null
+        val uri = providerUri(NotedIntegration.QUICK_NOTE_PATH).build()
+        return guarded("quick note read", null) {
+            appContext.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val textIndex = cursor.getColumnIndex(NotedIntegration.COLUMN_TEXT)
+                if (textIndex >= 0 && cursor.moveToFirst()) cursor.getString(textIndex).orEmpty() else null
+            }
+        }
+    }
+
+    /** Replaces the text of Noted's Quick Note. Returns whether Noted now holds [text]. Blocking. */
+    fun replaceQuickNoteBlocking(text: String): Boolean {
+        if (!NotedIntegration.ensureChecked(appContext)) return false
+        val values = ContentValues().apply { put(NotedIntegration.COLUMN_TEXT, text) }
+        val uri = providerUri(NotedIntegration.QUICK_NOTE_PATH).build()
+        return guarded("quick note replace", false) {
+            // 0 also means the text was already the same, so check before reporting a failure.
+            appContext.contentResolver.update(uri, values, null, null) > 0 || quickNoteTextBlocking() == text
         }
     }
 

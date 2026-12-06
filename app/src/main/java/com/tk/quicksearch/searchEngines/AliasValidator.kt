@@ -6,53 +6,73 @@ import java.util.Locale
 /**
  * Centralized validation and normalization for search engine shortcuts. Consolidates all shortcut
  * validation logic to ensure consistency across the app.
+ *
+ * An alias or trigger can hold several words separated by commas ("yt,tube"); each one works on
+ * its own. They are stored as one comma-joined string.
  */
 object AliasValidator {
-    /**
-     * Normalizes shortcut input by trimming, lowercasing, and removing whitespace.
-     */
-    fun normalizeShortcutCodeInput(input: String): String =
-        input.trim().lowercase(Locale.getDefault()).filterNot { char -> char.isWhitespace() }
+    const val ALIAS_SEPARATOR = ','
+
+    /** Lowercases and removes whitespace, keeping commas. */
+    fun sanitizeAliasInput(input: String): String =
+        input.lowercase(Locale.getDefault()).filterNot { char -> char.isWhitespace() }
 
     /**
-     * Validates search-engine shortcut input. Must be non-empty and at least 2 characters after
-     * normalization.
+     * Splits a comma-separated alias string into its distinct, non-empty aliases. An unbroken run of
+     * commas (",", ",,") is itself the alias; commas only separate when there are other characters.
      */
-    fun isValidShortcutCode(input: String): Boolean {
-        val normalized = normalizeShortcutCodeInput(input)
-        return normalized.length >= 2
+    fun splitAliasCodes(input: String): List<String> {
+        if (input.isEmpty()) return emptyList()
+        if (ALIAS_SEPARATOR !in input || isOnlyCommas(input)) {
+            return sanitizeAliasInput(input).takeIf { it.isNotEmpty() }?.let(::listOf).orEmpty()
+        }
+        return input
+            .split(ALIAS_SEPARATOR)
+            .map(::sanitizeAliasInput)
+            .filter { it.isNotEmpty() }
+            .distinct()
     }
+
+    /**
+     * Normalizes shortcut input for storage: lowercased, whitespace removed, and every alias in a
+     * comma-separated list kept once with empty entries dropped.
+     */
+    fun normalizeShortcutCodeInput(input: String): String =
+        splitAliasCodes(input).joinToString(ALIAS_SEPARATOR.toString())
 
     /** Validates non-search-engine aliases. Any non-empty normalized code is allowed. */
     fun isValidGeneralAliasCode(input: String): Boolean =
-        normalizeShortcutCodeInput(input).isNotEmpty()
+        splitAliasCodes(input).isNotEmpty()
 
-    /** Returns true when the new alias exactly matches an existing alias (case/whitespace-insensitive). */
+    /** Returns true when any of the new aliases exactly matches an existing alias (case/whitespace-insensitive). */
     fun hasExactAliasConflict(
         newAlias: String,
         existingAliases: Map<String, String>,
     ): Boolean {
-        val normalizedNew = normalizeShortcutCodeInput(newAlias)
-        if (normalizedNew.isEmpty()) return false
+        val newCodes = splitAliasCodes(newAlias)
+        if (newCodes.isEmpty()) return false
 
-        return existingAliases.values.any { existingAlias ->
-            val normalizedExisting = normalizeShortcutCodeInput(existingAlias)
-            normalizedExisting.isNotEmpty() && normalizedExisting == normalizedNew
-        }
+        val existingCodes = existingAliases.values.flatMapTo(HashSet()) { splitAliasCodes(it) }
+        return newCodes.any { it in existingCodes }
     }
 
-    /** Returns true when an alias would use the same leading token as an existing trigger. */
+    /** Returns true when any of the new aliases would use the same leading token as an existing trigger. */
     fun hasTriggerAliasConflict(
         newAlias: String,
         triggerWords: Collection<String>,
     ): Boolean {
-        val normalizedAliasToken =
-            SearchTextNormalizer.normalizeForSearch(newAlias).trim().substringBefore(' ')
-        if (normalizedAliasToken.isBlank()) return false
+        val aliasTokens = splitAliasCodes(newAlias).mapNotNull(::conflictToken)
+        if (aliasTokens.isEmpty()) return false
 
-        return triggerWords.any { triggerWord ->
-            SearchTextNormalizer.normalizeForSearch(triggerWord).trim().substringBefore(' ') ==
-                normalizedAliasToken
-        }
+        val triggerTokens =
+            triggerWords.flatMapTo(HashSet()) { triggerWord ->
+                splitAliasCodes(triggerWord).mapNotNull(::conflictToken)
+            }
+        return aliasTokens.any { it in triggerTokens }
     }
+
+    private fun isOnlyCommas(input: String): Boolean = input.trim().all { it == ALIAS_SEPARATOR }
+
+    private fun conflictToken(word: String): String? =
+        SearchTextNormalizer.normalizeForSearch(word).trim().substringBefore(' ').takeIf { it.isNotBlank() }
 }

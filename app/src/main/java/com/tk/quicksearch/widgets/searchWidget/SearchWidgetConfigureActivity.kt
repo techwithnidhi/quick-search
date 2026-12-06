@@ -1,5 +1,6 @@
 package com.tk.quicksearch.widgets.searchWidget
 
+import com.tk.quicksearch.widgets.utils.withMaterialYouBackground
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,10 +29,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import com.tk.quicksearch.R
-import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.core.SearchViewModel
 import com.tk.quicksearch.search.data.notes.NotesRoomStore
 import com.tk.quicksearch.search.data.preferences.AppGlanceItemSettings
@@ -40,24 +37,23 @@ import com.tk.quicksearch.search.data.preferences.newWidgetGlanceItems
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.QuickSearchTheme
 import com.tk.quicksearch.shared.util.AppLanguageManager
+import com.tk.quicksearch.shared.util.isDarkTheme
+import com.tk.quicksearch.shared.util.setSystemBarsDark
 import com.tk.quicksearch.widgets.widgetConfigScreen.WidgetConfigScreen
 import com.tk.quicksearch.widgets.mediaControlsWidget.rememberMediaControlsAccess
 import com.tk.quicksearch.widgets.utils.launcherWidgetContentScale
+import com.tk.quicksearch.widgets.utils.BuiltInWidget
 import com.tk.quicksearch.widgets.utils.WidgetPreferences
 import com.tk.quicksearch.widgets.utils.WidgetTheme
 import com.tk.quicksearch.widgets.utils.WidgetVariant
 import com.tk.quicksearch.widgets.utils.hasStoredWidgetConfig
 import com.tk.quicksearch.widgets.utils.applyWidgetPreferences
-import com.tk.quicksearch.widgets.countdownWidget.CountdownWidgetConfigContent
-import com.tk.quicksearch.widgets.countdownWidget.CountdownWidgetReceiver
-import com.tk.quicksearch.widgets.customButtonsWidget.CustomButtonsWidgetReceiver
-import com.tk.quicksearch.widgets.mediaControlsWidget.MediaControlsWidgetReceiver
 import com.tk.quicksearch.widgets.noteWidget.NoteWidgetPickerScreen
-import com.tk.quicksearch.widgets.noteWidget.NoteWidgetReceiver
 import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidget
-import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidgetReceiver
 import com.tk.quicksearch.widgets.noteWidget.withNoteWidgetDefaults
 import com.tk.quicksearch.widgets.utils.glanceWidgetFor
+import com.tk.quicksearch.widgets.utils.defaultWidgetSize
+import com.tk.quicksearch.widgets.utils.drawNow
 import com.tk.quicksearch.widgets.utils.enforceVariantConstraints
 import com.tk.quicksearch.widgets.utils.toWidgetPreferences
 import kotlinx.coroutines.Dispatchers
@@ -99,37 +95,14 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
             finish()
             return
         }
-        widgetVariant = resolveWidgetVariant(appWidgetId)
-        val isCountdownWidget = providerClassName(appWidgetId) == CountdownWidgetReceiver::class.java.name
+        val definition = BuiltInWidget.forReceiver(providerClassName(appWidgetId))
+        widgetVariant = definition?.variant ?: WidgetVariant.STANDARD
+        val configure = definition?.configure
 
         setContent {
             val uiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-            val isSystemDarkTheme = isSystemInDarkTheme()
-            val useDarkSystemBars =
-                if (uiState.deviceThemeEnabled) {
-                    isSystemDarkTheme
-                } else {
-                    when (uiState.appThemeMode) {
-                        AppThemeMode.LIGHT -> false
-                        AppThemeMode.DARK -> true
-                        AppThemeMode.SYSTEM -> isSystemDarkTheme
-                    }
-                }
-            SideEffect {
-                val systemBarStyle =
-                    if (useDarkSystemBars) {
-                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(
-                            android.graphics.Color.TRANSPARENT,
-                            android.graphics.Color.TRANSPARENT,
-                        )
-                    }
-                enableEdgeToEdge(
-                    statusBarStyle = systemBarStyle,
-                    navigationBarStyle = systemBarStyle,
-                )
-            }
+            val useDarkSystemBars = uiState.appThemeMode.isDarkTheme()
+            SideEffect { setSystemBarsDark(useDarkSystemBars) }
             QuickSearchTheme(
                 fontScaleMultiplier = uiState.fontScaleMultiplier,
                 useSystemFont = uiState.useSystemFont,
@@ -141,14 +114,14 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
                 customAccentColorArgb = uiState.customAccentColorArgb,
                 deviceThemeEnabled = uiState.deviceThemeEnabled,
             ) {
-                if (isCountdownWidget) {
-                    CountdownWidgetConfigContent(
-                        appWidgetId = appWidgetId,
-                        onSaved = {
+                if (configure != null) {
+                    configure(
+                        appWidgetId,
+                        {
                             setResult(Activity.RESULT_OK, createResultIntent())
                             finish()
                         },
-                        onCancel = { finish() },
+                        { finish() },
                     )
                 } else {
                     WidgetConfigurationContent(
@@ -204,7 +177,12 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
             mutablePrefs.applyWidgetPreferences(constrainedPrefs, this@SearchWidgetConfigureActivity)
         }
         val widget = glanceWidgetFor(widgetVariant)
-        (widget as? AtAGlanceWidget)?.drawNow(this, appWidgetId, glanceId)
+        // update() alone waits for Glance's session worker, so saved settings would show up late.
+        if (widget is AtAGlanceWidget) {
+            widget.drawNow(this, appWidgetId, glanceId)
+        } else {
+            widget.drawNow(this, appWidgetId, glanceId, defaultWidgetSize(widgetVariant))
+        }
         widget.update(this, glanceId)
     }
 
@@ -217,25 +195,15 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
             ?.provider
             ?.className
 
-    private fun resolveWidgetVariant(appWidgetId: Int): WidgetVariant {
-        return when (providerClassName(appWidgetId)) {
-            CustomButtonsWidgetReceiver::class.java.name -> WidgetVariant.CUSTOM_BUTTONS_ONLY
-            MediaControlsWidgetReceiver::class.java.name -> WidgetVariant.MEDIA_CONTROLS
-            NoteWidgetReceiver::class.java.name -> WidgetVariant.NOTE
-            AtAGlanceWidgetReceiver::class.java.name -> WidgetVariant.AT_A_GLANCE
-            else -> WidgetVariant.STANDARD
-        }
-    }
-
     private fun resolveDeviceThemeBackgroundColor(useDarkTheme: Boolean): Int {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val dynamicScheme =
+            return getColor(
                 if (useDarkTheme) {
-                    dynamicDarkColorScheme(this)
+                    android.R.color.system_neutral2_800
                 } else {
-                    dynamicLightColorScheme(this)
-                }
-            return dynamicScheme.primary.toArgb()
+                    android.R.color.system_neutral2_100
+                },
+            )
         }
         return if (useDarkTheme) {
             AppColors.WidgetBackgroundDark.toArgb()
@@ -289,6 +257,10 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
                         useDeviceThemeBackground = true,
                     )
             }
+            // The other widgets start on the Device background too while the app uses Material You.
+            if (!loaded.hasStoredConfig && deviceThemeEnabled && widgetVariant in MATERIAL_YOU_DEFAULT_VARIANTS) {
+                config = config.withMaterialYouBackground()
+            }
             isLoaded = true
         }
 
@@ -313,7 +285,6 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
         WidgetConfigScreen(
             state = config,
             launcherContentScale = remember(appWidgetId) { launcherWidgetContentScale(this, appWidgetId) },
-            showDeviceThemeOption = deviceThemeEnabled,
             isLoaded = isLoaded,
             isSaveEnabled =
                 isLoaded &&
@@ -349,3 +320,6 @@ class SearchWidgetConfigureActivity : ComponentActivity() {
         )
     }
 }
+
+private val MATERIAL_YOU_DEFAULT_VARIANTS =
+    setOf(WidgetVariant.NOTE, WidgetVariant.AT_A_GLANCE, WidgetVariant.MEDIA_CONTROLS)

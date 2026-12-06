@@ -1,12 +1,11 @@
 package com.tk.quicksearch.search.data.preferences
 
 import android.content.Context
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppIconShape
 import com.tk.quicksearch.search.core.AccentColorMode
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.CallingApp
-import com.tk.quicksearch.search.core.LauncherAppIcon
+import com.tk.quicksearch.app.LauncherAppIcon
 import com.tk.quicksearch.search.core.MessagingApp
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.SearchSection
@@ -44,6 +43,23 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
         prefs.edit().putString(UiPreferences.KEY_APP_ICON_SHAPE, shape.name).apply()
     }
 
+    fun getAppIconCornerPercent(): Int =
+            UiPreferences.normalizeAppIconCornerPercent(
+                    prefs.getInt(
+                            UiPreferences.KEY_APP_ICON_CORNER_PERCENT,
+                            UiPreferences.DEFAULT_APP_ICON_CORNER_PERCENT,
+                    ),
+            )
+
+    fun setAppIconCornerPercent(percent: Int) {
+        prefs.edit()
+                .putInt(
+                        UiPreferences.KEY_APP_ICON_CORNER_PERCENT,
+                        UiPreferences.normalizeAppIconCornerPercent(percent),
+                )
+                .apply()
+    }
+
     fun getLauncherAppIcon(): LauncherAppIcon {
         val saved = prefs.getString(UiPreferences.KEY_LAUNCHER_APP_ICON, null)
         return saved?.let { runCatching { LauncherAppIcon.valueOf(it) }.getOrNull() }
@@ -70,6 +86,12 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
 
     fun setAmoledThemeEnabled(enabled: Boolean) {
         setBooleanPref(UiPreferences.KEY_AMOLED_THEME_ENABLED, enabled)
+    }
+
+    fun isSearchChromeBlurEnabled(): Boolean = getBooleanPref(UiPreferences.KEY_SEARCH_CHROME_BLUR_ENABLED, true)
+
+    fun setSearchChromeBlurEnabled(enabled: Boolean) {
+        setBooleanPref(UiPreferences.KEY_SEARCH_CHROME_BLUR_ENABLED, enabled)
     }
 
     fun isWallpaperAccentEnabled(): Boolean =
@@ -101,6 +123,14 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
         prefs.edit().putInt(UiPreferences.KEY_CUSTOM_ACCENT_COLOR_ARGB, argb).apply()
     }
 
+    /** Whether the collapsible settings card [cardKey] is expanded; UI state, so not backed up. */
+    fun isAppearanceCardExpanded(cardKey: String, defaultExpanded: Boolean = false): Boolean =
+            sessionPrefs.getBoolean(UiPreferences.KEY_APPEARANCE_CARD_EXPANDED_PREFIX + cardKey, defaultExpanded)
+
+    fun setAppearanceCardExpanded(cardKey: String, expanded: Boolean) {
+        sessionPrefs.edit().putBoolean(UiPreferences.KEY_APPEARANCE_CARD_EXPANDED_PREFIX + cardKey, expanded).apply()
+    }
+
     fun shouldShowAppLabels(): Boolean = getBooleanPref(UiPreferences.KEY_SHOW_APP_LABELS, true)
 
     fun setShowAppLabels(show: Boolean) {
@@ -129,14 +159,14 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
     }
 
     fun isAiSearchSetupExpanded(): Boolean =
-            getBooleanPref(UiPreferences.KEY_AI_SEARCH_SETUP_EXPANDED, true)
+            getBooleanPref(UiPreferences.KEY_AI_SEARCH_SETUP_EXPANDED, false)
 
     fun setAiSearchSetupExpanded(expanded: Boolean) {
         setBooleanPref(UiPreferences.KEY_AI_SEARCH_SETUP_EXPANDED, expanded)
     }
 
     fun isDisabledSearchEnginesExpanded(): Boolean =
-            getBooleanPref(UiPreferences.KEY_DISABLED_SEARCH_ENGINES_EXPANDED, true)
+            getBooleanPref(UiPreferences.KEY_DISABLED_SEARCH_ENGINES_EXPANDED, false)
 
     fun setDisabledSearchEnginesExpanded(expanded: Boolean) {
         setBooleanPref(UiPreferences.KEY_DISABLED_SEARCH_ENGINES_EXPANDED, expanded)
@@ -235,6 +265,16 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
                 .apply()
     }
 
+    fun hasSeenAppMenuDetailsHint(): Boolean =
+            firstLaunchPrefs.getBoolean(UiPreferences.KEY_HAS_SEEN_APP_MENU_DETAILS_HINT, false)
+
+    fun setHasSeenAppMenuDetailsHint(seen: Boolean) {
+        firstLaunchPrefs
+                .edit()
+                .putBoolean(UiPreferences.KEY_HAS_SEEN_APP_MENU_DETAILS_HINT, seen)
+                .apply()
+    }
+
     fun getLastSeenVersionName(): String? =
             sessionPrefs.getString(UiPreferences.KEY_LAST_SEEN_VERSION, null)
 
@@ -286,43 +326,6 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
             .apply()
     }
 
-    fun getUsagePermissionBannerDismissCount(): Int =
-            firstLaunchPrefs.getInt(UiPreferences.KEY_USAGE_PERMISSION_BANNER_DISMISS_COUNT, 0)
-
-    fun incrementUsagePermissionBannerDismissCount() {
-        val currentCount = getUsagePermissionBannerDismissCount()
-        firstLaunchPrefs
-                .edit()
-                .putInt(UiPreferences.KEY_USAGE_PERMISSION_BANNER_DISMISS_COUNT, currentCount + 1)
-                .apply()
-    }
-
-    fun isUsagePermissionBannerSessionDismissed(): Boolean =
-            firstLaunchPrefs.getBoolean(
-                    UiPreferences.KEY_USAGE_PERMISSION_BANNER_SESSION_DISMISSED,
-                    false,
-            )
-
-    fun setUsagePermissionBannerSessionDismissed(dismissed: Boolean) {
-        firstLaunchPrefs
-                .edit()
-                .putBoolean(UiPreferences.KEY_USAGE_PERMISSION_BANNER_SESSION_DISMISSED, dismissed)
-                .apply()
-    }
-
-    fun resetUsagePermissionBannerSessionDismissed() {
-        firstLaunchPrefs
-                .edit()
-                .putBoolean(UiPreferences.KEY_USAGE_PERMISSION_BANNER_SESSION_DISMISSED, false)
-                .apply()
-    }
-
-    fun shouldShowUsagePermissionBanner(): Boolean {
-        // Show banner if: total dismiss count < 2 AND session not dismissed
-        return getUsagePermissionBannerDismissCount() < 2 &&
-                !isUsagePermissionBannerSessionDismissed()
-    }
-
     // ============================================================================
     // App Suggestions Preferences
     // ============================================================================
@@ -367,6 +370,13 @@ open class UiPreferencesFeatures(context: Context) : UiPreferencesCore(context) 
 
     fun setNotificationDotsEnabled(enabled: Boolean) {
         setBooleanPref(UiPreferences.KEY_NOTIFICATION_DOTS_ENABLED, enabled)
+    }
+
+    fun areNotificationCountsEnabled(): Boolean =
+            getBooleanPref(UiPreferences.KEY_NOTIFICATION_COUNTS_ENABLED, false)
+
+    fun setNotificationCountsEnabled(enabled: Boolean) {
+        setBooleanPref(UiPreferences.KEY_NOTIFICATION_COUNTS_ENABLED, enabled)
     }
 
     // ============================================================================

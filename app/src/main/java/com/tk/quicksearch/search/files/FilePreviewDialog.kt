@@ -1,5 +1,6 @@
 package com.tk.quicksearch.search.files
 
+import com.tk.quicksearch.shared.ui.components.AppIconButton
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,15 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
+import com.tk.quicksearch.shared.ui.components.AppLoadingIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,23 +55,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.models.DeviceFile
 import com.tk.quicksearch.search.models.FileTypeUtils
 import com.tk.quicksearch.search.utils.FileUtils
-import com.tk.quicksearch.shared.ui.components.PreserveHostKeyboardStateEffect
+import com.tk.quicksearch.shared.ui.components.AppDialogSurface
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.components.AppButton
+import com.tk.quicksearch.shared.ui.theme.AppShapes
+import com.tk.quicksearch.shared.ui.components.AppIconButtonStyle
 
-private val PREVIEW_CORNER_RADIUS = 16.dp
 private val DIALOG_MAX_WIDTH = 640.dp
 private const val DIALOG_HEIGHT_FRACTION = 0.85f
 private val ACTION_BUTTON_HEIGHT = 52.dp
@@ -93,81 +87,74 @@ fun FilePreviewDialog(
     onOpen: () -> Unit,
     onShare: () -> Unit,
 ) {
-    PreserveHostKeyboardStateEffect()
     val dialogHeight = LocalConfiguration.current.screenHeightDp.dp * DIALOG_HEIGHT_FRACTION
     val title = remember(deviceFile.displayName) {
         FileUtils.getFileNameWithoutExtension(deviceFile.displayName)
     }
     val isPdf = remember(deviceFile) { FileTypeUtils.isPdf(deviceFile) }
 
-    Dialog(
+    AppDialogSurface(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier
+            .widthIn(max = DIALOG_MAX_WIDTH)
+            .fillMaxWidth()
+            .padding(horizontal = DesignTokens.SpacingLarge)
+            // PDFs wrap to the page's aspect ratio; images keep a fixed viewport
+            .then(if (isPdf) Modifier.heightIn(max = dialogHeight) else Modifier.height(dialogHeight)),
     ) {
-        Surface(
-            modifier = Modifier
-                .widthIn(max = DIALOG_MAX_WIDTH)
-                .fillMaxWidth()
-                .padding(horizontal = DesignTokens.SpacingLarge)
-                // PDFs wrap to the page's aspect ratio; images keep a fixed viewport
-                .then(if (isPdf) Modifier.heightIn(max = dialogHeight) else Modifier.height(dialogHeight)),
-            shape = DesignTokens.ShapeXLarge,
-            color = AppColors.DialogBackground,
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = DesignTokens.SpacingLarge,
+                        end = DesignTokens.SpacingXSmall,
+                        top = DesignTokens.SpacingXSmall,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = DesignTokens.SpacingLarge,
-                            end = DesignTokens.SpacingXSmall,
-                            top = DesignTokens.SpacingXSmall,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                AppIconButton(onClick = onDismiss, tooltip = stringResource(R.string.common_close)) {
+                    Icon(
+                        imageVector = MaterialSymbols.Close,
+                        contentDescription = stringResource(R.string.common_close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = MaterialSymbols.Close,
-                            contentDescription = stringResource(R.string.common_close),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-
-                if (isPdf) {
-                    PdfPreview(
-                        deviceFile = deviceFile,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(horizontal = DesignTokens.SpacingMedium),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = DesignTokens.SpacingMedium)
-                            .clip(RoundedCornerShape(PREVIEW_CORNER_RADIUS))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    ) {
-                        if (FileTypeUtils.isImage(deviceFile)) ImagePreview(deviceFile)
-                    }
-                }
-
-                FilePreviewActions(onOpen = onOpen, onShare = onShare)
             }
+
+            if (isPdf) {
+                PdfPreview(
+                    deviceFile = deviceFile,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(horizontal = DesignTokens.SpacingMedium),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = DesignTokens.SpacingMedium)
+                        .clip(AppShapes.large)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    if (FileTypeUtils.isImage(deviceFile)) ImagePreview(deviceFile)
+                }
+            }
+
+            FilePreviewActions(onOpen = onOpen, onShare = onShare)
         }
     }
 }
@@ -184,8 +171,10 @@ private fun FilePreviewActions(
         horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalIconButton(
+        AppIconButton(
             onClick = onShare,
+            tooltip = stringResource(R.string.action_share),
+            style = AppIconButtonStyle.Tonal,
             modifier = Modifier.size(ACTION_BUTTON_HEIGHT),
         ) {
             Icon(
@@ -194,23 +183,16 @@ private fun FilePreviewActions(
                 modifier = Modifier.size(ACTION_ICON_SIZE),
             )
         }
-        Button(
+        AppButton(
             onClick = onOpen,
             modifier = Modifier
                 .weight(1f)
                 .height(ACTION_BUTTON_HEIGHT),
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            icon = MaterialSymbols.OpenInNew,
         ) {
-            Icon(
-                imageVector = MaterialSymbols.OpenInNew,
-                contentDescription = null,
-                modifier = Modifier.size(ACTION_ICON_SIZE),
-            )
-            Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
             Text(
                 text = stringResource(R.string.action_open),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
             )
         }
     }
@@ -251,7 +233,7 @@ private fun ImagePreview(deviceFile: DeviceFile) {
         contentAlignment = Alignment.Center,
     ) {
         when {
-            loading -> CircularProgressIndicator()
+            loading -> AppLoadingIndicator()
             bitmap != null -> Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = deviceFile.displayName,
@@ -310,11 +292,11 @@ private fun PdfPreview(
     Box(
         modifier = modifier
             .aspectRatio(aspectRatio)
-            .clip(RoundedCornerShape(PREVIEW_CORNER_RADIUS)),
+            .clip(AppShapes.large),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            loading -> CircularProgressIndicator()
+            loading -> AppLoadingIndicator()
             pages.isNotEmpty() -> {
                 // Scrolling between pages is disabled while zoomed so drags pan the page instead
                 VerticalPager(
@@ -335,6 +317,8 @@ private fun PdfPreview(
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
+                                // PDF pages render with a transparent background; white is the
+                                // paper itself, not a surface, so it stays white in dark mode too.
                                 .background(Color.White)
                                 .graphicsLayer {
                                     if (isCurrent) {
@@ -359,8 +343,8 @@ private fun PdfPreview(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(DesignTokens.SpacingMedium)
-                            .clip(RoundedCornerShape(PREVIEW_CORNER_RADIUS))
-                            .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f))
+                            .clip(AppShapes.large)
+                            .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = AppColors.ContentStrongAlpha))
                             .padding(horizontal = DesignTokens.SpacingMedium, vertical = DesignTokens.SpacingXSmall),
                     )
                 }

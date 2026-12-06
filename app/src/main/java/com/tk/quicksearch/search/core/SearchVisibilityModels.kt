@@ -1,11 +1,16 @@
 package com.tk.quicksearch.search.core
 
+import com.tk.quicksearch.app.LauncherAppIcon
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
+import com.tk.quicksearch.search.contacts.models.ContactActionProvider
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
 import com.tk.quicksearch.search.contacts.models.ContactCardAction
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.preferences.DEFAULT_WEB_SUGGESTIONS_ENABLED
 import com.tk.quicksearch.search.data.preferences.UiPreferences
 import com.tk.quicksearch.search.appSettings.AppSettingResult
+import com.tk.quicksearch.search.appSettings.BooleanSetting
 import com.tk.quicksearch.search.deviceSettings.DeviceSetting
 import com.tk.quicksearch.search.models.AppInfo
 import com.tk.quicksearch.search.models.CalendarEventInfo
@@ -239,10 +244,11 @@ data class SearchUiState(
         val isStartupCoreSurfaceReady: Boolean = false,
         // Search engine configuration
         val searchTargetsOrder: List<SearchTarget> = emptyList(),
+        val defaultBrowserPackage: String? = null,
         val disabledSearchTargetIds: Set<String> = emptySet(),
         val isSearchEngineCompactMode: Boolean = false,
         val searchEngineCompactRowCount: Int = 1,
-        val isSearchEngineAliasSuffixEnabled: Boolean = true,
+        val isAliasSuffixEnabled: Boolean = false,
         val isAliasTriggerAfterSpaceEnabled: Boolean = true,
         val amazonDomain: String? = null,
         // Dialog state (transient, not part of query hot-path)
@@ -256,10 +262,10 @@ data class SearchUiState(
         val numberSearchEnabled: Boolean = false,
         val assistantLaunchVoiceModeEnabled: Boolean = false,
         // File display preferences
+        val booleanSettings: Map<String, Boolean> = emptyMap(),
         val enabledFileTypes: Set<com.tk.quicksearch.search.models.FileType> =
                 com.tk.quicksearch.search.models.FileType.values().toSet(),
         val showFolders: Boolean = false,
-        val filePreviewsEnabled: Boolean = true,
         val showSystemFiles: Boolean = false,
         val folderWhitelistPatterns: Set<String> = emptySet(),
         val folderBlacklistPatterns: Set<String> = emptySet(),
@@ -287,11 +293,7 @@ data class SearchUiState(
         // Messaging / calling
         val primaryContactButton: ContactButtonAction = ContactButtonAction.CALL,
         val secondaryContactButton: ContactButtonAction = ContactButtonAction.SMS,
-        val isWhatsAppInstalled: Boolean = false,
-        val isWhatsAppBusinessInstalled: Boolean = false,
-        val isTelegramInstalled: Boolean = false,
-        val isSignalInstalled: Boolean = false,
-        val isGoogleMeetInstalled: Boolean = false,
+        val installedContactProviders: Set<ContactActionProvider> = emptySet(),
         // Wallpaper / appearance
         val showWallpaperBackground: Boolean = true,
         val wallpaperBackgroundAlpha: Float = UiPreferences.DEFAULT_WALLPAPER_BACKGROUND_ALPHA,
@@ -303,6 +305,7 @@ data class SearchUiState(
         val useSystemFont: Boolean = false,
         val homeTextColorOverride: HomeTextColor? = null,
         val searchBarStyle: SearchBarStyle = SearchBarStyle(),
+        val resultCardStyle: ResultCardStyle = ResultCardStyle(),
         val backgroundSource: BackgroundSource = BackgroundSource.THEME,
         val accentColorMode: AccentColorMode = AccentColorMode.FROM_WALLPAPER,
         val customAccentColorArgb: Int = UiPreferences.DEFAULT_CUSTOM_ACCENT_COLOR_ARGB,
@@ -321,12 +324,14 @@ data class SearchUiState(
         val themedIconsEnabled: Boolean = true,
         val deviceThemeEnabled: Boolean = false,
         val amoledThemeEnabled: Boolean = false,
+        val searchChromeBlurEnabled: Boolean = true,
         val appSuggestionsEnabled: Boolean = true,
         val showAllAppsButton: Boolean = false,
         val includeNonLaunchableAppsInSearch: Boolean = false,
         val includeArchivedAppsInSearch: Boolean = true,
         val showInRecents: Boolean = false,
         val notificationDotsEnabled: Boolean = false,
+        val notificationCountsEnabled: Boolean = false,
         val selectedAppSuggestionTab: AppSuggestionTabType = AppSuggestionTabType.RECENTS,
         val enabledAppSuggestionTabs: Set<AppSuggestionTabType> = AppSuggestionTabType.DefaultEnabledTabs,
         // Section visibility preferences
@@ -335,10 +340,6 @@ data class SearchUiState(
         val webSuggestionsEnabled: Boolean = DEFAULT_WEB_SUGGESTIONS_ENABLED,
         val webSuggestionsCount: Int = 3,
         // Calculator / AI Search
-        val calculatorEnabled: Boolean = true,
-        val unitConverterEnabled: Boolean = true,
-        val dateCalculatorEnabled: Boolean = true,
-        val colorVisualizerEnabled: Boolean = true,
         val currencyConverterEnabled: Boolean = true,
         val worldClockEnabled: Boolean = true,
         val dictionaryEnabled: Boolean = true,
@@ -389,8 +390,6 @@ data class SearchUiState(
         val detectedTaskerIntentId: String? = null,
         val webSuggestionWasSelected: Boolean = false,
         // Onboarding / hints
-        val showSearchEngineOnboarding: Boolean = false,
-        val showStartSearchingOnOnboarding: Boolean = false,
         val showSearchBarWelcomeAnimation: Boolean = false,
         val showContactActionHint: Boolean = false,
         val hasSeenOverlayAssistantTip: Boolean = true,
@@ -419,14 +418,22 @@ data class SearchUiState(
         // Calendar
         val showTodayEvents: Boolean = true,
         // Usage permission banner
-        val shouldShowUsagePermissionBanner: Boolean = false,
         // Home screen prompt card
         val showUpdateCard: Boolean = false,
         val isUpdateReadyToInstall: Boolean = false,
         // Versioning for cache invalidation
         val contactActionsVersion: Int = 0,
         val nicknameUpdateVersion: Int = 0,
-)
+) {
+        fun isBooleanSettingEnabled(setting: BooleanSetting): Boolean = setting.valueIn(booleanSettings)
+
+        /**
+         * File types a query searches: only the chip picked in the Files alias view while that
+         * alias is active, otherwise every type enabled in settings.
+         */
+        fun fileTypesForSearch(aliasSection: SearchSection?): Set<com.tk.quicksearch.search.models.FileType> =
+                aliasFileTypeFilter?.takeIf { aliasSection == SearchSection.FILES }?.let(::setOf) ?: enabledFileTypes
+}
 
 /** Explicit text colour for Home content. A null preference keeps wallpaper-aware colouring. */
 enum class HomeTextColor {
@@ -536,17 +543,14 @@ fun SearchUiState(
                 wallpaperAvailable = permissions.wallpaperAvailable,
                 primaryContactButton = permissions.primaryContactButton,
                 secondaryContactButton = permissions.secondaryContactButton,
-                isWhatsAppInstalled = permissions.isWhatsAppInstalled,
-                isWhatsAppBusinessInstalled = permissions.isWhatsAppBusinessInstalled,
-                isTelegramInstalled = permissions.isTelegramInstalled,
-                isSignalInstalled = permissions.isSignalInstalled,
-                isGoogleMeetInstalled = permissions.isGoogleMeetInstalled,
+                installedContactProviders = permissions.installedContactProviders,
                 // ── SearchFeatureState ────────────────────────────────────────────
                 searchTargetsOrder = features.searchTargetsOrder,
+                defaultBrowserPackage = features.defaultBrowserPackage,
                 disabledSearchTargetIds = features.disabledSearchTargetIds,
                 isSearchEngineCompactMode = features.isSearchEngineCompactMode,
                 searchEngineCompactRowCount = features.searchEngineCompactRowCount,
-                isSearchEngineAliasSuffixEnabled = features.isSearchEngineAliasSuffixEnabled,
+                isAliasSuffixEnabled = features.isAliasSuffixEnabled,
                 isAliasTriggerAfterSpaceEnabled = features.isAliasTriggerAfterSpaceEnabled,
                 amazonDomain = features.amazonDomain,
                 shortcutsEnabled = features.shortcutsEnabled,
@@ -569,10 +573,6 @@ fun SearchUiState(
                 availableLlmModelsByProvider = features.availableLlmModelsByProvider,
                 webSuggestionsEnabled = features.webSuggestionsEnabled,
                 webSuggestionsCount = features.webSuggestionsCount,
-                calculatorEnabled = features.calculatorEnabled,
-                unitConverterEnabled = features.unitConverterEnabled,
-                dateCalculatorEnabled = features.dateCalculatorEnabled,
-                colorVisualizerEnabled = features.colorVisualizerEnabled,
                 currencyConverterEnabled = features.currencyConverterEnabled,
                 worldClockEnabled = features.worldClockEnabled,
                 dictionaryEnabled = features.dictionaryEnabled,
@@ -601,7 +601,6 @@ fun SearchUiState(
                 directDialEnabled = features.directDialEnabled,
                 numberSearchEnabled = features.numberSearchEnabled,
                 assistantLaunchVoiceModeEnabled = features.assistantLaunchVoiceModeEnabled,
-                shouldShowUsagePermissionBanner = features.shouldShowUsagePermissionBanner,
                 showUpdateCard = features.showUpdateCard,
                 isUpdateReadyToInstall = features.isUpdateReadyToInstall,
                 // ── SearchUiConfigState ───────────────────────────────────────────
@@ -639,6 +638,7 @@ fun SearchUiState(
                 useSystemFont = config.useSystemFont,
                 homeTextColorOverride = config.homeTextColorOverride,
                 searchBarStyle = config.searchBarStyle,
+                resultCardStyle = config.resultCardStyle,
                 showAppLabels = config.showAppLabels,
                 phoneAppGridColumns = config.phoneAppGridColumns,
                 appIconSizeStep = config.appIconSizeStep,
@@ -647,12 +647,14 @@ fun SearchUiState(
                 themedIconsEnabled = config.themedIconsEnabled,
                 deviceThemeEnabled = config.deviceThemeEnabled,
                 amoledThemeEnabled = config.amoledThemeEnabled,
+                searchChromeBlurEnabled = config.searchChromeBlurEnabled,
                 appSuggestionsEnabled = config.appSuggestionsEnabled,
                 showAllAppsButton = config.showAllAppsButton,
                 includeNonLaunchableAppsInSearch = config.includeNonLaunchableAppsInSearch,
                 includeArchivedAppsInSearch = config.includeArchivedAppsInSearch,
                 showInRecents = config.showInRecents,
                 notificationDotsEnabled = config.notificationDotsEnabled,
+                notificationCountsEnabled = config.notificationCountsEnabled,
                 selectedAppSuggestionTab = config.selectedAppSuggestionTab,
                 enabledAppSuggestionTabs = config.enabledAppSuggestionTabs,
                 selectedIconPackPackage = config.selectedIconPackPackage,
@@ -660,13 +662,11 @@ fun SearchUiState(
                 maskUnsupportedIconPackIcons = config.maskUnsupportedIconPackIcons,
                 enabledFileTypes = config.enabledFileTypes,
                 showFolders = config.showFolders,
-                filePreviewsEnabled = config.filePreviewsEnabled,
+                booleanSettings = config.booleanSettings,
                 showSystemFiles = config.showSystemFiles,
                 folderWhitelistPatterns = config.folderWhitelistPatterns,
                 folderBlacklistPatterns = config.folderBlacklistPatterns,
                 excludedFileExtensions = config.excludedFileExtensions,
-                showSearchEngineOnboarding = config.showSearchEngineOnboarding,
-                showStartSearchingOnOnboarding = config.showStartSearchingOnOnboarding,
                 showSearchBarWelcomeAnimation = config.showSearchBarWelcomeAnimation,
                 showContactActionHint = config.showContactActionHint,
                 hasSeenOverlayAssistantTip = config.hasSeenOverlayAssistantTip,

@@ -1,5 +1,6 @@
 package com.tk.quicksearch.widgets.searchWidget
 
+import com.tk.quicksearch.widgets.utils.WidgetMaterialYou
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -36,6 +37,7 @@ import androidx.glance.background
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -51,13 +53,12 @@ import androidx.glance.text.TextStyle
 import androidx.glance.color.ColorProvider as DayNightColorProvider
 import androidx.glance.unit.ColorProvider
 import com.tk.quicksearch.R
+import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.app.MainActivity
-import com.tk.quicksearch.media.MediaCommand
 import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
-import com.tk.quicksearch.widgets.customButtonsWidget.CustomButtonsWidgetMediaAction
+import com.tk.quicksearch.widgets.customButtonsWidget.WidgetCommandActionCallback
 import com.tk.quicksearch.widgets.customButtonsWidget.CustomWidgetButtonAction
 import com.tk.quicksearch.widgets.customButtonsWidget.WidgetActionActivity
-import com.tk.quicksearch.widgets.customButtonsWidget.playPauseIconRes
 import com.tk.quicksearch.widgets.customButtonsWidget.rememberWidgetButtonIcon
 import com.tk.quicksearch.widgets.utils.BorderColorOption
 import com.tk.quicksearch.widgets.utils.TextIconColorOverride
@@ -71,34 +72,38 @@ import com.tk.quicksearch.widgets.utils.WidgetTheme
 import com.tk.quicksearch.widgets.utils.applyWidgetPreferences
 import com.tk.quicksearch.widgets.utils.enforceVariantConstraints
 import com.tk.quicksearch.widgets.utils.toWidgetPreferences
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * Media commands run in-process via [CustomButtonsWidgetMediaAction] instead of launching
- * [WidgetActionActivity], since prev/next are tapped repeatedly and an activity launch on every
- * tap would be slow and would flash over whatever the user is looking at.
- */
-private fun Context.customButtonWidgetClickAction(action: CustomWidgetButtonAction): Action =
-    if (action is CustomWidgetButtonAction.Media) {
-        actionRunCallback<CustomButtonsWidgetMediaAction>(
-            actionParametersOf(CustomButtonsWidgetMediaAction.MEDIA_COMMAND_KEY to action.command.value),
+internal fun Context.customButtonWidgetClickAction(action: CustomWidgetButtonAction): Action =
+    if (action is CustomWidgetButtonAction.Command) {
+        actionRunCallback<WidgetCommandActionCallback>(
+            actionParametersOf(
+                WidgetCommandActionCallback.TYPE to action.type.value,
+                WidgetCommandActionCallback.COMMAND_ID to action.commandId,
+            ),
         )
     } else {
         actionStartActivity(WidgetActionActivity.createIntent(this, action))
     }
 
-/**
- * Extra `remember` key for [rememberWidgetButtonIcon]: a Play/Pause button's icon depends on live
- * playback state, not just [action] itself, so without this the icon would be cached from the
- * button's first render and never flip again across the redraws that a playback change triggers.
- */
-private fun Context.mediaButtonPlaybackKey(action: CustomWidgetButtonAction): Int? =
-    if (action is CustomWidgetButtonAction.Media && action.command == MediaCommand.PLAY_PAUSE) {
-        playPauseIconRes(this)
-    } else {
-        null
-    }
+private fun Context.commandButtonIconKey(action: CustomWidgetButtonAction): Int? =
+    (action as? CustomWidgetButtonAction.Command)?.choice()?.currentIcon?.invoke(this)
+
+/** Rows and columns of custom buttons for a widget [widthDp] wide, matching [CustomButtonsOnlyWidgetContent]. */
+internal fun customButtonsGridFor(
+    widthDp: Dp,
+    outerHorizontalPadding: Dp,
+    availableHeight: Dp?,
+    count: Int,
+    iconSize: Dp,
+): WidgetLayoutUtils.CustomButtonsGrid =
+    WidgetLayoutUtils.customButtonsGrid(
+        count = count,
+        availableWidth = widthDp - outerHorizontalPadding * 2 - WidgetLayoutUtils.customButtonsInset * 2,
+        gap = WidgetLayoutUtils.customButtonsGap(count, widthDp),
+        availableHeight = availableHeight,
+        cellSize = WidgetLayoutUtils.customButtonCellSize(iconSize),
+    )
 
 @Composable
 internal fun CustomButtonsOnlyWidgetContent(
@@ -116,6 +121,7 @@ internal fun CustomButtonsOnlyWidgetContent(
     internalHorizontalPaddingDp: Float,
     internalVerticalPaddingDp: Float,
     customButtons: List<CustomWidgetButtonAction>,
+    grid: WidgetLayoutUtils.CustomButtonsGrid,
 ) {
     val context = LocalContext.current
     val iconPackPackage =
@@ -124,36 +130,27 @@ internal fun CustomButtonsOnlyWidgetContent(
         }
     val density = context.resources.displayMetrics.density
     val iconSizePx = (iconSize.value * density).roundToInt().coerceAtLeast(1)
-    val useCompactSpacing = customButtons.size >= 5 || widthDp <= WidgetLayoutUtils.DEFAULT_WIDTH_DP.dp
-    val touchSpace = if (useCompactSpacing) 28.dp else 36.dp
+    val touchSpace = grid.cellSize
     val outerHorizontalPadding =
         computeSafeOuterHorizontalPadding(
             widthDp = widthDp,
             requestedPaddingDp = internalHorizontalPaddingDp,
         )
     val verticalInset = internalVerticalPaddingDp.finiteOr(0f).dp
-    val contentHorizontalPadding = 16.dp
+    val contentHorizontalPadding = WidgetLayoutUtils.customButtonsInset
     val barHeight = (heightDp - (verticalInset * 2)).coerceAtLeast(1.dp)
-    val minimumGap = if (useCompactSpacing) 4.dp else 8.dp
     val containerWidth = (widthDp.value - (outerHorizontalPadding.value * 2f)).coerceAtLeast(0f)
-    val availableWidth = (containerWidth - (contentHorizontalPadding.value * 2f)).coerceAtLeast(0f)
-    val maxVisibleButtons =
-        if (customButtons.isEmpty()) {
-            0
-        } else {
-            floor((availableWidth - minimumGap.value) / (touchSpace.value + minimumGap.value))
-                .toInt()
-                .coerceIn(0, customButtons.size)
-        }
-    val visibleButtons = customButtons.take(maxVisibleButtons)
+    val visibleButtons = customButtons.take(grid.capacity)
+    // Every row spaces its buttons as a full row would, so columns line up and a short last row centers.
+    val columnsPerRow = minOf(grid.columns, visibleButtons.size)
     val gapWidth =
-        if (visibleButtons.isEmpty()) {
+        if (columnsPerRow == 0) {
             0.dp
         } else {
-            val totalButtonWidth = touchSpace.value * visibleButtons.size
+            val totalButtonWidth = touchSpace.value * columnsPerRow
             val available =
                 (containerWidth - (contentHorizontalPadding.value * 2f) - totalButtonWidth).coerceAtLeast(0f)
-            (available / (visibleButtons.size + 1)).dp
+            (available / (columnsPerRow + 1)).dp
         }
     val buttonHorizontalPadding = (gapWidth.value / 2f).dp
 
@@ -182,68 +179,98 @@ internal fun CustomButtonsOnlyWidgetContent(
                     cornerRadius = cornerRadius,
                     contentHorizontalPadding = contentHorizontalPadding,
                     contentAlignment = Alignment.Center,
+                ) {}
+                Column(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        visibleButtons.forEach { action ->
-                            val icon =
-                                remember(
-                                    action,
-                                    iconPackPackage,
-                                    iconSizePx,
-                                    textIconColor,
-                                    context.mediaButtonPlaybackKey(action),
-                                ) {
-                                    rememberWidgetButtonIcon(
-                                        context = context,
-                                        action = action,
-                                        iconSizePx = iconSizePx,
-                                        textIconColor = textIconColor,
-                                        iconPackPackage = iconPackPackage,
-                                    )
-                                }
-                            Box(
-                                modifier =
-                                    GlanceModifier
-                                        .padding(horizontal = buttonHorizontalPadding),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier =
-                                        GlanceModifier
-                                            .size(touchSpace)
-                                            .clickable(
-                                                onClick = context.customButtonWidgetClickAction(action),
-                                                rippleOverride = android.R.color.transparent,
-                                            ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    val imageProvider =
-                                        when {
-                                            icon.bitmap != null -> ImageProvider(icon.bitmap)
-                                            icon.drawableResId != null -> ImageProvider(icon.drawableResId)
-                                            else -> ImageProvider(R.drawable.ic_widget_search)
-                                        }
-                                    Image(
-                                        provider = imageProvider,
-                                        contentDescription = action.contentDescription(),
-                                        modifier = GlanceModifier.size(iconSize),
-                                        colorFilter =
-                                            if (icon.shouldTint) {
-                                                ColorFilter.tint(textIconColorProvider)
-                                            } else {
-                                                null
-                                            },
-                                    )
-                                }
+                    visibleButtons.chunked(grid.columns.coerceAtLeast(1)).forEach { rowButtons ->
+                        Row(
+                            modifier = GlanceModifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            rowButtons.forEach { action ->
+                                CustomWidgetButtonCell(
+                                    action = action,
+                                    iconPackPackage = iconPackPackage,
+                                    iconSize = iconSize,
+                                    iconSizePx = iconSizePx,
+                                    textIconColor = textIconColor,
+                                    textIconColorProvider = textIconColorProvider,
+                                    horizontalPadding = buttonHorizontalPadding,
+                                    cellSize = touchSpace,
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CustomWidgetButtonCell(
+    action: CustomWidgetButtonAction,
+    iconPackPackage: String?,
+    iconSize: Dp,
+    iconSizePx: Int,
+    textIconColor: Color,
+    textIconColorProvider: ColorProvider,
+    horizontalPadding: Dp,
+    cellSize: Dp,
+) {
+    val context = LocalContext.current
+    val touchSpace = cellSize
+
+    val icon =
+        remember(
+            action,
+            iconPackPackage,
+            iconSizePx,
+            textIconColor,
+            context.commandButtonIconKey(action),
+        ) {
+            rememberWidgetButtonIcon(
+                context = context,
+                action = action,
+                iconSizePx = iconSizePx,
+                textIconColor = textIconColor,
+                iconPackPackage = iconPackPackage,
+            )
+        }
+    Box(
+        modifier =
+            GlanceModifier
+                .padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier =
+                GlanceModifier
+                    .size(touchSpace)
+                    .clickable(context.customButtonWidgetClickAction(action)),
+            contentAlignment = Alignment.Center,
+        ) {
+            val imageProvider =
+                when {
+                    icon.bitmap != null -> ImageProvider(icon.bitmap)
+                    icon.drawableResId != null -> ImageProvider(icon.drawableResId)
+                    else -> ImageProvider(R.drawable.ic_widget_search)
+                }
+            Image(
+                provider = imageProvider,
+                contentDescription = action.contentDescription(),
+                modifier = GlanceModifier.size(iconSize),
+                colorFilter =
+                    if (icon.shouldTint) {
+                        ColorFilter.tint(textIconColorProvider)
+                    } else {
+                        null
+                    },
+            )
         }
     }
 }
@@ -272,7 +299,7 @@ internal fun WidgetContent(
     customButtons: List<CustomWidgetButtonAction>,
 ) {
     val context = LocalContext.current
-    val micTouchSpace = 36.dp
+    val micTouchSpace = DesignTokens.MinTouchTarget
     val iconPackPackage =
         remember(context) {
             UserAppPreferences(context).uiPreferences.getSelectedIconPackPackage()
@@ -285,7 +312,20 @@ internal fun WidgetContent(
             requestedPaddingDp = internalHorizontalPaddingDp,
         )
     val verticalInset = internalVerticalPaddingDp.finiteOr(0f).dp
-    val contentHorizontalPadding = 16.dp
+    val actionsEndInset = WidgetLayoutUtils.searchActionsInset
+    val actionsGap = WidgetLayoutUtils.searchActionsGap
+    val visibleButtons = customButtons.take(
+        WidgetLayoutUtils.searchShortcutCapacity(
+            widgetWidth = widthDp,
+            innerWidth = widthDp - outerHorizontalPadding * 2,
+            showLabel = showLabel,
+            showSearchIcon = showSearchIcon,
+            iconSize = iconSize,
+            showMic = showMicIcon,
+        ),
+    )
+    val actionsWidth = WidgetLayoutUtils.searchActionsWidth(visibleButtons.size + if (showMicIcon) 1 else 0)
+    val contentHorizontalPadding = actionsEndInset
     val barHeight = (heightDp - (verticalInset * 2)).coerceAtLeast(1.dp)
     Box(
         modifier = GlanceModifier.fillMaxSize(),
@@ -295,11 +335,7 @@ internal fun WidgetContent(
             modifier =
                 GlanceModifier
                     .fillMaxSize()
-                    .padding(start = outerHorizontalPadding, end = outerHorizontalPadding)
-                    .clickable(
-                        onClick = actionStartActivity(launchIntent),
-                        rippleOverride = android.R.color.transparent,
-                    ),
+                    .padding(start = outerHorizontalPadding, end = outerHorizontalPadding),
             contentAlignment = Alignment.Center,
         ) {
             if (iconAlignLeft) {
@@ -314,19 +350,26 @@ internal fun WidgetContent(
                     cornerRadius = cornerRadius,
                     contentHorizontalPadding = contentHorizontalPadding,
                     contentAlignment = Alignment.Center,
+                    onClick = actionStartActivity(launchIntent),
                 ) {
-                    // Text is always centered
                     if (showLabel) {
-                        Text(
-                            text = context.getString(R.string.app_name),
-                            style =
-                                TextStyle(
+                        Box(
+                            modifier = GlanceModifier.fillMaxSize().padding(
+                                start = if (actionsWidth > 0.dp && showSearchIcon) iconSize + 10.dp else 0.dp,
+                                end = actionsWidth,
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = context.getString(R.string.app_name),
+                                style = TextStyle(
                                     color = textIconColorProvider,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Medium,
                                 ),
-                            maxLines = 1,
-                        )
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     // Icon on the left
@@ -359,8 +402,10 @@ internal fun WidgetContent(
                     cornerRadius = cornerRadius,
                     contentHorizontalPadding = contentHorizontalPadding,
                     contentAlignment = Alignment.Center,
+                    onClick = actionStartActivity(launchIntent),
                 ) {
                     Row(
+                        modifier = GlanceModifier.fillMaxWidth().padding(end = actionsWidth),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -389,67 +434,62 @@ internal fun WidgetContent(
                 }
             }
 
-            if ((customButtons.isNotEmpty() && widthDp > WidgetLayoutUtils.NARROW_WIDTH_DP.dp) || showMicIcon) {
+            if (visibleButtons.isNotEmpty() || showMicIcon) {
                 Box(
                     modifier =
                         GlanceModifier
                             .fillMaxSize()
-                            .padding(end = 14.dp),
+                            .padding(end = actionsEndInset),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalAlignment = Alignment.End,
                     ) {
-                        if (widthDp > WidgetLayoutUtils.NARROW_WIDTH_DP.dp) {
-                            customButtons.forEachIndexed { index, action ->
-                                val icon =
-                                    remember(
-                                        action,
-                                        iconPackPackage,
-                                        iconSizePx,
-                                        textIconColor,
-                                        context.mediaButtonPlaybackKey(action),
-                                    ) {
-                                        rememberWidgetButtonIcon(
-                                            context = context,
-                                            action = action,
-                                            iconSizePx = iconSizePx,
-                                            textIconColor = textIconColor,
-                                            iconPackPackage = iconPackPackage,
-                                        )
-                                    }
-                                Box(
-                                    modifier =
-                                        GlanceModifier
-                                            .size(micTouchSpace)
-                                            .clickable(
-                                                onClick = context.customButtonWidgetClickAction(action),
-                                                rippleOverride = android.R.color.transparent,
-                                            ),
-                                    contentAlignment = Alignment.Center,
+                        visibleButtons.forEachIndexed { index, action ->
+                            val icon =
+                                remember(
+                                    action,
+                                    iconPackPackage,
+                                    iconSizePx,
+                                    textIconColor,
+                                    context.commandButtonIconKey(action),
                                 ) {
-                                    val imageProvider =
-                                        when {
-                                            icon.bitmap != null -> ImageProvider(icon.bitmap)
-                                            icon.drawableResId != null -> ImageProvider(icon.drawableResId)
-                                            else -> ImageProvider(R.drawable.ic_widget_search) // Fallback
-                                        }
-                                    Image(
-                                        provider = imageProvider,
-                                        contentDescription = action.contentDescription(),
-                                        modifier = GlanceModifier.size(iconSize),
-                                        colorFilter =
-                                            if (icon.shouldTint) {
-                                                ColorFilter.tint(textIconColorProvider)
-                                            } else {
-                                                null
-                                            },
+                                    rememberWidgetButtonIcon(
+                                        context = context,
+                                        action = action,
+                                        iconSizePx = iconSizePx,
+                                        textIconColor = textIconColor,
+                                        iconPackPackage = iconPackPackage,
                                     )
                                 }
-                                if (index != customButtons.lastIndex || showMicIcon) {
-                                    Spacer(modifier = GlanceModifier.width(8.dp))
-                                }
+                            Box(
+                                modifier =
+                                    GlanceModifier
+                                        .size(micTouchSpace)
+                                        .clickable(context.customButtonWidgetClickAction(action)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val imageProvider =
+                                    when {
+                                        icon.bitmap != null -> ImageProvider(icon.bitmap)
+                                        icon.drawableResId != null -> ImageProvider(icon.drawableResId)
+                                        else -> ImageProvider(R.drawable.ic_widget_search) // Fallback
+                                    }
+                                Image(
+                                    provider = imageProvider,
+                                    contentDescription = action.contentDescription(),
+                                    modifier = GlanceModifier.size(iconSize),
+                                    colorFilter =
+                                        if (icon.shouldTint) {
+                                            ColorFilter.tint(textIconColorProvider)
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
+                            if (index != visibleButtons.lastIndex || showMicIcon) {
+                                Spacer(modifier = GlanceModifier.width(actionsGap))
                             }
                         }
 
@@ -458,10 +498,7 @@ internal fun WidgetContent(
                                 modifier =
                                     GlanceModifier
                                         .size(micTouchSpace)
-                                        .clickable(
-                                            onClick = actionStartActivity(voiceLaunchIntent),
-                                            rippleOverride = android.R.color.transparent,
-                                        ),
+                                        .clickable(actionStartActivity(voiceLaunchIntent)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Image(
@@ -500,8 +537,12 @@ private fun WidgetBarContainer(
     cornerRadius: Dp,
     contentHorizontalPadding: Dp,
     contentAlignment: Alignment,
+    onClick: Action? = null,
     content: @Composable () -> Unit,
 ) {
+    // The tap target is the bar itself, clipped to its corners, so the press ripple covers only
+    // the bar and not the widget's empty space around it.
+    val clickModifier = onClick?.let { GlanceModifier.clickable(it) } ?: GlanceModifier
     if (useDefaultBackground || backgroundBitmap != null) {
         Box(
             modifier =
@@ -514,7 +555,9 @@ private fun WidgetBarContainer(
                         } else {
                             ImageProvider(backgroundBitmap!!)
                         },
-                    ).padding(horizontal = contentHorizontalPadding),
+                    ).cornerRadius(cornerRadius)
+                    .then(clickModifier)
+                    .padding(horizontal = contentHorizontalPadding),
             contentAlignment = contentAlignment,
         ) {
             content()
@@ -531,6 +574,7 @@ private fun WidgetBarContainer(
                 .height(barHeight)
                 .background(borderColorProvider ?: backgroundColorProvider)
                 .cornerRadius(cornerRadius)
+                .then(clickModifier)
                 .padding(safeBorderWidth),
         contentAlignment = Alignment.Center,
     ) {
@@ -570,19 +614,7 @@ internal fun deviceThemeBackgroundColorRes(backgroundAlpha: Float): Int {
     if (nearlyEqual(clampedAlpha, WidgetDefaults.BACKGROUND_ALPHA)) {
         return R.color.quick_search_widget_device_primary
     }
-    return when ((clampedAlpha * 10f).roundToInt()) {
-        0 -> R.color.quick_search_widget_device_primary_alpha_0
-        1 -> R.color.quick_search_widget_device_primary_alpha_10
-        2 -> R.color.quick_search_widget_device_primary_alpha_20
-        3 -> R.color.quick_search_widget_device_primary_alpha_30
-        4 -> R.color.quick_search_widget_device_primary_alpha_40
-        5 -> R.color.quick_search_widget_device_primary_alpha_50
-        6 -> R.color.quick_search_widget_device_primary_alpha_60
-        7 -> R.color.quick_search_widget_device_primary_alpha_70
-        8 -> R.color.quick_search_widget_device_primary_alpha_80
-        9 -> R.color.quick_search_widget_device_primary_alpha_90
-        else -> R.color.quick_search_widget_device_primary_alpha_100
-    }
+    return WidgetMaterialYou.surfaceColorRes(clampedAlpha)
 }
 
 internal fun Float.finiteOr(default: Float): Float = if (isFinite()) this else default

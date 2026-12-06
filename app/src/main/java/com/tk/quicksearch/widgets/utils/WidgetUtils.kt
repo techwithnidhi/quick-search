@@ -7,23 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.ui.unit.DpSize
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.tk.quicksearch.R
-import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidget
-import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidgetReceiver
-import com.tk.quicksearch.widgets.customButtonsWidget.CustomButtonsWidgetReceiver
-import com.tk.quicksearch.widgets.mediaControlsWidget.MediaControlsWidget
-import com.tk.quicksearch.widgets.mediaControlsWidget.MediaControlsWidgetReceiver
-import com.tk.quicksearch.widgets.countdownWidget.CountdownWidget
-import com.tk.quicksearch.widgets.countdownWidget.CountdownWidgetReceiver
-import com.tk.quicksearch.widgets.noteWidget.NoteWidget
-import com.tk.quicksearch.widgets.noteWidget.NoteWidgetReceiver
-import com.tk.quicksearch.widgets.searchWidget.SearchWidget
-import com.tk.quicksearch.widgets.searchWidget.SearchWidgetReceiver
+import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +22,7 @@ import kotlinx.coroutines.launch
 
 private val MediaPlaybackRevisionKey = longPreferencesKey("media_playback_revision")
 
-private val noteWidgetRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+private val widgetRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
 fun requestAddQuickSearchWidget(context: Context) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -49,7 +40,7 @@ private fun requestPinForAndroidOPlus(context: Context) {
         return
     }
 
-    val provider = ComponentName(context, SearchWidgetReceiver::class.java)
+    val provider = ComponentName(context, BuiltInWidget.SEARCH.receiver)
     try {
         val requested = appWidgetManager.requestPinAppWidget(provider, null, null)
         if (!requested) {
@@ -81,25 +72,18 @@ private fun showToast(
  * Play/Pause button's icon reflects a playback-state change that just happened outside of this app.
  */
 suspend fun refreshAllWidgets(context: Context) {
-    refreshWidgets(context, SearchWidgetReceiver::class.java, SearchWidget(WidgetVariant.STANDARD))
-    refreshWidgets(context, CustomButtonsWidgetReceiver::class.java, SearchWidget(WidgetVariant.CUSTOM_BUTTONS_ONLY))
-    refreshMediaControlsWidgets(context)
+    for (definition in BuiltInWidget.entries) {
+        if (definition.updatesWithPlayback) refreshBuiltInWidget(context, definition)
+    }
 }
 
-/** Redraws placed media controls widgets, e.g. when the playing track's title or artwork changes. */
-suspend fun refreshMediaControlsWidgets(context: Context) {
-    refreshWidgets(context, MediaControlsWidgetReceiver::class.java, MediaControlsWidget())
-}
+suspend fun refreshMediaControlsWidgets(context: Context) = refreshBuiltInWidget(context, BuiltInWidget.MEDIA_CONTROLS)
 
-/** Redraws placed Note widgets, e.g. after a note is edited, deleted or restored from a backup. */
-suspend fun refreshNoteWidgets(context: Context) {
-    refreshWidgets(context, NoteWidgetReceiver::class.java, NoteWidget())
-}
+suspend fun refreshNoteWidgets(context: Context) = refreshBuiltInWidget(context, BuiltInWidget.NOTE)
 
-/** Redraws placed Countdown widgets, e.g. when the day changes. */
-suspend fun refreshCountdownWidgets(context: Context) {
-    refreshWidgets(context, CountdownWidgetReceiver::class.java, CountdownWidget())
-}
+suspend fun refreshCountdownWidgets(context: Context) = refreshBuiltInWidget(context, BuiltInWidget.COUNTDOWN)
+
+suspend fun refreshWorldClockWidgets(context: Context) = refreshBuiltInWidget(context, BuiltInWidget.WORLD_CLOCK)
 
 /**
  * How much the launcher shrinks or grows a placed widget's content. Samsung One UI Home draws
@@ -120,38 +104,47 @@ fun launcherWidgetContentScale(
 private const val ONE_UI_RESIZE_RATIO_OPTION = "hsResizeRatio"
 
 /** Redraws placed At a Glance widgets, e.g. when a notification, device state or reminder changes. */
-suspend fun refreshAtAGlanceWidgets(context: Context) {
-    val widget = AtAGlanceWidget()
-    refreshWidgets(context, AtAGlanceWidgetReceiver::class.java, widget) { appWidgetId, glanceId ->
-        widget.drawNow(context, appWidgetId, glanceId)
-    }
-}
+suspend fun refreshAtAGlanceWidgets(context: Context) = AtAGlanceWidgetUpdater.refreshAll(context)
 
 /** Fire-and-forget [refreshNoteWidgets] for callers outside a coroutine. */
-fun requestNoteWidgetsRefresh(context: Context) {
+fun requestNoteWidgetsRefresh(context: Context) = requestBuiltInWidgetRefresh(context, BuiltInWidget.NOTE)
+
+suspend fun refreshRemindersWidgets(context: Context) = refreshBuiltInWidget(context, BuiltInWidget.REMINDERS)
+
+/** Fire-and-forget [refreshRemindersWidgets], e.g. after a reminder is added, edited or marked done. */
+fun requestRemindersWidgetsRefresh(context: Context) = requestBuiltInWidgetRefresh(context, BuiltInWidget.REMINDERS)
+
+/** Redraws [definition]'s placed widgets in the background; does nothing when none are placed. */
+private fun requestBuiltInWidgetRefresh(
+    context: Context,
+    definition: BuiltInWidget,
+) {
     val appContext = context.applicationContext
     // Devices without widget support have no AppWidgetManager.
-    val hasNoteWidgets =
+    val isPlaced =
         runCatching {
             AppWidgetManager
                 .getInstance(appContext)
-                .getAppWidgetIds(ComponentName(appContext, NoteWidgetReceiver::class.java))
+                .getAppWidgetIds(ComponentName(appContext, definition.receiver))
                 .isNotEmpty()
         }.getOrDefault(false)
-    if (!hasNoteWidgets) return
-    noteWidgetRefreshScope.launch { runCatching { refreshNoteWidgets(appContext) } }
+    if (!isPlaced) return
+    widgetRefreshScope.launch { runCatching { refreshBuiltInWidget(appContext, definition) } }
 }
 
 /** The Glance widget that renders [variant]'s placed instances. */
 fun glanceWidgetFor(variant: WidgetVariant): GlanceAppWidget =
-    when (variant) {
-        WidgetVariant.STANDARD,
-        WidgetVariant.CUSTOM_BUTTONS_ONLY,
-        -> SearchWidget(variant)
-        WidgetVariant.MEDIA_CONTROLS -> MediaControlsWidget()
-        WidgetVariant.NOTE -> NoteWidget()
-        WidgetVariant.AT_A_GLANCE -> AtAGlanceWidget()
+    BuiltInWidget.forVariant(variant).createWidget()
+
+/** The size the widget is drawn at until the host reports the placed size. */
+fun defaultWidgetSize(variant: WidgetVariant): DpSize = BuiltInWidget.forVariant(variant).defaultSize()
+
+internal suspend fun refreshBuiltInWidget(context: Context, definition: BuiltInWidget) {
+    val widget = definition.createWidget()
+    refreshWidgets(context, definition.receiver, widget) { appWidgetId, glanceId ->
+        definition.drawPlaced(context, widget, appWidgetId, glanceId)
     }
+}
 
 private suspend fun refreshWidgets(
     context: Context,

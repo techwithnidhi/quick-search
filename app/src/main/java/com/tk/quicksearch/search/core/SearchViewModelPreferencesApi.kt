@@ -1,21 +1,13 @@
 package com.tk.quicksearch.search.core
 
+import com.tk.quicksearch.app.LauncherAppIcon
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderId
-import com.tk.quicksearch.settings.settingsDetailScreen.AiBackedToolConfigId
+import com.tk.quicksearch.settings.toolsSettings.AiBackedToolConfigId
 
 internal interface SearchViewModelPreferencesApi {
     val preferencesApiDelegate: SearchViewModelPreferencesApiDelegate
-
-    fun setCalculatorEnabled(enabled: Boolean) = preferencesApiDelegate.setCalculatorEnabled(enabled)
-
-    fun setUnitConverterEnabled(enabled: Boolean) =
-        preferencesApiDelegate.setUnitConverterEnabled(enabled)
-
-    fun setDateCalculatorEnabled(enabled: Boolean) =
-        preferencesApiDelegate.setDateCalculatorEnabled(enabled)
-
-    fun setColorVisualizerEnabled(enabled: Boolean) =
-        preferencesApiDelegate.setColorVisualizerEnabled(enabled)
 
     fun setCurrencyConverterEnabled(enabled: Boolean) =
         preferencesApiDelegate.setCurrencyConverterEnabled(enabled)
@@ -75,6 +67,9 @@ internal interface SearchViewModelPreferencesApi {
 
     fun setNotificationDotsEnabled(enabled: Boolean) =
         preferencesApiDelegate.setNotificationDotsEnabled(enabled)
+
+    fun setNotificationCountsEnabled(enabled: Boolean) =
+        preferencesApiDelegate.setNotificationCountsEnabled(enabled)
 
     fun setSelectedAppSuggestionTab(tab: AppSuggestionTabType) =
         preferencesApiDelegate.setSelectedAppSuggestionTab(tab)
@@ -160,6 +155,9 @@ internal interface SearchViewModelPreferencesApi {
     fun setSearchBarStyle(style: SearchBarStyle) =
         preferencesApiDelegate.setSearchBarStyle(style)
 
+    fun setResultCardStyle(style: ResultCardStyle) =
+        preferencesApiDelegate.setResultCardStyle(style)
+
     fun setBackgroundSource(source: BackgroundSource) =
         preferencesApiDelegate.setBackgroundSource(source)
 
@@ -177,20 +175,21 @@ internal interface SearchViewModelPreferencesApi {
 
     fun setAppIconShape(shape: AppIconShape) = preferencesApiDelegate.setAppIconShape(shape)
 
+    fun setAppIconCornerPercent(percent: Int) = preferencesApiDelegate.setAppIconCornerPercent(percent)
+
     fun setLauncherAppIcon(selection: LauncherAppIcon) =
         preferencesApiDelegate.setLauncherAppIcon(selection)
 
-    fun onSystemDarkModeChanged(isDarkMode: Boolean) =
-        preferencesApiDelegate.onSystemDarkModeChanged(isDarkMode)
 
     fun setThemedIconsEnabled(enabled: Boolean) = preferencesApiDelegate.setThemedIconsEnabled(enabled)
 
     fun setDeviceThemeEnabled(enabled: Boolean) = preferencesApiDelegate.setDeviceThemeEnabled(enabled)
 
     fun setAmoledThemeEnabled(enabled: Boolean) = preferencesApiDelegate.setAmoledThemeEnabled(enabled)
+    fun setSearchChromeBlurEnabled(enabled: Boolean) = preferencesApiDelegate.setSearchChromeBlurEnabled(enabled)
 
-    fun setSearchEngineAliasSuffixEnabled(enabled: Boolean) =
-        preferencesApiDelegate.setSearchEngineAliasSuffixEnabled(enabled)
+    fun setAliasSuffixEnabled(enabled: Boolean) =
+        preferencesApiDelegate.setAliasSuffixEnabled(enabled)
 
     fun setAliasTriggerAfterSpaceEnabled(enabled: Boolean) =
         preferencesApiDelegate.setAliasTriggerAfterSpaceEnabled(enabled)
@@ -199,8 +198,6 @@ internal interface SearchViewModelPreferencesApi {
         preferencesApiDelegate.setFileTypeEnabled(fileType, enabled)
 
     fun setShowFolders(show: Boolean) = preferencesApiDelegate.setShowFolders(show)
-
-    fun setFilePreviewsEnabled(enabled: Boolean) = preferencesApiDelegate.setFilePreviewsEnabled(enabled)
 
     fun setShowSystemFiles(show: Boolean) = preferencesApiDelegate.setShowSystemFiles(show)
 
@@ -248,7 +245,8 @@ internal interface SearchViewModelPreferencesApi {
     fun setAutoCloseOverlayEnabled(enabled: Boolean) =
         preferencesApiDelegate.setAutoCloseOverlayEnabled(enabled)
 
-    fun setOverlayModeEnabled(enabled: Boolean) = preferencesApiDelegate.setOverlayModeEnabled(enabled)
+    fun setOverlayModeEnabled(enabled: Boolean, onModeChanged: (() -> Unit)? = null) =
+        preferencesApiDelegate.setOverlayModeEnabled(enabled, onModeChanged)
 
     fun setAmazonDomain(domain: String?) = preferencesApiDelegate.setAmazonDomain(domain)
 
@@ -325,14 +323,6 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
     private val iconPackHandler: com.tk.quicksearch.search.apps.IconPackService,
     private val configStateProvider: () -> SearchUiConfigState,
 ) {
-    fun setCalculatorEnabled(enabled: Boolean) = preferencesDelegate.setCalculatorEnabled(enabled)
-
-    fun setUnitConverterEnabled(enabled: Boolean) = preferencesDelegate.setUnitConverterEnabled(enabled)
-
-    fun setDateCalculatorEnabled(enabled: Boolean) = preferencesDelegate.setDateCalculatorEnabled(enabled)
-
-    fun setColorVisualizerEnabled(enabled: Boolean) = preferencesDelegate.setColorVisualizerEnabled(enabled)
-
     fun setCurrencyConverterEnabled(enabled: Boolean) =
         preferencesDelegate.setCurrencyConverterEnabled(enabled)
 
@@ -391,6 +381,9 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
 
     fun setNotificationDotsEnabled(enabled: Boolean) =
         preferencesDelegate.setNotificationDotsEnabled(enabled)
+
+    fun setNotificationCountsEnabled(enabled: Boolean) =
+        preferencesDelegate.setNotificationCountsEnabled(enabled)
 
     fun setSelectedAppSuggestionTab(tab: AppSuggestionTabType) =
         preferencesDelegate.setSelectedAppSuggestionTab(tab)
@@ -455,6 +448,8 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
 
     fun setSearchBarStyle(style: SearchBarStyle) = preferencesDelegate.setSearchBarStyle(style)
 
+    fun setResultCardStyle(style: ResultCardStyle) = preferencesDelegate.setResultCardStyle(style)
+
     fun setBackgroundSource(source: BackgroundSource) = preferencesDelegate.setBackgroundSource(source)
 
     fun setCustomImageUri(uri: String?) = preferencesDelegate.setCustomImageUri(uri)
@@ -470,21 +465,21 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
 
     fun setAppIconShape(shape: AppIconShape) = preferencesDelegate.setAppIconShape(shape)
 
+    fun setAppIconCornerPercent(percent: Int) = preferencesDelegate.setAppIconCornerPercent(percent)
+
     fun setLauncherAppIcon(selection: LauncherAppIcon) =
         preferencesDelegate.setLauncherAppIcon(selection)
 
-    fun onSystemDarkModeChanged(isDarkMode: Boolean) {
-        preferencesDelegate.onSystemDarkModeChanged(isDarkMode, configStateProvider().appThemeMode)
-    }
 
     fun setThemedIconsEnabled(enabled: Boolean) = preferencesDelegate.setThemedIconsEnabled(enabled)
 
     fun setDeviceThemeEnabled(enabled: Boolean) = preferencesDelegate.setDeviceThemeEnabled(enabled)
 
     fun setAmoledThemeEnabled(enabled: Boolean) = preferencesDelegate.setAmoledThemeEnabled(enabled)
+    fun setSearchChromeBlurEnabled(enabled: Boolean) = preferencesDelegate.setSearchChromeBlurEnabled(enabled)
 
-    fun setSearchEngineAliasSuffixEnabled(enabled: Boolean) =
-        preferencesDelegate.setSearchEngineAliasSuffixEnabled(enabled)
+    fun setAliasSuffixEnabled(enabled: Boolean) =
+        preferencesDelegate.setAliasSuffixEnabled(enabled)
 
     fun setAliasTriggerAfterSpaceEnabled(enabled: Boolean) =
         preferencesDelegate.setAliasTriggerAfterSpaceEnabled(enabled)
@@ -493,8 +488,6 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
         preferencesDelegate.setFileTypeEnabled(fileType, enabled)
 
     fun setShowFolders(show: Boolean) = preferencesDelegate.setShowFolders(show)
-
-    fun setFilePreviewsEnabled(enabled: Boolean) = preferencesDelegate.setFilePreviewsEnabled(enabled)
 
     fun setShowSystemFiles(show: Boolean) = preferencesDelegate.setShowSystemFiles(show)
 
@@ -561,7 +554,8 @@ class SearchViewModelPreferencesApiDelegate internal constructor(
     fun setAutoCloseOverlayEnabled(enabled: Boolean) =
         preferencesDelegate.setAutoCloseOverlayEnabled(enabled)
 
-    fun setOverlayModeEnabled(enabled: Boolean) = preferencesDelegate.setOverlayModeEnabled(enabled)
+    fun setOverlayModeEnabled(enabled: Boolean, onModeChanged: (() -> Unit)? = null) =
+        preferencesDelegate.setOverlayModeEnabled(enabled, onModeChanged)
 
     fun setAmazonDomain(domain: String?) = preferencesDelegate.setAmazonDomain(domain)
 

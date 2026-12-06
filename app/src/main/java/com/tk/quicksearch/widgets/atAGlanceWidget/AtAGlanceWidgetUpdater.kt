@@ -21,12 +21,15 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.tk.quicksearch.customInfo.CustomInfoRepository
-import com.tk.quicksearch.search.data.AppNotificationsSettings
-import com.tk.quicksearch.search.data.GlanceNotificationsStore
+import com.tk.quicksearch.search.apps.appIconCacheVersion
+import com.tk.quicksearch.appNotifications.AppNotificationsSettings
+import com.tk.quicksearch.search.glance.GlanceNotificationsStore
 import com.tk.quicksearch.search.data.ReminderRepository
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.ACTION_WIFI_AP_STATE_CHANGED
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.CaptivePortalWifiCallback
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.registerWifiNetworkCallback
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.ACTION_WIFI_AP_STATE_CHANGED
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.CaptivePortalWifiCallback
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.registerWifiNetworkCallback
+import com.tk.quicksearch.widgets.utils.BuiltInWidget
+import com.tk.quicksearch.widgets.utils.refreshBuiltInWidget
 import com.tk.quicksearch.widgets.utils.refreshWidget
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +86,19 @@ internal object AtAGlanceWidgetUpdater {
         }
     }
 
+    /**
+     * Redraws right away, without the debounce, only the placed widgets whose content changed, and
+     * one draw at a time. For sources that must show without delay, such as a Play/Pause change.
+     */
+    suspend fun refreshNow(context: Context) {
+        refreshMutex.withLock { refreshChanged(context.applicationContext) }
+    }
+
+    /** Redraws every placed widget, taking its turn with the live updates' draws. */
+    suspend fun refreshAll(context: Context) {
+        refreshMutex.withLock { refreshBuiltInWidget(context.applicationContext, BuiltInWidget.AT_A_GLANCE) }
+    }
+
     /** Starts watching and redraws, for callers that change what the rows show while no widget is drawing. */
     fun startIfPlaced(context: Context) {
         val appContext = context.applicationContext
@@ -119,6 +135,7 @@ internal object AtAGlanceWidgetUpdater {
                 ReminderRepository.changes,
                 CustomInfoRepository.changes,
                 AppNotificationsSettings.config,
+                appIconCacheVersion,
             ).map { it.drop(1) }
         unregisterListeners = registerDeviceListeners(appContext)
         job =

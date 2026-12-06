@@ -8,6 +8,7 @@ import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.UnifiedSearchResults
 import com.tk.quicksearch.search.core.UnifiedSectionSearchResult
 import com.tk.quicksearch.search.core.UnifiedSectionSearchConfig
+import com.tk.quicksearch.search.core.prepareForSecondarySearch
 import com.tk.quicksearch.search.files.FileExtensionQuery
 import com.tk.quicksearch.search.utils.RecentResultRankingUtils
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,7 @@ class SecondarySearchOrchestrator(
     },
 ) {
     private var searchJob: Job? = null
+    private var sectionRefreshJob: Job? = null
     private val queryVersion = AtomicLong(0L)
 
     // Track query prefixes that yielded no results to avoid redundant searches.
@@ -113,12 +115,69 @@ class SecondarySearchOrchestrator(
 
     fun performSecondarySearches(query: String) {
         if (!isOnMainThread()) {
+            // A background refresh captured the query earlier; search what is typed now instead.
             scope.launch(mainDispatcher) {
-                performSecondarySearchesInternal(query)
+                currentStateProvider().query.takeIf { it.isNotBlank() }?.let(::performSecondarySearchesInternal)
             }
             return
         }
         performSecondarySearchesInternal(query)
+    }
+
+    internal fun refreshCurrentSearch() {
+        if (!isOnMainThread()) {
+            scope.launch(mainDispatcher) { refreshCurrentSearch() }
+            return
+        }
+        val state = currentStateProvider().takeUnless { it.query.isBlank() } ?: return
+        if (state.detectedAliasSearchSection == SearchSection.FILES) {
+            clearNoResultTracking(SearchSection.FILES)
+            performTargetedSecondarySearchInternal(state.query, SearchSection.FILES, ignoreSectionToggle = true)
+        } else {
+            performSecondarySearchesInternal(state.query)
+        }
+    }
+
+    /** Re-runs only [sections] after their data changed; a search still running restarts whole instead. */
+    fun refreshSections(query: String, sections: Set<SearchSection>) {
+        val trimmedQuery = query.trim()
+        if (trimmedQuery.isBlank()) return
+        if (!isOnMainThread()) return scope.launch(mainDispatcher) { refreshSections(query, sections) }.let {}
+        val state = currentStateProvider()
+        if (state.detectedAliasSearchSection == SearchSection.FILES) {
+            if (SearchSection.FILES in sections) refreshCurrentSearch()
+            return
+        }
+        if (searchJob?.isActive == true) return performSecondarySearchesInternal(query)
+        val searched =
+            sections.filterTo(mutableSetOf()) { section ->
+                trimmedQuery.length >= SearchSectionRegistry.definitionFor(section).minimumQueryLength &&
+                    hasPermissionForSection(state, section) &&
+                    (section !in sectionManager.disabledSections || isSectionEnabledForTopMatches(state, section))
+            }
+        if (searched.isEmpty()) return
+        val config =
+            SearchSectionRegistry.secondarySearchDefinitions.associate { d ->
+                val search = d.section in searched
+                d.section to UnifiedSectionSearchConfig(search, search && state.fuzzySearchEnabled && supportsFuzzySecondarySearch(d.section))
+            }
+        val version = queryVersion.get()
+        sectionRefreshJob?.cancel()
+        sectionRefreshJob =
+            scope.launch(workerDispatcher) {
+                unifiedSearchHandler.performSearch(
+                    trimmedQuery, state.fileTypesForSearch(state.detectedAliasSearchSection), config, state.showFolders, state.showSystemFiles,
+                    aliasSection = state.detectedAliasSearchSection?.takeIf { it in searched },
+                    sectionSearchDelayMillis = emptyMap(),
+                ) { result, recencyIndex ->
+                    if (result.section !in searched) return@performSearch
+                    withContext(mainDispatcher) {
+                        if (version != queryVersion.get()) return@withContext
+                        updateNoResultTracking(result.section, true, trimmedQuery, result.hasResults())
+                        uiStateUpdater { it.withSecondarySectionResult(result, recencyIndex) }
+                    }
+                }
+            }
     }
 
     private fun performSecondarySearchesInternal(query: String) {
@@ -437,9 +496,10 @@ class SecondarySearchOrchestrator(
                 val unifiedResults =
                     unifiedSearchHandler.performSearch(
                         query = trimmedQuery,
-                        enabledFileTypes = currentState.enabledFileTypes,
+                        enabledFileTypes = currentState.fileTypesForSearch(section),
                         sectionSearchConfig = sectionSearchConfig,
-                        showFolders = currentState.showFolders,
+                        showFolders = currentState.showFolders &&
+                            (section != SearchSection.FILES || currentState.aliasFileTypeFilter == null),
                         showSystemFiles = currentState.showSystemFiles,
                         aliasSection = section,
                         sectionSearchDelayMillis = SECTION_SEARCH_DELAY_MILLIS,
@@ -477,6 +537,11 @@ class SecondarySearchOrchestrator(
                     }
                 }
             }
+    }
+
+    /** Forgets [section]'s earlier misses once its data has loaded or changed. */
+    fun forgetNoResults(section: SearchSection) {
+        if (isOnMainThread()) clearNoResultTracking(section) else scope.launch(mainDispatcher) { clearNoResultTracking(section) }
     }
 
     fun resetNoResultTracking() {
@@ -678,26 +743,6 @@ class SecondarySearchOrchestrator(
             SearchSection.NOTED,
             -> false
         }
-
-    private fun SearchUiState.prepareForSecondarySearch(
-        pendingSections: Set<SearchSection>,
-    ): SearchUiState =
-        copy(
-            contactResults = contactResults.takeIf { SearchSection.CONTACTS in pendingSections }.orEmpty(),
-            fileResults = fileResults.takeIf { SearchSection.FILES in pendingSections }.orEmpty(),
-            settingResults = settingResults.takeIf { SearchSection.SETTINGS in pendingSections }.orEmpty(),
-            calendarEvents = calendarEvents.takeIf { SearchSection.CALENDAR in pendingSections }.orEmpty(),
-            reminderResults = reminderResults.takeIf { SearchSection.REMINDERS in pendingSections }.orEmpty(),
-            bookmarkResults = bookmarkResults.takeIf { SearchSection.BOOKMARKS in pendingSections }.orEmpty(),
-            noteResults = noteResults.takeIf { SearchSection.NOTES in pendingSections }.orEmpty(),
-            notedResults = notedResults.takeIf { SearchSection.NOTED in pendingSections }.orEmpty(),
-            appSettingResults =
-                appSettingResults.takeIf { SearchSection.APP_SETTINGS in pendingSections }.orEmpty(),
-            appShortcutResults =
-                appShortcutResults.takeIf { SearchSection.APP_SHORTCUTS in pendingSections }.orEmpty(),
-            isSecondarySearchInProgress = pendingSections.isNotEmpty(),
-            secondarySearchSectionsInProgress = pendingSections,
-        )
 
     private fun SearchUiState.withSecondarySectionResult(
         result: UnifiedSectionSearchResult,

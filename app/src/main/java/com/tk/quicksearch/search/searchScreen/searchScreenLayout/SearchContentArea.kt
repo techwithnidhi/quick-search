@@ -1,14 +1,24 @@
 package com.tk.quicksearch.search.searchScreen.searchScreenLayout
 
+import com.tk.quicksearch.search.searchScreen.rememberImeSettledHeight
+import com.tk.quicksearch.search.searchScreen.rememberImeTargetVisible
+import com.tk.quicksearch.search.searchScreen.extendAboveImeSlide
+import com.tk.quicksearch.search.searchScreen.SearchTopMatchesState
 import com.tk.quicksearch.search.searchScreen.LocalInsetCardBackdrop
 import com.tk.quicksearch.search.searchScreen.contentBottomInset
 import com.tk.quicksearch.search.searchScreen.contentTopInset
 import com.tk.quicksearch.search.searchScreen.resultsClipShape
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
+import com.tk.quicksearch.search.searchScreen.shared.LocalSearchCardLayoutEnabled
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.derivedStateOf
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,13 +29,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +63,8 @@ import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.core.*
 import com.tk.quicksearch.searchEngines.*
-import com.tk.quicksearch.search.core.isLikelyWebUrl
+import com.tk.quicksearch.searchEngines.SearchEngine
+import com.tk.quicksearch.shared.util.isLikelyWebUrl
 import com.tk.quicksearch.search.bookmarks.LocalBookmarksSectionParams
 import com.tk.quicksearch.search.searchScreen.ExpandedSection
 import com.tk.quicksearch.search.searchScreen.ContactsSectionParams
@@ -66,9 +76,7 @@ import com.tk.quicksearch.search.searchScreen.CalendarSectionParams
 import com.tk.quicksearch.search.searchScreen.NotesSectionParams
 import com.tk.quicksearch.search.searchScreen.RemindersSectionParams
 import com.tk.quicksearch.search.searchScreen.PredictedSubmitTarget
-import com.tk.quicksearch.search.searchScreen.appThemeResultCardColor
-import com.tk.quicksearch.search.searchScreen.appThemeDividerColor
-import com.tk.quicksearch.search.searchScreen.appThemeActionColor
+import com.tk.quicksearch.shared.ui.theme.overlayThemeTints
 import com.tk.quicksearch.search.searchScreen.LocalOverlayResultCardColor
 import com.tk.quicksearch.search.searchScreen.LocalOverlayDividerColor
 import com.tk.quicksearch.search.searchScreen.LocalOverlayActionColor
@@ -77,6 +85,8 @@ import com.tk.quicksearch.search.searchHistory.RecentSearchEntry
 import com.tk.quicksearch.search.searchHistory.RecentSearchItem
 import com.tk.quicksearch.search.searchHistory.SearchHistoryTab
 import com.tk.quicksearch.shared.ui.components.AppDropdownMenu
+import com.tk.quicksearch.shared.ui.components.AppDropdownMenuDivider
+import com.tk.quicksearch.shared.ui.components.AppDropdownMenuItem
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import kotlin.math.min
@@ -85,7 +95,7 @@ import com.tk.quicksearch.widgetsPanel.HomeAddWidgetSheet
 
 /** Renders the scrollable content area with sections based on layout mode. */
 @Composable
-fun SearchContentArea(
+internal fun SearchContentArea(
     modifier: Modifier = Modifier,
     state: SearchUiState,
     renderingState: SectionRenderingState,
@@ -117,6 +127,7 @@ fun SearchContentArea(
     onSearchHistoryExpandedChange: (Boolean) -> Unit = {},
     searchHistoryCollapseRequestKey: Int = 0,
     isSearchHistoryExpanded: Boolean = false,
+    clearRevealKey: Int = 0,
     onSearchHistoryCollapseRequested: () -> Unit = {},
     showCalculator: Boolean = false,
     showCurrencyConverter: Boolean = false,
@@ -137,6 +148,11 @@ fun SearchContentArea(
     onLauncherOverscrollDown: () -> Unit = {},
     onHomeDoubleTap: () -> Unit = {},
     selectedTopMatchIndex: Int? = null,
+    topMatches: SearchTopMatchesState,
+    /** True while the bottom chrome animates its height; card heights hold until it settles. */
+    isBottomChromeAnimating: () -> Boolean = { false },
+    /** True when the screen slides with the keyboard on a layer (see safeDrawingPaddingWithImeSlide). */
+    isImeSliding: Boolean = false,
 ) {
     val currentOnHomeDoubleTap by rememberUpdatedState(onHomeDoubleTap)
     val useOneHandedMode =
@@ -160,9 +176,37 @@ fun SearchContentArea(
                 || state.detectedTaskerIntentId != null
                 || com.tk.quicksearch.tools.aiSearch.QuickSearchHelp.questionOrNull(state.query) != null
     val hasQuery = state.query.isNotBlank()
+    val imeInsets = WindowInsets.ime
+    val imeDensity = LocalDensity.current
+    val isImeVisible by remember(imeInsets, imeDensity) {
+        derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
+    }
+    // Swap back as soon as the keyboard starts closing, mirroring how opening swaps on its first
+    // frame; waiting for the inset to reach zero left the grid alone on screen before Home faded in.
+    val isImeTargetVisible by rememberImeTargetVisible()
+    // With Open Keyboard off, focusing the bar means the user is about to type: clear Home
+    // and wait for the query instead of showing suggestions behind the keyboard.
+    val hideHomeWhileAwaitingQuery =
+        !state.openKeyboardOnLaunch &&
+            isImeVisible &&
+            isImeTargetVisible &&
+            !hasQuery &&
+            !hideOtherResults &&
+            renderingState.expandedSection == ExpandedSection.NONE &&
+            !isSearchHistoryExpanded
+    // Clearing the query hands Home its empty-query content (app suggestions); fading that out
+    // would flash it, so hide instantly when the hide comes from the query going empty.
+    // Latched for the whole hide so the exit spec can't switch back to a fade mid-animation.
+    var hadQueryLastFrame by remember { mutableStateOf(hasQuery) }
+    var homeHiddenByQueryClear by remember { mutableStateOf(false) }
+    val homeHideFromQueryClear =
+        hideHomeWhileAwaitingQuery && (homeHiddenByQueryClear || (hadQueryLastFrame && !hasQuery))
+    SideEffect {
+        hadQueryLastFrame = hasQuery
+        homeHiddenByQueryClear = homeHideFromQueryClear
+    }
+    val snapHomeSwapOnReturn = rememberSnapHomeSwapOnReturn(hideHomeWhileAwaitingQuery)
     val isUrlQuery = remember(state.query) { isLikelyWebUrl(state.query) }
-    val hasAnySearchContent =
-        shouldShowAnySection(renderingState, contactsParams, filesParams, calendarParams)
     val alignResultsToBottom =
             useOneHandedMode &&
                     !showAiSearch &&
@@ -173,9 +217,9 @@ fun SearchContentArea(
                     && !showWeather
     val expandedSectionBottomInset = 80.dp
     val aliasExpandedSectionBottomInset = 12.dp
-    // Result cards need breathing room so they do not touch the bar/engine strip.
-    val resultCardBottomGap =
-        if (alignResultsToBottom && hasQuery) DesignTokens.SpacingMedium - DesignTokens.SpacingXXSmall else 0.dp
+    // Result cards need breathing room so they do not touch the bar/engine strip. The overlay's results
+    // sit in their own card, already padded evenly top and bottom.
+    val resultCardBottomGap = if (alignResultsToBottom && hasQuery && !isOverlayPresentation) DesignTokens.SpacingSmall else 0.dp
     val expandedCardExtraReduction = 20.dp
     // Compute "no results" state once - shared by both places that need it.
     val shouldShowNoResults = computeShouldShowNoResults(state)
@@ -188,42 +232,16 @@ fun SearchContentArea(
                 !aiSearchState.activeQuery.isNullOrBlank() && aiSearchState.canRetry &&
                 renderingState.expandedSection == ExpandedSection.NONE
     val isSectionAliasMode = state.detectedAliasSearchSection != null
-    val useOverlayThemeTints = !state.deviceThemeEnabled && state.backgroundSource == BackgroundSource.THEME
     val isDarkMode = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val edgeFadeHeight = if (isDarkMode) 32.dp else 16.dp
     val edgeFadeMinAlpha = if (isDarkMode) 0f else 0.4f
-    val overlayCardColor =
-        if (useOverlayThemeTints) {
-            appThemeResultCardColor(
-                theme = state.appTheme,
-                isDarkMode = isDarkMode,
-                intensity = state.overlayThemeIntensity,
-                amoledThemeEnabled = state.amoledThemeEnabled,
-            )
-        } else {
-            null
-        }
-    val overlayDividerTint =
-        if (useOverlayThemeTints) {
-            appThemeDividerColor(
-                theme = state.appTheme,
-                isDarkMode = isDarkMode,
-                intensity = state.overlayThemeIntensity,
-            )
-        } else {
-            null
-        }
-    val overlayActionTint =
-        if (useOverlayThemeTints) {
-            appThemeActionColor(
-                theme = state.appTheme,
-                isDarkMode = isDarkMode,
-                intensity = state.overlayThemeIntensity,
-            )
-        } else {
-            null
-        }
-    val keyboardGesturesEnabled = scrollState.maxValue == 0
+    val overlayThemeTints = overlayThemeTints(state, isDarkMode)
+    val overlayCardColor = com.tk.quicksearch.shared.ui.theme.LocalOverlaySurfaceTones.current?.row ?: overlayThemeTints.cardColor
+    val overlayDividerTint = overlayThemeTints.dividerTint
+    val overlayActionTint = overlayThemeTints.actionTint
+    // Derived: the scroll range changes on every frame of the keyboard slide; only its sign matters here.
+    val hasScrollRange by remember(scrollState) { derivedStateOf { scrollState.maxValue > 0 } }
+    val keyboardGesturesEnabled = !hasScrollRange
     val launcherOverscrollUpEnabled =
         keyboardGesturesEnabled &&
             hasQuery.not() &&
@@ -231,7 +249,9 @@ fun SearchContentArea(
     // A keyboard-open search can already contain text. Keep the downward
     // overscroll active in that state so the configured close-keyboard action
     // still receives the gesture before the notification panel does.
-    val launcherOverscrollDownEnabled = keyboardGesturesEnabled
+    // Unlike swipe up, swipe down doesn't compete with scrolling: it only sees the pull left over
+    // once the content is at its top, so it stays on for a Home taller than the screen.
+    val launcherOverscrollDownEnabled = true
     val bottomOneHandedOverscrollEnabled =
         state.bottomSearchBarEnabled && useOneHandedMode && alignResultsToBottom
     val bottomOneHandedOverscrollConnection = rememberSearchContentOverscrollConnection(
@@ -241,6 +261,10 @@ fun SearchContentArea(
         onBottomOneHandedOverscrollUp = onBottomOneHandedOverscrollUp,
         onLauncherOverscrollUp = onLauncherOverscrollUp,
         onLauncherOverscrollDown = onLauncherOverscrollDown,
+        // One-handed mode scrolls in reverse, so its visual top is the end of the scroll range.
+        isAtVisualTop = {
+            if (alignResultsToBottom) scrollState.value >= scrollState.maxValue else scrollState.value <= 0
+        },
     )
     var searchHistorySelectedTab by rememberSaveable { mutableStateOf(SearchHistoryTab.SEARCHES) }
     val canSwitchSearchHistoryTabs =
@@ -328,39 +352,12 @@ fun SearchContentArea(
                         onTabSelected = { searchHistorySelectedTab = it },
                     ),
         ) {
+            // Card heights follow the area's settled height, so the keyboard sliding in or out (or
+            // the bottom chrome resizing with it) does not recompose the results on every frame.
+            val settledMaxHeight = rememberImeSettledHeight(maxHeight, holdWhile = isBottomChromeAnimating)
             val bottomOverlayInset = LocalInsetCardBackdrop.current?.contentBottomInset() ?: 0.dp
             val topOverlayInset = LocalInsetCardBackdrop.current?.contentTopInset() ?: 0.dp
             val footerBottomPadding = 28.dp + bottomOverlayInset
-            // Expanding or collapsing a section or search history rebuilds the whole layout in
-            // one frame (other sections drop out, bottom alignment and scroll direction flip), so
-            // no per-card size animation can bridge it. Fade and lift the new layout in instead.
-            // The phase flips on every expansion change and is read during composition, so the
-            // first frame of the new layout is already hidden.
-            val expansionPhase =
-                remember { ExpansionPhaseTracker() }
-                    .phaseFor(renderingState.expandedSection to isSearchHistoryExpanded)
-            val expansionTransition = updateTransition(expansionPhase, label = "resultsExpansion")
-            val expansionPhaseProgress by
-                expansionTransition.animateFloat(
-                    transitionSpec = {
-                        tween(durationMillis = ExpansionTransitionDurationMillis, easing = LinearOutSlowInEasing)
-                    },
-                    label = "resultsExpansionProgress",
-                ) { phase -> if (phase) 1f else 0f }
-            val expansionTransitionOffsetPx =
-                with(LocalDensity.current) { ExpansionTransitionOffset.toPx() }
-            val expansionTransitionModifier =
-                Modifier.graphicsLayer {
-                    val enterProgress =
-                        if (expansionPhase) {
-                            expansionPhaseProgress
-                        } else {
-                            1f - expansionPhaseProgress
-                        }
-                    alpha = enterProgress
-                    translationY = (1f - enterProgress) * expansionTransitionOffsetPx
-                }
-
             // Use bottom alignment when one-handed mode is enabled and no special states are
             // showing
             val verticalArrangement =
@@ -388,9 +385,10 @@ fun SearchContentArea(
 
             val heightModifier =
                 if (isOverlayPresentation) {
+                    // Bottom-aligned results need no filler: the overlay's results card already
+                    // sits right above the bottom search bar and grows upward.
                     val shouldFillOverlayHeight =
-                        alignResultsToBottom ||
-                                renderingState.expandedSection != ExpandedSection.NONE ||
+                        renderingState.expandedSection != ExpandedSection.NONE ||
                                 isSearchHistoryExpanded ||
                                 showRetryButton
                     if (shouldFillOverlayHeight) {
@@ -405,7 +403,7 @@ fun SearchContentArea(
                 }
 
             val needsEdgeFade =
-                !shouldHideScrollView && scrollState.maxValue > 0
+                !shouldHideScrollView && hasScrollRange
             val edgeFadeModifier =
                 if (needsEdgeFade) {
                     Modifier
@@ -491,13 +489,26 @@ fun SearchContentArea(
                     Modifier
                 }
 
+            val expandRevealModifier =
+                rememberExpandRevealModifier(renderingState.expandedSection, isSearchHistoryExpanded)
+                    .then(rememberClearRevealModifier(clearRevealKey))
+            val roundExpandedViewport = LocalSearchCardLayoutEnabled.current &&
+                (renderingState.expandedSection != ExpandedSection.NONE || isSearchHistoryExpanded)
             Box {
                 Column(
                     modifier =
                         Modifier
+                            .extendAboveImeSlide(isImeSliding)
                             .edgeBleed(edgeBleed).fillMaxWidth()
-                            .then(expansionTransitionModifier).then(heightModifier)
+                            .then(heightModifier)
                             .clip(LocalInsetCardBackdrop.current.resultsClipShape(TopRoundedShape, edgeBleed))
+                            .then(
+                                if (roundExpandedViewport) {
+                                    Modifier.clip(ExpandedResultsViewportShape(edgeBleed, LocalInsetCardBackdrop.current?.topTarget == null, com.tk.quicksearch.search.searchScreen.shared.resultCardOuterCorner()))
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .then(edgeFadeModifier)
                             .then(
                                 if (!hasQuery) {
@@ -530,18 +541,20 @@ fun SearchContentArea(
                                         ).padding(top = topOverlayInset, bottom = bottomOverlayInset).padding(
                                             bottom =
                                                 if (
-                                                    renderingState.expandedSection != ExpandedSection.NONE ||
-                                                    isSearchHistoryExpanded
+                                                    !isOverlayPresentation && (renderingState.expandedSection != ExpandedSection.NONE ||
+                                                        isSearchHistoryExpanded)
                                                 ) {
                                                     if (isSectionAliasMode) {
                                                         aliasExpandedSectionBottomInset
                                                     } else {
                                                         expandedSectionBottomInset
                                                     }
-                                                } else if (alignResultsToBottom) {
+                                                } else if (alignResultsToBottom && !isOverlayPresentation) {
+                                                    // The overlay's card pads its content the same 12dp top
+                                                    // and bottom in every state (the last branch).
                                                     // The app grid reads fine tucked against the search
                                                     // bar; ContentLayout adds resultCardBottomGap under a card.
-                                                    DesignTokens.SpacingXXSmall
+                                                    DesignTokens.SpacingXSmall
                                                 } else {
                                                     DesignTokens
                                                         .SpacingMedium
@@ -556,9 +569,27 @@ fun SearchContentArea(
                         // Show only the shared no-results message layout without the scroll view.
                         NoResultsMessage(state)
                     } else {
+                        // Overlaid so Home and the recents grid cross-fade in place.
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = if (alignResultsToBottom) Alignment.BottomCenter else Alignment.TopCenter,
+                        ) {
+                        // Composed ahead of the keyboard: building the grid on its first frame dropped frames.
+                        if (!state.openKeyboardOnLaunch && !hasQuery && shouldShowAwaitingQueryRecentApps(appsParams)) {
+                            AwaitingSwapSlot(visible = hideHomeWhileAwaitingQuery, enterOffset = DesignTokens.SpacingLarge, snap = snapHomeSwapOnReturn) {
+                                AwaitingQueryRecentApps(appsParams = appsParams)
+                            }
+                        }
+                        // Home stays composed while hidden, so the keyboard closing doesn't rebuild it either.
+                        // A query snaps it in, as the recents grid leaves with the first character.
+                        AwaitingSwapSlot(
+                            visible = !hideHomeWhileAwaitingQuery,
+                            enterOffset = -DesignTokens.SpacingLarge,
+                            snap = homeHideFromQueryClear || hasQuery || snapHomeSwapOnReturn,
+                        ) {
                         key(state.backgroundSource, state.showWallpaperBackground) {
                             ContentLayout(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().then(expandRevealModifier),
                                 state = state,
                                 renderingState = renderingState,
                                 contactsParams = contactsParams,
@@ -577,11 +608,11 @@ fun SearchContentArea(
                                     if (isOverlayPresentation) {
                                         0.dp
                                     } else {
-                                        this@BoxWithConstraints.maxHeight - bottomOverlayInset - topOverlayInset
+                                        settledMaxHeight - bottomOverlayInset - topOverlayInset
                                     },
                                 expandedCardMaxHeight =
                                     (
-                                        this@BoxWithConstraints.maxHeight - topOverlayInset - bottomOverlayInset -
+                                        settledMaxHeight - topOverlayInset - bottomOverlayInset -
                                             if (isSectionAliasMode) {
                                                 aliasExpandedSectionBottomInset
                                             } else {
@@ -628,8 +659,11 @@ fun SearchContentArea(
                                 onOpenPermissionsSettings = onOpenPermissionsSettings,
                                 onHomePinnedSectionOrderChange = onHomePinnedSectionOrderChange,
                                 selectedTopMatchIndex = selectedTopMatchIndex,
+                                topMatches = topMatches,
                                 isScrollInProgress = { scrollState.isScrollInProgress },
                             )
+                        }
+                        }
                         }
                     }
                 }
@@ -638,43 +672,28 @@ fun SearchContentArea(
                     onDismissRequest = { showBackgroundMenu = false },
                     offset = backgroundMenuDpOffset,
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_change_wallpaper)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Image,
-                                contentDescription = null,
-                            )
-                        },
+                    AppDropdownMenuItem(
+                        text = stringResource(R.string.action_change_wallpaper),
+                        icon = MaterialSymbols.Image,
                         onClick = {
                             showBackgroundMenu = false
                             onChangeWallpaperClick()
                         },
                     )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.settings_gestures_title)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MaterialSymbols.Swipe,
-                                contentDescription = null,
-                            )
-                        },
+                    AppDropdownMenuDivider()
+                    AppDropdownMenuItem(
+                        text = stringResource(R.string.settings_gestures_title),
+                        icon = MaterialSymbols.Swipe,
                         onClick = {
                             showBackgroundMenu = false
                             onOpenGesturesSettingsClick()
                         },
                     )
                     if (showOpenSettingsOption) {
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_open_settings)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = MaterialSymbols.Settings,
-                                    contentDescription = null,
-                                )
-                            },
+                        AppDropdownMenuDivider()
+                        AppDropdownMenuItem(
+                            text = stringResource(R.string.action_open_settings),
+                            icon = MaterialSymbols.Settings,
                             onClick = {
                                 showBackgroundMenu = false
                                 onOpenSettingsClick()
@@ -682,15 +701,10 @@ fun SearchContentArea(
                         )
                     }
                     if (!isOverlayPresentation) {
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.widgets_panel_title)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = MaterialSymbols.Widgets,
-                                    contentDescription = null,
-                                )
-                            },
+                        AppDropdownMenuDivider()
+                        AppDropdownMenuItem(
+                            text = stringResource(R.string.widgets_panel_title),
+                            icon = MaterialSymbols.Widgets,
                             onClick = {
                                 showBackgroundMenu = false
                                 showHomeWidgetPicker = true
@@ -703,12 +717,26 @@ fun SearchContentArea(
                 }
             }
 
-            if (renderingState.expandedSection != ExpandedSection.NONE && !isSectionAliasMode) {
-                val bookmarksParams = LocalBookmarksSectionParams.current
+            // Keep the last expanded target while the pill fades out, so a late tap still collapses it.
+            val showCollapseButton =
+                !isSectionAliasMode &&
+                    (renderingState.expandedSection != ExpandedSection.NONE || isSearchHistoryExpanded)
+            var collapseTargetSection by remember { mutableStateOf(renderingState.expandedSection) }
+            if (showCollapseButton) collapseTargetSection = renderingState.expandedSection
+            val bookmarksParams = LocalBookmarksSectionParams.current
+            AnimatedCollapseButton(
+                visible = showCollapseButton,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = footerBottomPadding),
+            ) {
                 CollapseButton(
                     showWallpaperBackground = state.showWallpaperBackground,
                     onClick = {
-                        when (renderingState.expandedSection) {
+                        when (collapseTargetSection) {
+                            ExpandedSection.NONE -> onSearchHistoryCollapseRequested()
+
                             ExpandedSection.FILES -> {
                                 filesParams.onExpandClick()
                             }
@@ -744,10 +772,6 @@ fun SearchContentArea(
                             ExpandedSection.BOOKMARKS -> bookmarksParams?.onExpandClick?.invoke()
                         }
                     },
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = footerBottomPadding),
                 )
             }
 
@@ -771,20 +795,6 @@ fun SearchContentArea(
                 )
             }
 
-            if (
-                renderingState.expandedSection == ExpandedSection.NONE &&
-                    !isSectionAliasMode &&
-                    isSearchHistoryExpanded
-            ) {
-                CollapseButton(
-                    showWallpaperBackground = state.showWallpaperBackground,
-                    onClick = onSearchHistoryCollapseRequested,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = footerBottomPadding),
-                )
-            }
         }
     }
 }

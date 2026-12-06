@@ -12,7 +12,6 @@
     <!-- ============================================================================
          App &amp; Search Entry
          ============================================================================ -->
-    <string name="app_name">Quick Search</string>
     <string name="direct_answer_contact_name">AI 回答</string>
     <string name="direct_search_enter_query">请输入要搜索的内容。</string>
     <string name="direct_search_ask_follow_up">继续提问</string>
@@ -25,14 +24,11 @@
     <string name="quick_search_help_intro">在 @help 后输入问题，即可获取有关 Quick Search 功能和设置的回答。</string>
     <string name="gemini_web_search_quota_fallback_tip">Gemini 的网页搜索配额已用尽，因此此回答未使用网页搜索生成。</string>
     <string name="direct_search_powered_by">技术支持由</string>
-    <string name="empty_state_subtitle">启动应用或优化您的搜索以查看建议。</string>
-    <string name="empty_state_title">暂无内容显示</string>
     <string name="error_action_not_available">操作不可用</string>
     <string name="error_gemini_empty_response">Gemini 返回响应为空</string>
     <string name="error_gemini_load_models_failed">无法加载 Gemini 模型</string>
     <string name="error_gemini_request_failed">请求失败 (%1$d)</string>
     <string name="error_unknown">未知错误</string>
-    <string name="gemini_model_flash_latest">Gemini Flash (最新版)</string>
     <string name="keyboard_switch_back">普通键盘</string>
     <string name="keyboard_switch_to_number">数字键盘</string>
     <string name="no_results_found">未找到结果。请尝试点击下方的搜索引擎来搜索网页。</string>
@@ -78,14 +74,16 @@
     <string name="action_add_trigger">添加触发词</string>
     <string name="action_app_info">应用信息</string>
     <string name="action_open_in_google_play">在 Google Play 中打开</string>
-    <string name="action_manage_all_apps">管理所有应用</string>
     <string name="action_app_shortcuts_settings">应用快捷方式设置</string>
     <string name="action_files_settings">文件设置</string>
+    <string name="action_at_a_glance_settings">一览设置</string>
+    <string name="glance_navigation_eta">到达</string>
     <string name="action_contacts_settings">联系人设置</string>
     <string name="action_lock_app">锁定</string>
     <string name="action_unlock_app">解锁</string>
     <string name="app_lock_prompt_lock">锁定 %1$s</string>
     <string name="app_lock_prompt_unlock">解锁 %1$s</string>
+    <string name="app_lock_unlock_device_credential">使用设备凭据解锁</string>
     <string name="app_lock_unavailable">打开 Quick Search 以解锁此应用</string>
     <string name="action_change_icon">更改图标</string>
     <string name="icon_picker_search">搜索图标</string>
@@ -114,11 +112,17 @@
     <string name="action_open_folder">打开文件夹</string>
     <string name="action_open_keyboard">打开键盘</string>
     <string name="action_open_settings">打开设置</string>
+    <string name="keyboard_shortcut_open_top_result">打开首个结果或搜索</string>
+    <string name="keyboard_shortcut_previous_result">选择上一个结果</string>
+    <string name="keyboard_shortcut_next_result">选择下一个结果</string>
     <string name="settings_gestures_title">手势</string>
     <string name="settings_gestures_desc">自定义滑动手势</string>
     <string name="settings_gesture_swipe_right">向右滑动</string>
     <string name="settings_gesture_widget_panel">小部件面板</string>
     <string name="widget_pinned_to_home">已添加到主页</string>
+    <string name="widget_move_to_panel">移至小部件面板</string>
+    <string name="folder_move_to_home_screen">移至主屏幕</string>
+    <string name="widget_moved_to_panel">已移至小部件面板</string>
     <string name="settings_gesture_swipe_left">向左滑动</string>
     <string name="settings_gesture_swipe_up">向上滑动</string>
     <string name="settings_gesture_swipe_down">向下滑动</string>
@@ -131,9 +135,7 @@
     <string name="overlay_pinned_glance_empty">没有可显示的内容</string>
     <string name="settings_gesture_play_pause_media">暂停/播放媒体</string>
     <string name="settings_notch_gestures_title">刘海手势</string>
-    <string name="settings_notch_gestures_desc">在任何应用中点按刘海或摄像头开孔</string>
     <string name="settings_home_gestures_title">主屏幕手势</string>
-    <string name="settings_home_gestures_desc">在主屏幕任意位置滑动或点按</string>
     <string name="settings_notch_accessibility_needed">需要无障碍权限</string>
     <string name="settings_notch_single_tap_search_title">单击刘海</string>
     <string name="settings_notch_double_tap_search_title">双击刘海</string>
@@ -148,14 +150,17 @@
     <string name="settings_gesture_view_all_apps">查看所有应用</string>
     <string name="settings_gesture_lock_screen">锁定屏幕</string>
     <string name="settings_gesture_lock_screen_requires_accessibility">需要无障碍权限</string>
-    <string name="accessibility_lock_screen_service_label">Quick Search</string>
-    <string name="accessibility_lock_screen_service_description">允许 Quick Search 通过主屏幕上的双击手势锁定屏幕、响应刘海点按、在任何应用中通过边缘滑动或悬浮按钮打开，并为在 Quick Search 之外打开的应用显示 SpeedBump。它只检查当前打开的是哪个应用，不会读取屏幕内容。</string>
+    <string name="accessibility_lock_screen_service_description">允许 Quick Search 通过主屏幕上的双击手势锁定屏幕、响应刘海点按、在任何应用中通过边缘滑动或悬浮按钮打开，并为在 Quick Search 之外打开的应用显示 SpeedBump 或要求解锁。它只检查当前打开的是哪个应用，不会读取屏幕内容。</string>
+    <string name="accessibility_service_stopped_hint">Android 已停止 Quick Search 的无障碍服务。请在无障碍设置中将其关闭后重新开启。</string>
 <string name="accessibility_permission_disclaimer_title">无障碍权限免责声明</string>
-    <string name="accessibility_lock_screen_disclosure_message">Quick Search 使用无障碍功能来：\n\n• 启用双击锁屏手势。\n• 使用边缘滑动手势打开 Quick Search。\n• 使用悬浮按钮打开 Quick Search。\n• 点按刘海时执行操作。\n• 在 Quick Search 之外打开已启用 SpeedBump 的应用时显示 SpeedBump。为此，它只检查当前打开的是哪个应用。\n\n它不会读取、收集、存储或分享您的屏幕内容或其他个人数据。</string>
+    <string name="accessibility_lock_screen_disclosure_message">Quick Search 使用无障碍功能来：\n\n• 启用双击锁屏手势。\n• 使用边缘滑动手势打开 Quick Search。\n• 使用悬浮按钮打开 Quick Search。\n• 点按刘海时执行操作。\n• 在 Quick Search 之外打开已启用 SpeedBump 或应用锁的应用时，显示 SpeedBump 或要求解锁。为此，它只检查当前打开的是哪个应用。\n\n它不会读取、收集、存储或分享您的屏幕内容或其他个人数据。</string>
     <string name="settings_gesture_none">无</string>
     <string name="settings_gesture_custom">自定义 (应用、文件等)</string>
     <string name="settings_keyboard_gestures_title">键盘手势</string>
     <string name="settings_keyboard_gestures_desc">仅当主屏幕上没有可滚动内容时有效</string>
+    <string name="settings_home_gestures_card_desc">滑动、双击、双指滑动等</string>
+    <string name="settings_notch_gestures_card_desc">单击、双击、长按等</string>
+    <string name="settings_keyboard_gestures_card_desc">打开键盘、关闭键盘等</string>
     <string name="action_pin_app">固定</string>
     <string name="action_pin_to_notifications">固定到通知</string>
     <string name="action_unpin_from_notifications">从通知中取消固定</string>
@@ -228,6 +233,7 @@
     <string name="dialog_done">完成</string>
     <string name="dialog_edit_alias_error_prefix">此别名已被占用。</string>
     <string name="dialog_edit_alias_error_trigger_conflict">此别名与现有的触发词冲突。</string>
+    <string name="dialog_alias_multiple_hint">多个别名关键词请用逗号分隔</string>
     <string name="dialog_edit_alias_for_search_type_title">编辑“%1$s”的别名</string>
     <string name="dialog_edit_alias_title">编辑别名</string>
     <string name="dialog_edit_amazon_domain_error">域名无效</string>
@@ -235,6 +241,8 @@
     <string name="dialog_edit_amazon_domain_message">更新适用于您所在国家的 Amazon 域名。</string>
     <string name="dialog_edit_amazon_domain_title">编辑 Amazon 域名</string>
     <string name="dialog_gemini_model_picker_title">选择模型</string>
+    <string name="ai_search_multi_model_action">使用多个模型搜索</string>
+    <string name="ai_search_multi_model_search">搜索</string>
     <string name="dialog_nickname_message">为“%1$s”输入一个或多个昵称，用逗号分隔。此后您可以使用其中任意一个昵称来搜索它。</string>
     <string name="dialog_ok">继续</string>
     <string name="dialog_okay">好的</string>
@@ -246,7 +254,7 @@
     <string name="dialog_trigger_error_alias_conflict">此触发词与现有的别名冲突。</string>
     <string name="dialog_trigger_error_taken">此触发词已被占用。</string>
     <string name="dialog_trigger_hint">触发词</string>
-    <string name="dialog_trigger_message">为“%1$s”输入一个单字的触发词。</string>
+    <string name="dialog_trigger_message">为“%1$s”输入一个单字的触发词。多个触发词请用逗号分隔。</string>
     <string name="exclude_marker"> 已从</string>
     <string name="permission_action_manage_android">在 Android 设置中管理</string>
     <string name="permission_settings_dialog_message">此操作需要 %1$s 权限。系统将带您前往系统设置以授予该权限。</string>
@@ -264,8 +272,12 @@
     <string name="desc_navigate_back">返回上一页</string>
     <string name="desc_navigate_forward">前进至下一页</string>
     <string name="desc_open_settings">打开 Quick Search 设置</string>
+    <string name="desc_open_device_settings">打开设备设置</string>
+    <string name="desc_show_options">显示选项</string>
     <string name="desc_selected">已选中</string>
     <string name="desc_voice_search_icon">启动语音搜索</string>
+    <string name="desc_voice_search_stop">停止聆听</string>
+    <string name="voice_search_listening">正在聆听…</string>
 
     <!-- ============================================================================
          Search Result Sections &amp; Ranking
@@ -275,11 +287,13 @@
     <string name="app_suggestions_tab_recent">最近使用</string>
     <string name="app_suggestions_tabs_dialog_message">选择要在主屏幕上显示哪些应用建议标签页。</string>
     <string name="app_suggestions_tabs_dialog_title">应用建议标签页</string>
-    <string name="app_suggestions_enabled_tabs_picker_hint">选择标签页</string>
-    <string name="app_suggestions_tab_required_toast">请至少保留一个启用的应用建议标签页</string>
     <string name="app_suggestions_toggle_desc">在主屏幕上显示或隐藏建议的应用</string>
     <string name="app_suggestions_toggle_title">应用建议</string>
     <string name="show_all_apps_button_toggle_desc">在应用建议下方显示\"所有应用\"按钮</string>
+    <string name="all_apps_show_button_checkbox">在应用建议下方显示按钮</string>
+    <string name="full_app_names_toggle_title">显示完整应用名称</string>
+    <string name="full_app_names_toggle_desc">在应用结果中换行显示较长的应用名称，而不是截断</string>
+    <string name="full_app_names_checkbox_label">显示完整名称</string>
     <string name="app_suggestions_usage_access_link">使用情况访问权限</string>
     <string name="app_suggestions_usage_access_tip">授予使用情况访问权限以获取更精准的应用建议</string>
     <string name="clear_query_toggle_desc">应用启动时自动清除上次的查询内容</string>
@@ -288,6 +302,7 @@
     <string name="open_keyboard_toggle_desc">应用启动时自动打开键盘</string>
     <string name="open_keyboard_toggle_title">启动时打开键盘</string>
     <string name="recent_queries_toggle_desc">展开前显示的项目数</string>
+    <string name="recent_queries_toggle_off_desc">搜索栏为空时显示最近的搜索</string>
     <string name="fuzzy_search_toggle_title">模糊搜索</string>
     <string name="fuzzy_search_toggle_desc">即使搜索内容中有输入错误，也能找到结果。</string>
     <string name="secondary_ranking_title">搜索结果排序</string>
@@ -322,16 +337,15 @@
     <string name="section_media">媒体控制</string>
     <string name="section_settings">设备设置</string>
     <string name="search_section_menu_title">搜索范围</string>
-    <string name="top_match_title">最佳匹配</string>
-    <string name="top_matches_count_label">匹配项数量</string>
+    <string name="top_matches_count_label">结果数量</string>
     <string name="top_matches_priority_desc">更改最佳匹配中的项目优先级或将其停用</string>
-    <string name="top_matches_priority_dialog_info">长按并拖动以更改优先级，利用开关可以启用或停用某些特定的结果类型。</string>
+    <string name="top_matches_priority_dialog_info">长按并拖动可排序。使用开关启用或停用结果类型。</string>
     <string name="top_matches_priority_title">管理最佳匹配</string>
     <string name="top_matches_title">最佳匹配</string>
     <string name="top_matches_toggle_desc">在单个列表中显示所有类型中最匹配的结果。</string>
     <string name="top_result_indicator_toggle_desc">高亮显示可通过键盘直接打开的最佳结果。</string>
     <string name="top_result_indicator_toggle_title">最佳结果指示器</string>
-    <string name="open_top_result_using_keyboard_toggle_title">使用键盘打开最佳结果</string>
+    <string name="open_top_result_using_keyboard_toggle_title">回车键打开最佳结果</string>
     <string name="open_top_result_using_keyboard_toggle_desc">键盘回车/完成键将打开最佳结果</string>
     <string name="include_non_launchable_apps_toggle_title">不可启动的应用</string>
     <string name="include_non_launchable_apps_toggle_desc">在搜索结果中包含没有启动 Activity 的应用。</string>
@@ -340,9 +354,15 @@
     <string name="notification_dots_toggle_title">通知圆点</string>
     <string name="notification_dots_toggle_desc">在有通知的应用上显示通知圆点</string>
     <string name="desc_notification_dot">有通知</string>
-    <string name="show_in_recents_toggle_title">在最近任务中显示</string>
+    <string name="notification_dots_style_dots">圆点</string>
+    <string name="notification_dots_style_count">数量</string>
+    <plurals name="desc_notification_count">
+        <item quantity="other">%d 条通知</item>
+    </plurals>
+    <string name="show_in_recents_toggle_title">在最近使用的应用中显示</string>
     <string name="show_in_recents_toggle_desc">在设备的最近使用应用中显示 Quick Search</string>
     <string name="web_search_suggestions_title">网络联想建议</string>
+    <string name="web_search_suggestions_desc">输入时提供搜索建议</string>
 
     <!-- ============================================================================
          Apps
@@ -360,32 +380,27 @@
     <string name="error_uninstall_app">无法卸载 %1$s</string>
     <string name="error_uninstall_self">您无法在此处卸载 Quick Search。</string>
     <string name="failed_to_refresh_apps">刷新应用失败</string>
-    <string name="settings_app_apk_size_format">APK 大小: %1$.2f Mb</string>
-    <string name="settings_app_columns_4">4</string>
-    <string name="settings_app_columns_5">5</string>
     <string name="settings_app_columns_title">每行应用数</string>
     <string name="settings_app_result_rows_title">应用结果行数</string>
-    <string name="settings_app_icon_size_percent">%1$d%%</string>
     <string name="settings_app_icon_size_title">应用图标大小</string>
     <string name="settings_app_info_install_date">安装日期</string>
     <string name="settings_app_info_last_update">最近更新</string>
     <string name="settings_app_info_minimum_sdk">最低 SDK</string>
     <string name="settings_app_info_not_available">不可用</string>
-    <string name="settings_app_info_package_name">包名</string>
     <string name="settings_app_info_target_sdk">目标 SDK</string>
     <string name="settings_app_info_version">版本</string>
+    <string name="settings_app_info_package_name">包名</string>
     <string name="settings_app_info_version_code">版本代码</string>
-    <string name="settings_app_sort_api_level">API 级别</string>
     <string name="settings_app_sort_apk_size">APK 大小</string>
     <string name="settings_app_sort_ascending">升序排列</string>
     <string name="settings_app_sort_by_format">排序方式: %1$s</string>
+    <string name="settings_app_sort_by_label">排序方式</string>
     <string name="settings_app_sort_descending">降序排列</string>
-    <string name="settings_app_sort_least_used">最少使用</string>
     <string name="settings_app_sort_name">名称</string>
+    <string name="settings_app_sort_usage">使用情况</string>
     <string name="settings_app_uninstall_selected_format">卸载 (%1$d)</string>
-    <string name="settings_apps_empty">未找到任何应用。</string>
+    <string name="all_apps_select_to_uninstall">选择要卸载的应用</string>
     <string name="settings_manage_apps_desc">管理您的应用</string>
-    <string name="settings_manage_apps_title">管理应用</string>
     <string name="settings_refresh_apps_disabled">应用搜索功能已被停用，无法刷新应用数据</string>
     <string name="settings_refresh_apps_title">刷新应用</string>
     <string name="usage_permission_subtitle">如果您希望在建议中看到最近使用的应用，请授予使用情况访问权限。</string>
@@ -398,6 +413,7 @@
     <string name="error_shortcut_creation_failed">创建快捷方式失败</string>
     <string name="error_shortcut_disabled">该快捷方式已被停用。</string>
     <string name="error_shortcut_launch_failed">启动快捷方式失败：%1$s。</string>
+    <string name="error_shortcut_unavailable">Quick Search 无法访问该快捷方式</string>
     <string name="error_shortcut_no_activity_resolves">没有 Activity 可以解析此 Intent。</string>
     <string name="error_shortcut_requires_permission">快捷方式需要权限：%1$s。</string>
     <string name="error_shortcuts_not_supported">此设备不支持向主屏幕添加快捷方式</string>
@@ -428,7 +444,6 @@
     <string name="settings_app_shortcuts_description_with_enabled_count">点击任意应用以查看其快捷方式。支持启用、停用或添加自定义快捷方式。\n\n%1$s 个快捷方式 · %2$s 个已启用</string>
     <string name="settings_app_shortcuts_edit_dialog_title">编辑快捷方式</string>
     <string name="settings_app_shortcuts_empty">未找到应用快捷方式。</string>
-    <string name="settings_app_shortcuts_loading">正在加载快捷方式…</string>
     <string name="settings_app_shortcuts_disable_all">停用所有快捷方式</string>
     <string name="settings_app_shortcuts_card_all_disabled">所有快捷方式已停用</string>
     <string name="settings_app_shortcuts_expand_all">全部展开</string>
@@ -440,7 +455,6 @@
     <string name="settings_app_shortcuts_shortcut_name_label">快捷方式名称</string>
     <string name="settings_app_shortcuts_update_failed">无法更新快捷方式。</string>
     <string name="settings_app_shortcuts_update_success">快捷方式已更新。</string>
-    <string name="settings_app_shortcuts_url_label">URL</string>
     <string name="shortcut_song_search_label">歌曲搜索</string>
     <string name="shortcut_watch_later_label">稍后观看</string>
 
@@ -450,17 +464,12 @@
     <string name="contact_method_call_label">电话呼叫</string>
     <string name="contact_method_email_label">发送电子邮件</string>
     <string name="contact_method_fallback_label">其他方式</string>
-    <string name="contact_method_google_meet_label">Google Meet</string>
     <string name="contact_method_message_label">发送短信</string>
-    <string name="contact_method_signal_message_label">Signal</string>
     <string name="contact_method_signal_video_call_label">Signal 视频通话</string>
     <string name="contact_method_signal_voice_call_label">Signal 语音通话</string>
-    <string name="contact_method_telegram_message_label">Telegram</string>
     <string name="contact_method_telegram_video_call_label">Telegram 视频通话</string>
     <string name="contact_method_telegram_voice_call_label">Telegram 语音通话</string>
     <string name="contact_method_view_in_contacts_label">在通讯录应用中查看</string>
-<string name="contact_method_whatsapp_message_label">WhatsApp</string>
-<string name="contact_method_whatsapp_business_label">WhatsApp Business</string>
     <string name="contact_method_whatsapp_video_call_label">WhatsApp 视频通话</string>
     <string name="contact_method_whatsapp_voice_call_label">WhatsApp 语音通话</string>
     <string name="contact_button_sms">短信</string>
@@ -479,10 +488,7 @@
     <string name="contacts_action_hint_message">提示：长按此处的任意操作可以为单独的联系人进行个性化定制。</string>
     <string name="contacts_action_next_number">下一个电话号码</string>
     <string name="contacts_action_previous_number">上一个电话号码</string>
-    <string name="contacts_action_signal">使用 Signal 联系</string>
     <string name="contacts_action_sms">给联系人发短信</string>
-    <string name="contacts_action_telegram">使用 Telegram 联系</string>
-    <string name="contacts_action_whatsapp">使用 WhatsApp 联系</string>
     <string name="contacts_no_methods_available">没有可用的联系方式</string>
     <string name="contacts_refreshed_successfully">联系人数据刷新成功</string>
     <string name="contacts_section_permission_subtitle">需要通讯录权限才能执行联系人搜索</string>
@@ -501,14 +507,13 @@
     <string name="error_telegram_chat_failed">无法打开 Telegram 聊天</string>
     <string name="error_telegram_not_installed">未安装 Telegram</string>
     <string name="error_whatsapp_call_failed">WhatsApp 呼叫失败。请确保已安装 WhatsApp。</string>
+    <string name="error_whatsapp_call_unavailable_opened_chat">WhatsApp 无法直接呼叫此联系人，已改为打开聊天。</string>
     <string name="error_whatsapp_chat_failed">无法打开 WhatsApp 聊天</string>
     <string name="error_whatsapp_not_installed">未安装 WhatsApp</string>
     <string name="error_whatsapp_video_call_failed">无法打开 WhatsApp 视频通话</string>
     <string name="error_whatsapp_video_call_missing_data">无法进行 WhatsApp 视频通话 - 缺少联系人数据</string>
     <string name="error_whatsapp_video_call_unavailable">WhatsApp 目前不支持视频通话</string>
     <string name="settings_call_permission_title">电话</string>
-    <string name="permissions_background_usage_title">允许后台运行</string>
-    <string name="permissions_background_usage_desc">允许后台运行，以更快启动应用。</string>
     <string name="settings_calls_texts_title">通话与短信</string>
     <string name="settings_contact_first_button_title">第一个按钮</string>
     <string name="settings_contact_second_button_title">第二个按钮</string>
@@ -527,6 +532,11 @@
     <string name="file_extension_label">.%s 文件</string>
     <string name="file_info_modified">上次修改时间</string>
     <string name="file_info_path">路径</string>
+    <string name="action_folder_info">文件夹信息</string>
+    <string name="file_info_contents">内容</string>
+    <plurals name="file_info_item_count">
+        <item quantity="other">%d 个项目</item>
+    </plurals>
     <string name="file_path_sd_card">SD 卡</string>
     <string name="file_info_size">大小</string>
     <string name="file_info_type">类型</string>
@@ -559,13 +569,8 @@
     <!-- ============================================================================
          Calendar
          ============================================================================ -->
-    <string name="app_settings_create_calendar_event_desc">创建并添加新日程</string>
-    <string name="app_settings_create_calendar_event_title">新日历日程</string>
     <string name="calendar_create_event_name_hint">日程名称</string>
     <string name="calendar_create_event_select_date">选择日期</string>
-    <string name="calendar_create_event_sync_notice">此日程不会同步到您的设备系统日历</string>
-    <string name="calendar_create_event_title">新日程</string>
-    <string name="calendar_edit_event_title">编辑日程</string>
     <string name="calendar_relative_ago_format">%1$s前</string>
     <plurals name="calendar_relative_days">
         <item quantity="other">%d 天</item>
@@ -574,7 +579,6 @@
         <item quantity="other">%d 小时</item>
     </plurals>
     <string name="calendar_relative_in_format">%1$s后</string>
-    <string name="calendar_relative_in_minutes">%1$d 分钟后</string>
     <plurals name="calendar_relative_minutes">
         <item quantity="other">%d 分钟</item>
     </plurals>
@@ -609,9 +613,12 @@
     <string name="error_open_calendar_event">无法打开日历日程</string>
     <string name="settings_calendar_events_empty">无可用日历日程。</string>
     <string name="settings_calendar_include_past_events_desc">在搜索结果中包含过去的日程。</string>
+    <string name="settings_calendar_show_hidden_events">显示隐藏的项目</string>
+    <string name="settings_calendar_hide_hidden_events">不显示隐藏的项目</string>
     <string name="settings_calendar_include_past_events_title">过去的日程</string>
     <string name="settings_calendar_permission_title">日历</string>
-    <string name="settings_calendar_default_title">在此打开日程...</string>
+    <string name="settings_calendar_default_title">打开日程的应用</string>
+    <string name="settings_calendar_options_title">选项</string>
     <string name="settings_calendar_view_all_events_desc">查看所有日程</string>
 
     <!-- ============================================================================
@@ -634,7 +641,6 @@
     <string name="notes_editor_notification_note_title">通知笔记</string>
     <string name="notes_empty_note_subtext">空白笔记</string>
     <string name="notes_quick_note_title">快捷笔记</string>
-    <string name="notes_quick_note_toggle_desc">支持通过滑动导航打开快捷笔记</string>
     <string name="notes_title_hint">标题</string>
     <string name="notes_untitled">无标题</string>
     <string name="settings_notes_view_all_desc">查看所有笔记</string>
@@ -671,7 +677,6 @@
     <string name="settings_shortcut_location">位置信息</string>
     <string name="settings_shortcut_mobile_data">移动数据网络</string>
     <string name="settings_shortcut_network">网络和互联网</string>
-    <string name="settings_shortcut_nfc">NFC</string>
     <string name="settings_shortcut_notification_listener">通知访问权限</string>
     <string name="settings_shortcut_notification_history">通知历史</string>
     <string name="notification_history_permission_desc">允许通知访问权限以在此收集通知。此列表中仅显示授予访问权限后收到的通知。</string>
@@ -689,7 +694,6 @@
     <string name="settings_shortcut_storage">存储空间</string>
     <string name="settings_shortcut_usage_access">使用情况访问权限</string>
     <string name="settings_shortcut_voice_input">数字助理应用</string>
-    <string name="settings_shortcut_vpn">VPN</string>
     <string name="settings_shortcut_wifi">Wi\u2011Fi</string>
     <string name="settings_unable_to_open_settings">无法打开设置</string>
 
@@ -704,8 +708,6 @@
     <string name="settings_features_export_failed">无法保存功能说明文档。</string>
     <string name="settings_features_saved_to_downloads">已保存到“下载”</string>
     <string name="settings_features_sections_title">目录内容</string>
-    <string name="settings_search_description_change_app_theme">更改应用主题颜色</string>
-    <string name="settings_search_description_change_font_size">更改应用字体大小</string>
     <string name="settings_search_description_change_icon_pack">更改应用图标包</string>
     <string name="settings_search_description_change_layout">更改应用布局选项</string>
     <string name="settings_search_description_change_wallpaper">更改壁纸的外观效果</string>
@@ -718,23 +720,45 @@
     <string name="customize_search_engines">自定义搜索引擎</string>
     <string name="settings_app_theme_aurora">极光</string>
     <string name="settings_app_theme_forest">森林</string>
-    <string name="settings_app_theme_monochrome">单色</string>
+    <string name="settings_app_theme_monochrome">默认</string>
+    <string name="settings_app_theme_colorful">多彩</string>
     <string name="settings_app_theme_sunset">落日</string>
+    <string name="settings_app_theme_custom_dialog_title">选择颜色</string>
+    <string name="settings_app_theme_amber">琥珀</string>
+    <string name="settings_app_theme_teal">青色</string>
+    <string name="settings_app_theme_lavender">薰衣草</string>
+    <string name="settings_app_theme_indigo">靛蓝</string>
+    <string name="settings_app_theme_slate">石板灰</string>
+    <string name="settings_app_theme_rose">玫瑰</string>
+    <string name="settings_app_theme_mocha">摩卡</string>
     <string name="settings_app_theme_title">主题</string>
     <string name="settings_appearance_desc">壁纸、搜索引擎样式、单手模式等。</string>
     <string name="settings_appearance_title">外观效果</string>
     <string name="settings_assistant_voice_mode_desc">作为数字助理唤醒时自动启动语音输入</string>
     <string name="settings_assistant_voice_mode_title">助理语音模式</string>
-    <string name="settings_beta_features_disabled">测试版 (Beta) 功能已停用</string>
-    <string name="settings_beta_features_enabled">全新测试版 (Beta) 功能已启用</string>
-    <string name="settings_beta_features_unavailable">暂无可用新功能</string>
     <string name="settings_beta_tag">测试版</string>
     <string name="settings_bottom_searchbar_desc">将搜索栏放置在屏幕底部</string>
     <string name="settings_bottom_searchbar_title">底部搜索栏</string>
     <string name="settings_compact_layout_title">紧凑布局</string>
+    <string name="settings_layout_card_title">布局</string>
+    <string name="settings_font_card_desc">字体大小、系统字体、文字颜色等</string>
+    <string name="settings_theme_card_desc">深色模式、强调色、Material You 等</string>
+    <string name="settings_background_card_desc">壁纸、自定义图片、模糊等</string>
+    <string name="settings_background_overlay_unavailable">悬浮窗模式始终使用主题作为背景</string>
+    <string name="settings_search_bar_card_desc">颜色、边框、圆角等</string>
+    <string name="settings_result_cards_card_desc">圆角半径、透明度、模糊等</string>
+    <string name="settings_layout_card_desc">搜索引擎样式、紧凑布局等</string>
+    <string name="settings_pinned_items_card_title">固定项</string>
+    <string name="settings_pinned_items_card_desc">合并分区、分区顺序等</string>
+    <string name="settings_apps_card_desc">图标大小、列数、图标包等</string>
+    <string name="settings_search_options_card_desc">应用建议、搜索历史等</string>
+    <string name="settings_more_options_apps_card_desc">通知圆点、应用锁等</string>
+    <string name="settings_more_options_search_card_desc">搜索提示、打开键盘等</string>
+    <string name="settings_search_engine_options_card_desc">选择搜索结果的打开方式</string>
+    <string name="settings_calendar_options_card_desc">事件打开方式、过去的事件等</string>
     <string name="settings_compact_layout_desc">主屏幕和搜索采用无卡片布局，让屏幕显示更多内容</string>
     <string name="settings_cache_cleared_toast">缓存已清除。正在重新构建应用索引\u2026</string>
-    <string name="settings_circular_app_icons_desc">强制将应用图标转换为圆形</string>
+    <string name="settings_circular_app_icons_desc">更改应用图标的圆角半径</string>
     <string name="settings_circular_app_icons_title">圆形应用图标</string>
     <string name="settings_compact_rows_one_row">单行</string>
     <string name="settings_compact_rows_two_rows">双行</string>
@@ -743,11 +767,10 @@
     <string name="settings_default_assistant_title">默认助理</string>
     <string name="settings_default_launcher_desc">将此应用设置为您的默认启动器。</string>
     <string name="settings_default_launcher_title">默认启动器</string>
-    <string name="settings_amoled_theme_desc">为 Mono 主题使用纯黑背景</string>
+    <string name="settings_amoled_theme_desc">在深色模式下使用纯黑背景</string>
     <string name="settings_amoled_theme_title">AMOLED 主题</string>
     <string name="settings_device_theme_blocked_toast">当 Material You 主题启用时此项已被禁用</string>
     <string name="settings_device_theme_desc">将设备的动态调色板应用为应用自身的主题色彩</string>
-    <string name="settings_device_theme_title">Material You</string>
     <string name="settings_edit_label">编辑</string>
     <string name="settings_font_size_big">大</string>
     <string name="settings_font_size_extra_small">特小</string>
@@ -755,6 +778,7 @@
     <string name="settings_font_size_medium">中</string>
     <string name="settings_font_size_small">小</string>
     <string name="settings_font_size_title">字体大小</string>
+    <string name="settings_font_card_title">字体</string>
     <string name="settings_home_screen_widget_confirm_message">您即将将 Quick Search 小部件添加到主屏幕。长按该小部件可访问包含丰富自定义选项的设置页面。</string>
     <string name="settings_home_screen_widget_desc">将 Quick Search 小部件添加到主屏幕。</string>
     <string name="settings_home_screen_widget_title">主屏幕小部件</string>
@@ -762,6 +786,9 @@
     <string name="settings_icon_off_desc">您随时可以通过向左滑动或进行搜索来访问设置。</string>
     <string name="settings_mic_icon_title">麦克风图标</string>
     <string name="settings_mic_icon_desc">从搜索栏启动语音搜索。</string>
+    <string name="settings_search_bar_buttons_title">搜索栏按钮</string>
+    <string name="settings_search_bar_buttons_desc">选择搜索栏中显示的按钮。</string>
+    <string name="settings_search_bar_icon_mic">麦克风</string>
     <string name="settings_icon_required_by_gesture_desc">将“向左滑动手势”设置为“打开设置”即可关闭此图标。</string>
     <string name="settings_icon_pack_empty">未找到任何图标包。</string>
     <string name="settings_icon_pack_description_no_packs">为应用图标设置图标包。</string>
@@ -796,20 +823,30 @@
     <string name="settings_app_language_desc">当前: %1$s</string>
     <string name="settings_app_language_picker_title">选择应用语言</string>
     <string name="settings_app_language_system_default">跟随系统</string>
+    <string name="settings_app_language_voice_search_english">语音搜索使用英语</string>
     <string name="settings_launcher_icon_reset_default">重置为默认</string>
     <string name="settings_launcher_icon_title">更改应用图标</string>
     <string name="settings_search_bar_style_title">搜索栏</string>
+    <string name="settings_result_card_style_title">主屏幕和结果卡片</string>
+    <string name="settings_result_card_blur_desc">模糊卡片后面的壁纸。</string>
     <string name="settings_search_bar_background_color_label">背景颜色</string>
     <string name="settings_search_bar_color_accent">强调色</string>
     <string name="settings_layout_option_bottom_desc">最相关的匹配项将显示在底部，以便于轻松触达</string>
     <string name="settings_layout_option_bottom_title">单手模式</string>
-    <string name="settings_unified_pinned_items_title">统一固定项目</string>
+    <string name="settings_unified_pinned_items_title">合并固定分区</string>
     <string name="settings_unified_pinned_items_desc">在主屏幕上将固定项目显示为一个统一列表。</string>
     <string name="settings_show_status_bar_title">显示状态栏</string>
     <string name="settings_show_status_bar_desc">在屏幕顶部显示 Android 状态栏。</string>
+    <string name="settings_search_chrome_blur_title">模糊背景</string>
+    <string name="settings_search_chrome_blur_desc">模糊搜索栏后面的内容。</string>
     <string name="settings_pinned_sections_order_title">固定分区顺序</string>
     <string name="settings_pinned_sections_order_desc">重新排列主页上的固定分区</string>
     <string name="settings_pinned_sections_order_dialog_info">长按并拖动以更改主页上固定分区的顺序。</string>
+    <string name="settings_compact_pinned_contacts_title">紧凑显示已固定的联系人</string>
+    <string name="settings_compact_pinned_contacts_desc">以网格视图显示已固定的联系人</string>
+    <string name="settings_compact_pinned_contact_labels_title">已固定联系人的标签</string>
+    <string name="settings_compact_pinned_contact_labels_desc">在紧凑的已固定联系人网格中，在联系人下方显示名称</string>
+    <string name="settings_compact_pinned_contact_labels_checkbox_label">显示标签</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_title">在应用网格中显示固定的应用快捷方式</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_desc">在应用网格中与应用一起显示固定的应用快捷方式。</string>
     <string name="settings_more_options_desc">其他杂项自定义选项</string>
@@ -836,10 +873,8 @@
     <string name="settings_refresh_contacts_title">刷新联系人</string>
     <string name="settings_refresh_data_note">数据会自动刷新。您可以使用这些按钮执行手动强制刷新。</string>
     <string name="settings_refresh_data_title">刷新数据</string>
-    <string name="settings_refresh_icon_packs">刷新图标包</string>
-    <string name="settings_refreshing_icon_packs">正在刷新图标包列表</string>
     <string name="settings_scroll_to_top">滚动到顶部</string>
-    <string name="settings_search_hints_desc">开启或关闭轮播搜索提示</string>
+    <string name="settings_search_hints_desc">在搜索栏中轮播搜索示例</string>
     <string name="settings_search_hints_title">搜索提示语</string>
     <string name="settings_search_results_desc">管理结果显示类型、网络建议和搜索历史记录</string>
     <string name="settings_search_results_title">搜索结果</string>
@@ -849,8 +884,6 @@
     <string name="settings_themed_icons_desc">让应用图标带上色调以匹配您自身的主题风格</string>
     <string name="settings_themed_icons_title">主题应用图标</string>
     <string name="settings_tools_desc">计算器、单位转换、字典及更多工具</string>
-    <string name="settings_tools_gemini_api_desc">添加 API 密钥可解锁启用更多工具。</string>
-    <string name="settings_tools_gemini_api_title">配置 AI 提供商</string>
     <string name="settings_tools_info_examples_header">以下是您可以在搜索栏中尝试输入的一些示例</string>
     <string name="settings_tools_title">实用工具</string>
     <string name="settings_at_a_glance_title">一览</string>
@@ -858,7 +891,6 @@
     <string name="custom_info_edit_title">编辑详情</string>
     <string name="custom_info_prompt">提示词</string>
     <string name="custom_info_set_date_time">设置日期和时间</string>
-    <string name="custom_info_desc">在你选择的时间，于主屏幕显示 AI 对提示词的回答</string>
     <string name="settings_ai_api_key_required_message">此功能需要 AI 提供商的 API 密钥。</string>
     <string name="settings_ai_api_key_required_title">需要 API 密钥</string>
     <string name="settings_ai_api_key_setup_action">设置密钥</string>
@@ -867,7 +899,7 @@
     <string name="custom_info_send_notification">发送通知</string>
     <string name="custom_info_preview">预览</string>
     <string name="custom_info_saved">已保存</string>
-    <string name="custom_info_delete_confirm_title">删除 %1$s 吗？</string>
+    <string name="dialog_delete_item_title">删除 %1$s 吗？</string>
     <string name="custom_info_delete_confirm_message">此自定义信息及其计划将被永久删除。</string>
     <string name="settings_at_a_glance_desc">在合适的时间出现在主屏幕上的实用信息</string>
     <string name="settings_at_a_glance_alarms_title">闹钟</string>
@@ -914,6 +946,10 @@
     <string name="app_notifications_want_all">我想要所有通知</string>
     <string name="app_notifications_add_keyword">添加“%1$s”</string>
     <string name="app_notifications_recent_matches">最近匹配</string>
+    <string name="app_notification_reply_hint">回复</string>
+    <string name="app_notification_send_reply">发送回复</string>
+    <string name="app_notification_reply_sent">已发送回复</string>
+    <string name="app_notification_unavailable">此通知已不可用</string>
     <plurals name="app_notifications_age_minutes">
         <item quantity="other">%d分钟</item>
     </plurals>
@@ -934,13 +970,13 @@
     <string name="settings_use_system_font_desc">匹配并跟随您设备的系统字体样式</string>
     <string name="settings_use_system_font_title">使用系统字体</string>
     <string name="settings_accent_color_from_wallpaper">壁纸</string>
-    <string name="settings_accent_color_none">无</string>
     <string name="settings_accent_color_picker_title">强调色</string>
     <string name="settings_accent_color_wallpaper_required_toast">请先设置壁纸背景</string>
+    <string name="settings_accent_color_default_theme_required_toast">请先切换到默认主题</string>
     <string name="settings_wallpaper_accent_desc">从壁纸提取强调色或选择自定义颜色</string>
     <string name="settings_wallpaper_accent_title">强调色</string>
     <string name="settings_wallpaper_blur_label">模糊度</string>
-    <string name="settings_wallpaper_card_title">壁纸背景</string>
+    <string name="settings_wallpaper_card_title">主屏幕背景</string>
     <string name="settings_wallpaper_transparency_label">透明度</string>
 
     <!-- ============================================================================
@@ -955,14 +991,8 @@
     <string name="settings_add_search_engine_error_multiple_placeholders">请仅使用一次 {{query}}。</string>
     <string name="settings_add_search_engine_error_placeholder">URL 必须包含占位符 {{query}}</string>
     <string name="settings_add_search_engine_error_required">请输入 URL 模板。</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_meta">Meta AI</string>
-    <string name="settings_ai_provider_opencode">OpenCode</string>
-    <string name="settings_ai_provider_openai">OpenAI</string>
     <string name="settings_alias_label">别名：</string>
-    <string name="settings_amazon_domain_default">amazon.com</string>
     <string name="settings_amazon_domain_label">域名：</string>
-    <string name="settings_api_key_saved_last4">已保存以 ****%1$s 结尾的密钥</string>
     <string name="settings_api_key_setup_desc">配置 API 密钥以访问对应 AI 提供商的模型。</string>
     <string name="settings_api_key_setup_nav_desc">添加或移除提供商的 API 密钥</string>
     <string name="settings_configure_api_key_title">配置 API 密钥</string>
@@ -971,7 +1001,6 @@
     <string name="custom_provider_models_load_failed">无法从此提供商加载模型：%1$s</string>
     <string name="settings_custom_provider_advanced_payload_desc">合并到通过此提供商发送的每个请求中。</string>
     <string name="settings_custom_provider_advanced_payload_error">请输入有效的 JSON 对象。</string>
-    <string name="settings_custom_provider_advanced_payload_hint" translatable="false">Example: { \"tools\": [{ \"type\": \"openrouter:web_search\" }] }</string>
     <string name="settings_custom_provider_advanced_payload_title">高级请求负载</string>
     <string name="settings_free_api_key_tip_description">免费获取 Gemini API 密钥的步骤。</string>
     <string name="settings_open_free_api_key_guide">打开免费 API 密钥指南</string>
@@ -979,14 +1008,14 @@
     <string name="settings_direct_search_how_to">获取免费 API 密钥</string>
     <string name="settings_direct_search_model_label">模型</string>
     <string name="settings_select_model">选择模型</string>
-    <string name="settings_ai_model_with_provider">%1$s · %2$s</string>
     <string name="ai_error_selected_model_unavailable">所选模型不可用。请在设置中选择其他模型。</string>
-    <string name="settings_loading_models">正在加载模型…</string>
     <string name="settings_direct_search_personal_context">个人背景信息</string>
     <string name="settings_direct_search_personal_context_hint">添加您希望 AI 在生成回答时参考的背景信息。</string>
     <string name="settings_direct_search_personal_context_unsupported">该模型不支持个人背景信息功能。</string>
     <string name="settings_direct_search_setup_nav_desc">添加 API 密钥以解锁开启 AI 搜索</string>
     <string name="settings_direct_search_setup_nav_title">AI 搜索</string>
+    <string name="settings_ai_search_setup_title">设置 AI 搜索</string>
+    <string name="settings_ai_search_setup_desc">添加 API 密钥，无需离开应用即可获取 AI 回答</string>
     <string name="settings_direct_search_thinking_label">思考过程</string>
     <string name="settings_edit_search_engine_dialog_title">编辑搜索引擎</string>
     <string name="settings_gemini_api_config_desc">配置您的 AI 提供商来支持 AI 搜索和专属工具</string>
@@ -994,11 +1023,17 @@
     <string name="settings_gemini_api_key_paste_hint">点击此处粘贴密钥</string>
     <string name="settings_gemini_api_key_reset">重置密钥</string>
     <string name="settings_gemini_api_key_saving">正在保存...</string>
-    <string name="settings_gemini_guide_url" translatable="false">https://medium.com/@tejakarlapudi.apps/setting-up-gemini-api-key-in-quick-search-25ee92aa4311</string>
     <string name="settings_model_picker_search_hint">搜索模型</string>
     <string name="settings_model_picker_more_models_hint">正在显示最新模型。搜索以查找其他模型。</string>
-    <string name="settings_search_engine_alias_suffix_desc">当您在查询内容的末尾加上别名时触发该搜索引擎。别名放在句首时也将始终保持生效。</string>
+    <string name="settings_search_engine_alias_suffix_desc">在查询内容的末尾输入别名时也会触发</string>
+    <string name="settings_alias_suffix_space_required">别名后需要空格</string>
+    <string name="dialog_alias_info_search_type_start_or_end">在查询内容的开头或末尾输入此别名，即可触发 %1$s 搜索。</string>
+    <string name="dialog_alias_info_tool_start_or_end">在查询内容的开头或末尾输入此别名，即可进入 %1$s 模式。</string>
     <string name="settings_search_engine_alias_suffix_title">查询后别名</string>
+    <string name="settings_search_engine_options_title">搜索引擎选项</string>
+    <string name="settings_search_options_title">搜索选项</string>
+    <string name="settings_open_search_results_in_title">搜索结果打开方式</string>
+    <string name="settings_search_results_in_app_browser_toggle">在内置浏览器中打开搜索结果</string>
     <string name="settings_search_engine_browser_default">系统默认浏览器</string>
     <string name="settings_search_engine_browser_label">打开于</string>
     <string name="settings_search_engine_display_compact_desc">始终在键盘上方以水平列表的形式可见展示</string>
@@ -1012,8 +1047,6 @@
     <!-- ============================================================================
          Settings - Backup, Feedback &amp; About
          ============================================================================ -->
-    <string name="release_notes_action_all_features">所有功能</string>
-    <string name="release_notes_action_more">查看旧版本</string>
     <string name="release_notes_previous_versions">历史版本</string>
     <string name="release_notes_previous_versions_unavailable">无法加载历史版本</string>
     <string name="release_notes_action_got_it">知道了</string>
@@ -1033,7 +1066,17 @@
     <string name="settings_backup_export_option_pinned_items_title">固定的项目</string>
     <string name="settings_backup_export_option_api_keys">API 密钥</string>
     <string name="settings_backup_export_selection_title">导出数据</string>
-    <string name="settings_backup_export_success">配置设置导出成功。</string>
+    <string name="auto_backup_schedule_title">定时自动备份</string>
+    <string name="auto_backup_title">自动备份</string>
+    <string name="auto_backup_schedule_desc">将导出数据中勾选的项目备份到你选择的文件夹。</string>
+    <string name="auto_backup_frequency_every_3_days">每 3 天</string>
+    <string name="auto_backup_choose_folder">选择文件夹</string>
+    <string name="auto_backup_folder_title">备份文件夹</string>
+    <string name="auto_backup_kept_backups_title">保留的备份数</string>
+    <string name="auto_backup_status_last_backup">上次备份 %1$s</string>
+    <string name="auto_backup_status_pending">首次备份待进行</string>
+    <string name="auto_backup_status_failed">上次备份失败</string>
+    <string name="auto_backup_folder_failed">无法使用该文件夹，请选择其他文件夹。</string>
     <string name="settings_backup_import_button">导入</string>
     <string name="settings_backup_import_failed">无法导入设置。</string>
     <string name="settings_backup_import_success">配置设置导入成功。</string>
@@ -1041,9 +1084,8 @@
     <string name="settings_backup_import_warning_title">导入配置设置吗？</string>
     <string name="settings_backup_restore_desc">导出或导入您的应用配置设置</string>
     <string name="settings_backup_restore_title">备份与恢复</string>
-    <string name="settings_feedback_developer_desc">创作者：%1$s</string>
     <string name="settings_feedback_developer_name">Teja Karlapudi</string>
-    <string name="settings_feedback_developer_title">%1$s v%2$s</string>
+    <string name="settings_feedback_developer_made_by">创作者</string>
     <string name="settings_feedback_github_desc">在 GitHub 上查看此开源项目的源码</string>
     <string name="settings_feedback_github_title">开发进度</string>
     <string name="settings_feedback_rate_desc">如果您觉得本应用对您有所帮助，请留下 5 星好评 🙏</string>
@@ -1051,7 +1093,6 @@
     <string name="settings_feedback_send_desc">反馈故障 Bug 或提交新功能需求</string>
     <string name="settings_feedback_send_title">发送反馈</string>
     <string name="settings_open_source_licenses_load_failed">无法加载开源许可证。</string>
-    <string name="settings_open_source_licenses_loading">正在加载许可证…</string>
     <string name="settings_open_source_licenses_tap_to_view">点击以查看许可证正文文本</string>
     <string name="settings_open_source_licenses_title">开源许可证</string>
 
@@ -1089,7 +1130,6 @@
     <string name="date_calculator_category_time_ranges">时间段范围</string>
     <string name="date_calculator_info_title">日期与时间计算器</string>
     <string name="date_calculator_invalid_date">日期或时间无效或无法识别</string>
-    <string name="date_calculator_toggle_action_desc">开启或关闭日期时间计算器</string>
     <string name="date_calculator_toggle_desc">使用实例指南</string>
     <string name="dictionary_example_label">示例：%1$s</string>
     <string name="dictionary_definition_not_found">未找到“%1$s”的释义</string>
@@ -1099,17 +1139,15 @@
     <string name="dictionary_toggle_desc">例如：define serendipity</string>
     <string name="dictionary_toggle_title">词典</string>
     <string name="weather_toggle_title">天气</string>
-    <string name="weather_toggle_desc">指定地点的今天天气</string>
+    <string name="weather_toggle_desc">所选地点的天气</string>
     <string name="weather_location_label">默认地点</string>
     <string name="weather_location_hint">示例：北京</string>
     <string name="weather_error_location_required">请输入地点或在设置中配置默认地点</string>
     <string name="get_weather">获取天气</string>
-    <string name="weather_in_location">%1$s天气</string>
     <string name="weather_temperature_unit_label">温度单位</string>
     <string name="weather_temperature_unit_celsius">摄氏度 (°C)</string>
     <string name="weather_temperature_unit_fahrenheit">华氏度 (°F)</string>
     <string name="get_currency_value">获取货币汇率</string>
-    <string name="get_time">获取时间</string>
     <string name="search_in_dictionary">在词典中查询</string>
     <string name="unit_converter_category_angle">角度</string>
     <string name="unit_converter_category_area">面积</string>
@@ -1126,8 +1164,6 @@
     <string name="unit_converter_enter_conversion_hint">输入要转换的单位 (例如, 5lbs in kgs)</string>
     <string name="unit_converter_info_title">单位转换器</string>
     <string name="unit_converter_invalid_or_unsupported_query">单位转换请求无效或暂不支持</string>
-    <string name="unit_converter_toggle_action_desc">开启或关闭单位转换器</string>
-    <string name="world_clock_error_not_recognized">无法解析该时间请求。请尝试输入城市、国家、时区或明确的时间表达方式。</string>
     <string name="world_clock_toggle_desc">例如：Time in Tokyo</string>
     <string name="world_clock_toggle_title">世界时钟</string>
 
@@ -1146,6 +1182,14 @@
     <string name="shortcut_voice_search_short_label">语音搜索</string>
     <string name="voice_input_not_available">目前无法使用语音输入法。</string>
     <string name="widget_background_color_custom_dialog_title">自定义色彩</string>
+    <string name="color_picker_hex">十六进制颜色 (#RRGGBB)</string>
+    <string name="color_picker_hue">色相</string>
+    <string name="color_picker_saturation">饱和度</string>
+    <string name="color_picker_brightness">亮度</string>
+    <string name="color_picker_increase_saturation">提高饱和度</string>
+    <string name="color_picker_decrease_saturation">降低饱和度</string>
+    <string name="color_picker_increase_brightness">提高亮度</string>
+    <string name="color_picker_decrease_brightness">降低亮度</string>
     <string name="widget_border_color">边框颜色</string>
     <string name="widget_custom_button_add_desc">添加自定义按钮</string>
     <string name="widget_custom_buttons_dialog_hint">搜索应用、应用快捷方式、联系人、文件、文件夹、笔记及设备系统设置。</string>
@@ -1182,14 +1226,29 @@
     <string name="widget_countdown_format_detailed">详细</string>
     <string name="widget_countdown_format_progress">进度 %</string>
     <string name="widget_countdown_progress_hint">显示自设定日期以来已过去的时间比例。</string>
+    <string name="widget_world_clock_widget_title">世界时钟小部件</string>
+    <string name="widget_reminders_widget_title">提醒小部件</string>
+    <string name="widget_reminders_empty">没有即将到来的提醒</string>
+    <string name="widget_reminders_show_today_tomorrow">显示今天和明天即将到来的提醒</string>
+    <plurals name="widget_reminders_show_next_days">
+        <item quantity="other">显示接下来%d天即将到来的提醒</item>
+    </plurals>
+    <string name="widget_world_clock_locations">地点</string>
+    <string name="widget_world_clock_add_location">添加地点</string>
+    <string name="widget_world_clock_search_hint">搜索国家/地区或时区</string>
+    <string name="widget_world_clock_no_results">未找到地点</string>
+    <string name="widget_world_clock_edit_name">编辑时钟名称</string>
+    <string name="widget_world_clock_tap_action">点按操作</string>
+    <string name="widget_world_clock_tap_action_clock">时钟应用</string>
+    <string name="widget_world_clock_tap_action_tip">在你选择其他内容之前，点按小部件会打开时钟应用。</string>
     <string name="widget_icon_center">居中</string>
     <string name="widget_icon_left">居左</string>
     <string name="widget_icon_off">关闭</string>
-    <string name="widget_loading_state">正在加载小部件设置…</string>
     <string name="widget_mic_action_default">默认语音</string>
     <string name="widget_mic_action_digital_assistant">数字助理</string>
-    <string name="widget_mic_action_digital_assistant_limitation">受 Android 系统机制限制，除非您已将 Google 设为默认的数字助理应用，否则无法正常呼出助理。</string>
-    <string name="widget_mic_action_digital_assistant_link_phrase">数字助理应用</string>
+    <string name="widget_mic_action_digital_assistant_current">%1$s 当前已设为你的数字助理，点按此处即可更改。</string>
+    <string name="widget_mic_action_digital_assistant_none">尚未设置数字助理，点按此处即可设置。</string>
+    <string name="widget_mic_action_digital_assistant_tap_here">点按此处</string>
     <string name="widget_mic_icon">麦克风图标</string>
     <string name="widget_search_icon">搜索图标</string>
     <string name="widget_settings_title">搜索小部件样式</string>
@@ -1208,12 +1267,29 @@
     <string name="widget_toggle_show_label">Quick Search 文本提示</string>
     <string name="widget_toggle_show_empty_date">没有项目时显示日期</string>
     <string name="widgets_panel_title">小部件管理</string>
+    <string name="widget_edit_layout">编辑小组件布局</string>
+    <string name="widget_move_left">向左移动</string>
+    <string name="widget_move_right">向右移动</string>
+    <string name="widget_increase_width">增加宽度</string>
+    <string name="widget_decrease_width">减小宽度</string>
+    <string name="widget_increase_height">增加高度</string>
+    <string name="widget_decrease_height">减小高度</string>
+    <string name="widgets_panel_lock_layout">锁定布局</string>
+    <string name="widgets_panel_unlock_layout">解锁布局</string>
+    <string name="widgets_panel_page_zone_previous">上一页</string>
+    <string name="widgets_panel_page_zone_next">下一页</string>
+    <string name="widgets_panel_page_zone_new">新页面</string>
     <string name="widgets_picker_empty">未找到任何小部件。</string>
-    <string name="widgets_picker_loading">正在加载小部件...</string>
     <string name="widgets_picker_preview_unavailable">暂无预览效果</string>
     <string name="widgets_picker_title">添加小部件</string>
     <string name="widgets_picker_widget_count">%1$d 个小部件</string>
     <string name="widgets_picker_widget_grid_size">%1$d x %2$d</string>
+    <string name="widget_add_to_stack">添加到堆叠</string>
+    <string name="widget_stack_picker_empty">没有适合此尺寸的小组件。</string>
+    <string name="widget_stack_picker_subtitle">可放入此堆叠的小组件</string>
+    <string name="widget_reorder_stack">重新排列堆叠</string>
+    <string name="widget_reorder_stack_info">拖动以重新排序。最上面的小组件会最先显示。</string>
+    <string name="widget_stack_page_indicator">第 %1$d 页，共 %2$d 页</string>
 
     <!-- ============================================================================
          Permissions &amp; Onboarding
@@ -1222,14 +1298,15 @@
     <string name="permissions_calling_desc">允许直接呼叫您的联系人，省去跳转并开启系统拨号盘的步骤。</string>
     <string name="settings_notifications_permission_title">发送通知</string>
     <string name="permissions_notifications_desc">用于提醒通知以及将搜索结果固定到通知面板</string>
-    <string name="permissions_notification_access_desc">启用通知圆点和通知历史记录功能所需</string>
+    <string name="permissions_notification_access_desc">启用通知圆点、通知历史记录和实用的一览功能所需。</string>
     <string name="permissions_accessibility_lock_screen_title">无障碍</string>
-    <string name="permissions_accessibility_lock_screen_desc">用于通过双击手势锁定屏幕、使用刘海手势、通过边缘滑动手势或悬浮按钮启动 Quick Search，以及在 Quick Search 之外使用 SpeedBump。</string>
+    <string name="permissions_accessibility_lock_screen_desc">启用手势、悬浮按钮和 SpeedBump。</string>
+    <string name="permissions_microphone_title">麦克风</string>
+    <string name="permissions_microphone_desc">用于直接在搜索栏中语音输入，以低调的动画代替全屏提示。</string>
     <string name="permissions_contacts_desc">允许检索、匹配并展示您设备通讯录中的联系人信息。</string>
     <string name="permissions_files_desc">用于在您的个人文档、下载内容和其他本地文件中开展精确检索。</string>
     <string name="permissions_files_title">文件读写权限</string>
     <string name="permissions_granted">已授予</string>
-    <string name="permissions_mandatory_indicator">*</string>
     <string name="permissions_reminder_dialog_message">若您后续改变了关于 %1$s 权限的想法，可以随时前往应用系统设置页面内重新授予该项权限。</string>
     <string name="permissions_reminder_dialog_title">权限未授予</string>
     <string name="permissions_screen_subtitle">所有权限均为可选。它们仅用于解锁额外功能，您的数据会保留在您的设备上。</string>
@@ -1237,6 +1314,10 @@
     <string name="permissions_open_source_desc">查看这些权限的具体使用方式。</string>
     <string name="permissions_open_source_action">点按查看代码。</string>
     <string name="permissions_screen_optional_emphasis">可选</string>
+    <string name="permissions_trust_optional">所有权限均为可选</string>
+    <string name="permissions_trust_on_device">您的数据只保留在设备上</string>
+    <string name="permissions_trust_open_source">完全开源</string>
+    <string name="permissions_trust_view_code">查看代码</string>
     <string name="permissions_usage_desc">用于在智能建议面板中优先展示您近期最常使用或新运行的应用。</string>
     <string name="setup_action_next">下一步</string>
     <string name="setup_action_skip_permissions">不授予权限，继续</string>
@@ -1264,33 +1345,12 @@
     <string name="browser_in_app_name">内置浏览器</string>
     <string name="open_with_engine">使用 %1$s 打开</string>
     <string name="search_engine_ai_mode">AI 模式</string>
-    <string name="search_engine_amazon">Amazon</string>
-    <string name="search_engine_bing">Bing</string>
     <string name="search_engine_brave">Brave 搜索</string>
-    <string name="search_engine_chatgpt">ChatGPT</string>
-    <string name="search_engine_claude">Claude</string>
     <string name="search_engine_custom">自定义搜索</string>
-    <string name="search_engine_duckduckgo">DuckDuckGo</string>
-    <string name="search_engine_fdroid">F-Droid</string>
-    <string name="search_engine_facebook_marketplace">Facebook Marketplace</string>
-    <string name="search_engine_gemini">Gemini</string>
-    <string name="search_engine_google">Google</string>
     <string name="search_engine_google_drive">Google Drive</string>
     <string name="search_engine_google_maps">Google Maps</string>
     <string name="search_engine_google_photos">Google Photos</string>
-    <string name="search_engine_google_play">Google Play</string>
-    <string name="search_engine_grok">Grok</string>
-    <string name="search_engine_onboarding_description">当您输入搜索内容并点击这些搜索引擎图标时，系统将直接前往对应的应用进行定向检索。您可以通过长按来对它们进行修改编辑。</string>
-    <string name="search_engine_perplexity">Perplexity</string>
-    <string name="search_engine_reddit">Reddit</string>
-    <string name="search_engine_spotify">Spotify</string>
-    <string name="search_engine_startpage">Startpage</string>
-    <string name="search_engine_waze">Waze</string>
     <string name="search_engine_wikipedia">维基百科 (Wikipedia)</string>
-    <string name="search_engine_x">X</string>
-    <string name="search_engine_you_com">You.com</string>
-    <string name="search_engine_youtube">YouTube</string>
-    <string name="search_engine_youtube_music">YouTube Music</string>
     <string name="search_on_engine">在 %1$s 上搜索</string>
 
     <!-- ============================================================================
@@ -1298,6 +1358,8 @@
          ============================================================================ -->
     <string name="auto_close_overlay_toggle_desc">当成功开启搜索结果目标项后，应用将自动退出至后台</string>
     <string name="auto_close_overlay_toggle_title">自动关闭应用</string>
+    <string name="open_keyboard_button_toggle_title">打开键盘按钮</string>
+    <string name="open_keyboard_button_toggle_desc">键盘未打开时显示打开键盘和麦克风按钮。</string>
     <string name="excluded_item_type_app_results">应用 (搜索结果)</string>
     <string name="excluded_item_type_app_shortcut">应用快捷方式</string>
     <string name="excluded_item_type_app_suggestions">应用 (桌面建议)</string>
@@ -1340,9 +1402,7 @@
     <string name="widget_custom_button_change_colour">更改颜色</string>
     <string name="widget_custom_button_choose_colour">选择文件夹颜色</string>
     <string name="search_engine_google_translate">谷歌翻译</string>
-    <string name="search_engine_kagi">Kagi</string>
     <string name="search_engine_kagi_assistant">Kagi Assistant</string>
-    <string name="search_engine_muse">Muse</string>
     <string name="tasker_integration_title">Tasker 操作</string>
     <string name="tasker_integration_description">使用广播 Intent 创建 Tasker 操作。</string>
     <string name="tasker_add_intent_title">添加 Tasker 广播 Intent</string>
@@ -1360,7 +1420,8 @@
     <string name="icon_picker_no_icon_packs">未安装可用于更改应用图标的图标包。</string>
     <string name="icon_picker_download_icon_packs">下载</string>
     <string name="app_menu_usage_today">今天已使用 %1$s · 已打开 %2$s</string>
-    <string name="app_menu_version">v%1$s</string>
+    <string name="app_menu_version">版本 %1$s</string>
+    <string name="app_menu_details_hint">向左滑动查看应用的更多信息</string>
     <plurals name="app_menu_opened_count"><item quantity="one">%d 次</item><item quantity="other">%d 次</item></plurals>
     <plurals name="app_menu_usage_hours"><item quantity="one">%d 小时</item><item quantity="other">%d 小时</item></plurals>
     <plurals name="app_menu_usage_minutes"><item quantity="one">%d 分钟</item><item quantity="other">%d 分钟</item></plurals>
@@ -1375,9 +1436,12 @@
     <string name="speed_bump_explainer_just_enabled">你刚刚为 %1$s 开启了此功能</string>
     <string name="speed_bump_overlay_prompt">%1$s 即将打开…</string>
     <string name="speed_bump_overlay_title">深呼吸一下</string>
-    <string name="speed_bump_title">SpeedBump</string>
+    <string name="speed_bump_pause_action">暂停 SpeedBump</string>
+    <string name="speed_bump_pause_menu_title">暂停 %1$s 的 SpeedBump</string>
     <string name="speed_bump_outside_quick_search_title">扩展 SpeedBump</string>
     <string name="speed_bump_outside_quick_search_desc">在 Quick Search 之外打开应用时也应用 SpeedBump</string>
+    <string name="app_lock_outside_quick_search_title">扩展应用锁</string>
+    <string name="app_lock_outside_quick_search_desc">在 Quick Search 之外打开已锁定的应用时要求解锁</string>
     <string name="home_upcoming_alarm">即将响铃的闹钟</string>
     <string name="home_upcoming_alarm_hide_app">隐藏来自 %1$s 的闹钟</string>
     <string name="home_low_battery_saver_off">点按即可开启省电模式</string>
@@ -1422,7 +1486,6 @@
     <string name="settings_tavily_mode_when_unsupported">作为备用</string>
     <string name="settings_tavily_mode_always_desc">所有模型都使用它进行网页搜索。</string>
     <string name="settings_tavily_mode_when_unsupported_desc">仅在所选模型无法进行网页搜索时使用。</string>
-    <string name="settings_weather_no_web_search_warning">天气需要网页结果。请选择支持网页搜索的模型，或在“API 密钥设置”中添加 Tavily API 密钥。</string>
     <string name="tavily_search_failed_toast">Tavily 网页搜索失败，将在没有网页结果的情况下回答。</string>
     <string name="search_hint_reminders">搜索提醒…</string>
     <string name="search_hint_bookmarks">搜索书签…</string>
@@ -1472,7 +1535,6 @@
     <string name="bookmarks_link_label">链接</string>
     <string name="bookmarks_invalid_link">请输入有效的网址</string>
     <string name="reminders_permission_hint">需要权限才能显示提醒通知。点按以允许。</string>
-    <string name="reminders_home_card_dismiss">从主屏幕移除</string>
     <string name="settings_include_past_reminders_title">过去的提醒</string>
     <string name="settings_include_past_reminders_desc">在搜索结果中显示过去的提醒</string>
     <string name="app_setting_create_reminder">创建提醒</string>

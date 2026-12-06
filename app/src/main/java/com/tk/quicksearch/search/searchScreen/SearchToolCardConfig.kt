@@ -17,9 +17,7 @@ internal fun toolCardConfig(
     showDictionarySearchCard: Boolean,
     onDictionarySearchClick: () -> Unit,
     showWeatherSearchCard: Boolean,
-    isWeatherAliasMode: Boolean,
-    trimmedQuery: String,
-    weatherLocation: String,
+    weatherLocation: String?,
     onWeatherSearchClick: () -> Unit,
     showCustomToolSearchCard: Boolean,
     customToolName: String?,
@@ -27,8 +25,6 @@ internal fun toolCardConfig(
     showTaskerIntentCard: Boolean,
     taskerIntentName: String?,
     onTaskerIntentClick: () -> Unit,
-    showWorldClockSearchCard: Boolean,
-    onWorldClockSearchClick: () -> Unit,
 ): ToolCardConfig? {
     return if (isSearchHistoryExpanded) {
                 null
@@ -61,14 +57,9 @@ internal fun toolCardConfig(
                     showWeatherSearchCard ->
                             ToolCardConfig(
                                     label =
-                                        if (isWeatherAliasMode && trimmedQuery.isBlank()) {
-                                            stringResource(
-                                                R.string.weather_in_location,
-                                                weatherLocation,
-                                            )
-                                        } else {
-                                            stringResource(R.string.get_weather)
-                                        },
+                                        weatherLocation?.let {
+                                            stringResource(R.string.weather_get_for_location, it)
+                                        } ?: stringResource(R.string.get_weather),
                                     icon = MaterialSymbols.Cloud,
                                     onClick = onWeatherSearchClick,
                             )
@@ -86,12 +77,6 @@ internal fun toolCardConfig(
                                     ),
                                     appIconPackage = com.tk.quicksearch.tools.tasker.TaskerIntegration.PACKAGE_NAME,
                                     onClick = onTaskerIntentClick,
-                            )
-                    showWorldClockSearchCard ->
-                            ToolCardConfig(
-                                    label = stringResource(R.string.get_time),
-                                    icon = MaterialSymbols.AccessTime,
-                                    onClick = onWorldClockSearchClick,
                             )
                     else -> null
                 }

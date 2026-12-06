@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
@@ -33,9 +35,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.search.common.AddToHomeHandler
-import com.tk.quicksearch.search.core.AppIconShape
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.notificationDots.NotificationBadges
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.preferences.UiPreferences
 import com.tk.quicksearch.search.models.AppInfo
@@ -83,14 +87,14 @@ internal fun AppGrid(
         appIconShape: AppIconShape,
         themedIconsEnabled: Boolean = true,
         showWallpaperBackground: Boolean = false,
-        notificationDotKeys: Set<String> = emptySet(),
-        showPinnedIndicators: Boolean = false,
+        notificationBadges: NotificationBadges = NotificationBadges.None,
         reorderPinnedApps: Boolean = false,
         scrollableRowCount: Int? = null,
         shortcutActions: AppGridShortcutActions? = null,
         onMergeEntries: ((AppGridEntry, AppGridEntry, List<AppGridEntry>) -> Unit)? = null,
         onFolderClick: (ResolvedAppFolder) -> Unit = {},
         onDeleteFolder: (ResolvedAppFolder) -> Unit = {},
+        onMoveFolderToWidgetsPanel: ((ResolvedAppFolder) -> Unit)? = null,
         dropTarget: AppGridDropTarget? = null,
 ) {
     var displayedEntries by remember(reorderPinnedApps) { mutableStateOf(entries) }
@@ -165,6 +169,9 @@ internal fun AppGrid(
         }
     }
     val density = LocalDensity.current
+    // Drag offsets are on-screen pixels, while cell math runs from the grid's start edge, which is
+    // the right edge in RTL.
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     BoxWithConstraints(
             modifier =
@@ -186,6 +193,7 @@ internal fun AppGrid(
         val rowSpacingPx = with(LocalDensity.current) { AppGridRowSpacing.toPx() }
         val reorderRestSlopPx = with(LocalDensity.current) { MergeableReorderRestSlop.toPx() }
         val rowItemWidthPx = with(LocalDensity.current) { rowItemWidth.toPx() }
+        val gridWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val scrollContainerHeight =
                 scrollableRowCount?.takeIf { it > 0 }?.let { visibleRows ->
                     val sizeScale = UiPreferences.appIconSizeScale(appIconSizeStep)
@@ -252,15 +260,22 @@ internal fun AppGrid(
                     appsInPersistedGridOrder(reorderedVisualApps, columns, oneHandedMode)
         }
 
-        // The dragged item's center, in grid coordinates.
+        // The dragged item's center, in grid coordinates measured from the start edge.
         fun dragCenter(state: PinnedAppDragState): Offset {
             val itemHeightPx = measuredItemHeightPx.takeIf { it > 0f } ?: rowItemWidthPx
             val startColumn = state.startIndex % columns
             val startRow = state.startIndex / columns
             return Offset(
-                    startColumn * (rowItemWidthPx + spacingPx) + rowItemWidthPx / 2f + state.offsetX,
+                    startColumn * (rowItemWidthPx + spacingPx) + rowItemWidthPx / 2f +
+                            screenToGridDeltaX(state.offsetX, isRtl),
                     startRow * (itemHeightPx + rowSpacingPx) + itemHeightPx / 2f + state.offsetY,
             )
+        }
+
+        // The dragged item's center in the grid's local (left-to-right) layout coordinates.
+        fun dragCenterInLayout(state: PinnedAppDragState): Offset {
+            val center = dragCenter(state)
+            return Offset(gridToLayoutX(center.x, gridWidthPx, isRtl), center.y)
         }
 
         // The cell under the dragged item's center, and how far the center is from that cell's
@@ -309,7 +324,7 @@ internal fun AppGrid(
             dragState =
                     state.copy(
                             startIndex = targetIndex,
-                            offsetX = state.offsetX - layoutShiftX,
+                            offsetX = state.offsetX - screenToGridDeltaX(layoutShiftX, isRtl),
                             offsetY = state.offsetY - layoutShiftY,
                     )
         }
@@ -356,8 +371,9 @@ internal fun AppGrid(
                     }
                 }
 
+        val showFullAppNames = isSearching && LocalShowFullAppNames.current
         val createAppState =
-                remember(getAppNickname, getAppTrigger, pinnedPackageNames) {
+                remember(getAppNickname, getAppTrigger, pinnedPackageNames, showFullAppNames) {
                     { app: AppInfo ->
                         AppState(
                                 hasNickname = !getAppNickname(app.launchCountKey()).isNullOrBlank(),
@@ -368,6 +384,7 @@ internal fun AppGrid(
                                                 app.packageName != context.packageName,
                                 showAppLabel = showAppLabels,
                                 isOverlayPresentation = isOverlayPresentation,
+                                showFullAppName = showFullAppNames,
                         )
                     }
                 }
@@ -405,7 +422,7 @@ internal fun AppGrid(
                 val rootCenter =
                         gridCoordinatesHolder[0]
                                 ?.takeIf { it.isAttached }
-                                ?.localToRoot(dragCenter(updatedState))
+                                ?.localToRoot(dragCenterInLayout(updatedState))
                 val isOver = rootCenter != null && dropTarget.contains(rootCenter)
                 if (isOver != isOverDropTarget) {
                     isOverDropTarget = isOver
@@ -547,6 +564,7 @@ internal fun AppGrid(
                                 folder = entry.folder,
                                 onClick = { onFolderClick(entry.folder) },
                                 onDelete = { onDeleteFolder(entry.folder) },
+                                onMoveToWidgetsPanel = onMoveFolderToWidgetsPanel?.let { move -> { move(entry.folder) } },
                                 iconPackPackage = iconPackPackage,
                                 showLabel = showAppLabels,
                                 isOverlayPresentation = isOverlayPresentation,
@@ -588,8 +606,7 @@ internal fun AppGrid(
                                 appIconShape = appIconShape,
                                 themedIconsEnabled = themedIconsEnabled,
                                 showWallpaperBackground = showWallpaperBackground,
-                                notificationDotKeys = notificationDotKeys,
-                                showPinnedIndicators = showPinnedIndicators,
+                                notificationBadges = notificationBadges,
                                 onItemMeasured = { height ->
                                     measuredItemHeightPx = height.toFloat()
                                 },
@@ -598,8 +615,12 @@ internal fun AppGrid(
                 }
             }
         } else {
+            // The rounding slack trimmed from each tile would otherwise collect on the right, so
+            // half of it goes on the left to center full rows; short rows stay start-aligned.
+            val rowLeftover =
+                    maxWidth - rowItemWidth * columns - horizontalSpacing * (columns - 1)
             FlowRow(
-                    modifier = gridModifier,
+                    modifier = gridModifier.padding(start = (rowLeftover / 2).coerceAtLeast(0.dp)),
                     horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
                     verticalArrangement = Arrangement.spacedBy(AppGridRowSpacing),
                     maxItemsInEachRow = columns,
@@ -653,6 +674,7 @@ internal fun AppGrid(
                                     folder = entry.folder,
                                     onClick = { onFolderClick(entry.folder) },
                                     onDelete = { onDeleteFolder(entry.folder) },
+                                    onMoveToWidgetsPanel = onMoveFolderToWidgetsPanel?.let { move -> { move(entry.folder) } },
                                     iconPackPackage = iconPackPackage,
                                     showLabel = showAppLabels,
                                     isOverlayPresentation = isOverlayPresentation,
@@ -712,7 +734,9 @@ internal fun AppGrid(
                                     modifier = tileModifier,
                                     appInfo = app,
                                     shortcuts = appShortcuts,
-                                    appActions = createAppActions(app),
+                                    // Remembered per app: a fresh AppActions holds new lambdas, so it never
+                                    // compares equal and every tile would recompose with the grid.
+                                    appActions = remember(app, createAppActions) { createAppActions(app) },
                                     appState = createAppState(app),
                                     iconPackPackage = iconPackPackage,
                                     isPredicted = app.launchCountKey() == predictedAppKey,
@@ -721,8 +745,7 @@ internal fun AppGrid(
                                     appIconShape = appIconShape,
                                     themedIconsEnabled = themedIconsEnabled,
                                     showWallpaperBackground = showWallpaperBackground,
-                                    notificationDotKeys = notificationDotKeys,
-                                    showPinnedIndicators = showPinnedIndicators,
+                                    notificationBadges = notificationBadges,
                                     isDragging = isThisDragging,
                                     isMergeSource = isMergeSource,
                                     fadeMergeSource = fadeMergeSource,

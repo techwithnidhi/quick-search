@@ -1,6 +1,9 @@
 package com.tk.quicksearch.search.core
 
-import android.widget.Toast
+import com.tk.quicksearch.app.LauncherAppIcon
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import com.tk.quicksearch.R
 import com.tk.quicksearch.overlay.OverlayModeController
 import com.tk.quicksearch.search.apps.IconPackService
@@ -13,7 +16,6 @@ import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderId
 import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderRegistry
 import com.tk.quicksearch.tools.aiSearch.LlmTextModel
 import com.tk.quicksearch.tools.aiSearch.resolveModelSelection
-import com.tk.quicksearch.settings.settingsDetailScreen.AiBackedToolConfigId
 import com.tk.quicksearch.shared.util.isLowRamDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -25,7 +27,6 @@ import kotlinx.coroutines.withContext
 internal interface SearchPreferencesStateAccess {
     var enabledFileTypes: Set<FileType>
     var showFolders: Boolean
-    var filePreviewsEnabled: Boolean
     var showSystemFiles: Boolean
     var folderWhitelistPatterns: Set<String>
     var folderBlacklistPatterns: Set<String>
@@ -50,6 +51,7 @@ internal interface SearchPreferencesStateAccess {
     var themedIconsEnabled: Boolean
     var deviceThemeEnabled: Boolean
     var amoledThemeEnabled: Boolean
+    var searchChromeBlurEnabled: Boolean
     var maskUnsupportedIconPackIcons: Boolean
     var wallpaperBackgroundAlpha: Float
     var wallpaperBlurRadius: Float
@@ -94,34 +96,6 @@ internal class SearchPreferencesDelegate(
 ) {
     @Volatile internal var lastModelRefreshAtMillis = 0L
     @Volatile internal var lastModelRefreshProviderIds: Set<AiSearchLlmProviderId> = emptySet()
-
-    fun setCalculatorEnabled(enabled: Boolean) {
-        scope.launch(Dispatchers.IO) {
-            userPreferences.setCalculatorEnabled(enabled)
-            updateFeatureState { it.copy(calculatorEnabled = enabled) }
-        }
-    }
-
-    fun setUnitConverterEnabled(enabled: Boolean) {
-        scope.launch(Dispatchers.IO) {
-            userPreferences.setUnitConverterEnabled(enabled)
-            updateFeatureState { it.copy(unitConverterEnabled = enabled) }
-        }
-    }
-
-    fun setDateCalculatorEnabled(enabled: Boolean) {
-        scope.launch(Dispatchers.IO) {
-            userPreferences.setDateCalculatorEnabled(enabled)
-            updateFeatureState { it.copy(dateCalculatorEnabled = enabled) }
-        }
-    }
-
-    fun setColorVisualizerEnabled(enabled: Boolean) {
-        scope.launch(Dispatchers.IO) {
-            userPreferences.setColorVisualizerEnabled(enabled)
-            updateFeatureState { it.copy(colorVisualizerEnabled = enabled) }
-        }
-    }
 
     fun setCurrencyConverterEnabled(enabled: Boolean) {
         scope.launch(Dispatchers.IO) {
@@ -217,6 +191,14 @@ internal class SearchPreferencesDelegate(
             value = enabled,
             preferenceSetter = userPreferences::setNotificationDotsEnabled,
             stateUpdater = { updateConfigState { state -> state.copy(notificationDotsEnabled = it) } },
+        )
+    }
+
+    fun setNotificationCountsEnabled(enabled: Boolean) {
+        updateBooleanPreference(
+            value = enabled,
+            preferenceSetter = userPreferences::setNotificationCountsEnabled,
+            stateUpdater = { updateConfigState { state -> state.copy(notificationCountsEnabled = it) } },
         )
     }
 
@@ -579,6 +561,13 @@ internal class SearchPreferencesDelegate(
         }
     }
 
+    fun setResultCardStyle(style: ResultCardStyle) {
+        scope.launch(Dispatchers.IO) {
+            userPreferences.setResultCardStyle(style)
+            updateConfigState { it.copy(resultCardStyle = style) }
+        }
+    }
+
     fun resetHomeTextColorForNewWallpaper() {
         scope.launch(Dispatchers.IO) {
             if (stateAccess.homeTextColorOverride == null) return@launch
@@ -595,21 +584,29 @@ internal class SearchPreferencesDelegate(
             userPreferences.clearHomeTextColorOverride()
             stateAccess.backgroundSource = source
             stateAccess.homeTextColorOverride = null
-            val autoTheme =
-                if (source != BackgroundSource.THEME && stateAccess.appTheme != AppTheme.MONOCHROME) {
-                    userPreferences.setAppTheme(AppTheme.MONOCHROME)
-                    stateAccess.appTheme = AppTheme.MONOCHROME
-                    AppTheme.MONOCHROME
-                } else {
-                    null
-                }
+            // A Colorful theme stays over a wallpaper or custom image and keeps its own accent; the
+            // wallpaper accent only pairs with the Default theme.
+            val dropWallpaperAccent =
+                source != BackgroundSource.THEME &&
+                    stateAccess.appTheme != AppTheme.MONOCHROME &&
+                    stateAccess.accentColorMode == AccentColorMode.FROM_WALLPAPER
+            if (dropWallpaperAccent) {
+                userPreferences.setAccentColorMode(AccentColorMode.NONE)
+                stateAccess.accentColorMode = AccentColorMode.NONE
+            }
             updateConfigState {
                 it.copy(
                     backgroundSource = source,
                     showWallpaperBackground = source != BackgroundSource.THEME,
-                    appTheme = autoTheme ?: it.appTheme,
+                    accentColorMode = if (dropWallpaperAccent) AccentColorMode.NONE else it.accentColorMode,
                     homeTextColorOverride = null,
                 )
+            }
+            if (dropWallpaperAccent) {
+                withContext(Dispatchers.Main) {
+                    val app = applicationProvider()
+                    AppMessages.show(app, app.getString(R.string.settings_accent_color_default_theme_required_toast))
+                }
             }
             stateAccess.saveStartupSurfaceSnapshotAsync(
                 forcePreviewRefresh = true,
@@ -660,6 +657,13 @@ internal class SearchPreferencesDelegate(
         }
     }
 
+    fun setAppIconCornerPercent(percent: Int) {
+        val normalized = UiPreferences.normalizeAppIconCornerPercent(percent)
+        // Icons re-render from this process-wide value right away; persisting follows on IO.
+        com.tk.quicksearch.search.apps.setAppIconCornerPercent(normalized)
+        scope.launch(Dispatchers.IO) { userPreferences.setAppIconCornerPercent(normalized) }
+    }
+
     fun setLauncherAppIcon(selection: LauncherAppIcon) {
         scope.launch(Dispatchers.IO) {
             if (stateAccess.launcherAppIcon == selection) return@launch
@@ -668,9 +672,6 @@ internal class SearchPreferencesDelegate(
             updateConfigState { it.copy(launcherAppIcon = selection) }
             stateAccess.applyLauncherIconSelection(selection)
         }
-    }
-
-    fun onSystemDarkModeChanged(isDarkMode: Boolean, currentAppThemeMode: AppThemeMode) {
     }
 
     fun setThemedIconsEnabled(enabled: Boolean) {
@@ -723,6 +724,15 @@ internal class SearchPreferencesDelegate(
             userPreferences.setAmoledThemeEnabled(enabled)
             stateAccess.amoledThemeEnabled = enabled
             updateConfigState { it.copy(amoledThemeEnabled = enabled) }
+        }
+    }
+
+    fun setSearchChromeBlurEnabled(enabled: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            if (stateAccess.searchChromeBlurEnabled == enabled) return@launch
+            userPreferences.setSearchChromeBlurEnabled(enabled)
+            stateAccess.searchChromeBlurEnabled = enabled
+            updateConfigState { it.copy(searchChromeBlurEnabled = enabled) }
         }
     }
 

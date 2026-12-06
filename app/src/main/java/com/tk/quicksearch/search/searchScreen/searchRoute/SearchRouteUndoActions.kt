@@ -27,7 +27,10 @@ import com.tk.quicksearch.search.other.OtherSearchItemAction
 import com.tk.quicksearch.search.other.OtherSearchItemId
 import com.tk.quicksearch.search.other.OtherSearchItemRegistry
 import com.tk.quicksearch.search.utils.FileUtils
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import com.tk.quicksearch.shared.ui.components.AppUndoSnackbarHost
+import com.tk.quicksearch.shared.ui.components.LocalUndoSnackbarAnchor
+import com.tk.quicksearch.shared.ui.components.UndoSnackbarAnchor
 import com.tk.quicksearch.shared.ui.components.UndoSnackbarVisuals
 import com.tk.quicksearch.shared.ui.components.rememberUndoSnackbarController
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
@@ -35,6 +38,8 @@ import kotlinx.coroutines.launch
 
 internal data class RouteUndoActions(
     val snackbarHostState: SnackbarHostState,
+    /** Shared with the overlay when it hosts the snackbar, so it can lift above the bottom chrome. */
+    val snackbarAnchor: UndoSnackbarAnchor,
     val popupUndoSnackbar: @Composable BoxScope.() -> Unit,
     val showUndoSnackbarWithIcon: (String, androidx.compose.ui.graphics.vector.ImageVector?, () -> Unit) -> Unit,
     val onHideAppWithUndo: (AppInfo) -> Unit,
@@ -60,6 +65,8 @@ internal fun rememberRouteUndoActions(
     // Read at click time so the action lambdas stay stable across search state updates.
     val latestUiState by rememberUpdatedState(uiState)
     val snackbarHostState = remember { SnackbarHostState() }
+    val localSnackbarAnchor = remember { UndoSnackbarAnchor() }
+    val snackbarAnchor = LocalUndoSnackbarAnchor.current ?: localSnackbarAnchor
     val effectiveSnackbarHostState = overlaySnackbarHostState ?: snackbarHostState
     val snackbarScope = rememberCoroutineScope()
     // Mirrors the undo snackbar inside popups so it isn't hidden behind them.
@@ -80,6 +87,7 @@ internal fun rememberRouteUndoActions(
             }
         }
     val undoSnackbar = rememberUndoSnackbarController(effectiveSnackbarHostState)
+    AppMessages.HostEffect(undoSnackbar, AppMessages.ScreenHostPriority)
     val showUndoSnackbarVisuals: (UndoSnackbarVisuals, () -> Unit) -> Unit = undoSnackbar::show
     val showUndoSnackbar: (String, () -> Unit) -> Unit = { message, onUndo -> undoSnackbar.show(message, onUndo = onUndo) }
 
@@ -195,17 +203,17 @@ internal fun rememberRouteUndoActions(
                 },
             )
         }
-    val onDeleteNoteWithUndo: (NoteInfo) -> Unit = noteDelete@{ note ->
-        val staged = viewModel.stageDeleteNote(note) ?: return@noteDelete
-        val label = staged.title.ifBlank { context.getString(R.string.notes_untitled) }
-        var wasUndone = false
-        showUndoSnackbar(
-            context.getString(R.string.toast_excluded_from_results, label),
-        ) {
-            wasUndone = true
-            viewModel.undoDeleteNote(staged.noteId)
-        }
+    val onDeleteNoteWithUndo: (NoteInfo) -> Unit = { note ->
         snackbarScope.launch {
+            val staged = viewModel.stageDeleteNote(note) ?: return@launch
+            val label = staged.title.ifBlank { context.getString(R.string.notes_untitled) }
+            var wasUndone = false
+            showUndoSnackbar(
+                context.getString(R.string.toast_excluded_from_results, label),
+            ) {
+                wasUndone = true
+                viewModel.undoDeleteNote(staged.noteId)
+            }
             kotlinx.coroutines.delay(2_500L)
             if (!wasUndone) {
                 viewModel.finalizeDeleteNote(staged.noteId)
@@ -231,6 +239,7 @@ internal fun rememberRouteUndoActions(
 
     return RouteUndoActions(
         snackbarHostState = snackbarHostState,
+        snackbarAnchor = snackbarAnchor,
         popupUndoSnackbar = popupUndoSnackbar,
         showUndoSnackbarWithIcon = showUndoSnackbarWithIcon,
         onHideAppWithUndo = onHideAppWithUndo,

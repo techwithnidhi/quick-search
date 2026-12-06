@@ -1,94 +1,70 @@
 package com.tk.quicksearch.search.searchScreen.components
 
+import com.tk.quicksearch.searchEngines.AliasValidator.splitAliasCodes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
-import com.tk.quicksearch.search.core.SearchTarget
-import com.tk.quicksearch.searchEngines.getId
 import com.tk.quicksearch.tools.aiSearch.QuickSearchHelp
 import java.util.Locale
 
 @Composable
-internal fun rememberAliasHighlightVisualTransformation(
-    enabledTargets: List<SearchTarget>,
+internal fun rememberAliasHighlightOutputTransformation(
     shortcutCodes: Map<String, String>,
     shortcutEnabled: Map<String, Boolean>,
     triggerWords: Collection<String>,
-    isSearchEngineAliasSuffixEnabled: Boolean,
+    isAliasSuffixEnabled: Boolean,
     highlightColor: Color,
-): VisualTransformation {
-    val searchTargetIds =
-        remember(enabledTargets) {
-            enabledTargets.mapTo(mutableSetOf()) { it.getId() }
-        }
+): OutputTransformation {
     val activeAliases =
         remember(shortcutCodes, shortcutEnabled, triggerWords) {
             buildSet {
                 shortcutCodes.entries
                     .asSequence()
                     .filter { (id, code) -> code.isNotBlank() && (shortcutEnabled[id] != false) }
-                    .mapNotNull { (_, rawAlias) ->
-                        val normalized = rawAlias.trim().lowercase(Locale.getDefault())
-                        normalized.takeIf { it.isNotEmpty() }
-                    }.forEach(::add)
+                    .flatMap { (_, rawAlias) -> splitAliasCodes(rawAlias) }
+                    .forEach(::add)
                 triggerWords
                     .asSequence()
-                    .map { it.trim().lowercase(Locale.getDefault()) }
-                    .filter { it.isNotEmpty() }
+                    .flatMap { splitAliasCodes(it) }
                     .forEach(::add)
             }.toList().sortedByDescending { it.length }
         }
-    val activeSearchTargetAliases =
-        remember(shortcutCodes, shortcutEnabled, searchTargetIds) {
+    // Every alias can also end the query; trigger words only work at the start.
+    val activeSuffixAliases =
+        remember(shortcutCodes, shortcutEnabled) {
             shortcutCodes.entries
                 .asSequence()
-                .filter { (id, _) -> id in searchTargetIds }
                 .filter { (id, code) -> code.isNotBlank() && (shortcutEnabled[id] != false) }
-                .map { (_, code) -> code.trim().lowercase(Locale.getDefault()) }
-                .filter { it.isNotEmpty() }
+                .flatMap { (_, code) -> splitAliasCodes(code) }
                 .toSet()
                 .toList()
                 .sortedByDescending { it.length }
         }
-    return remember(activeAliases, activeSearchTargetAliases, isSearchEngineAliasSuffixEnabled, highlightColor) {
-        AliasHighlightVisualTransformation(
+    return remember(activeAliases, activeSuffixAliases, isAliasSuffixEnabled, highlightColor) {
+        AliasHighlightOutputTransformation(
             prefixAliases = activeAliases,
-            suffixAliases = activeSearchTargetAliases,
+            suffixAliases = activeSuffixAliases,
             highlightColor = highlightColor,
-            highlightSuffixAlias = isSearchEngineAliasSuffixEnabled,
+            highlightSuffixAlias = isAliasSuffixEnabled,
         )
     }
 }
 
+/** Colors the alias the query starts or ends with; the text and cursor are left as typed. */
 @Stable
-private class AliasHighlightVisualTransformation(
+private class AliasHighlightOutputTransformation(
     private val prefixAliases: List<String>,
     private val suffixAliases: List<String>,
     private val highlightColor: Color,
     private val highlightSuffixAlias: Boolean,
-) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val query = text.text
-        val highlightRange = resolveHighlightRange(query)
-        if (highlightRange == null) {
-            return TransformedText(text, OffsetMapping.Identity)
-        }
-        val transformed =
-            AnnotatedString.Builder(text)
-                .apply {
-                    addStyle(
-                        style = SpanStyle(color = highlightColor),
-                        start = highlightRange.first,
-                        end = highlightRange.last + 1,
-                    )
-                }.toAnnotatedString()
-        return TransformedText(transformed, OffsetMapping.Identity)
+) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        val highlightRange = resolveHighlightRange(asCharSequence().toString()) ?: return
+        addStyle(SpanStyle(color = highlightColor), highlightRange.first, highlightRange.last + 1)
     }
 
     private fun resolveHighlightRange(query: String): IntRange? {

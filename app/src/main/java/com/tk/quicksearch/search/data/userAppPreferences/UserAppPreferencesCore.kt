@@ -1,21 +1,21 @@
 package com.tk.quicksearch.search.data.userAppPreferences
 
 import android.content.Context
+import com.tk.quicksearch.search.appSettings.BooleanSetting
 import com.tk.quicksearch.search.core.CallingApp
 import com.tk.quicksearch.search.core.CustomSearchEngine
 import com.tk.quicksearch.search.core.CustomTool
 import com.tk.quicksearch.search.core.MessagingApp
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.AppTheme
-import com.tk.quicksearch.search.core.AppSuggestionTabType
-import com.tk.quicksearch.search.core.SearchEngine
 import com.tk.quicksearch.search.core.SearchSection
 import com.tk.quicksearch.search.data.CalendarRepository
-import com.tk.quicksearch.search.data.TodayGlanceEvents
-import com.tk.quicksearch.search.data.loadTodayGlanceEvents
-import com.tk.quicksearch.search.data.markTodayGlanceEventDone
+import com.tk.quicksearch.search.glance.TodayGlanceEvents
+import com.tk.quicksearch.search.glance.loadTodayGlanceEvents
+import com.tk.quicksearch.search.glance.markTodayGlanceEventDone
 import com.tk.quicksearch.search.data.preferences.*
 import com.tk.quicksearch.search.models.FileType
+import com.tk.quicksearch.search.noted.NotedEndAlias
 import com.tk.quicksearch.search.searchHistory.SearchHistoryPreferences
 import com.tk.quicksearch.searchEngines.AliasValidator.isValidGeneralAliasCode
 import com.tk.quicksearch.searchEngines.AliasValidator.normalizeShortcutCodeInput
@@ -56,12 +56,6 @@ open class UserAppPreferencesCore(protected val context: Context) {
     protected val weatherPreferences by lazy { WeatherPreferences(context) }
     protected val searchEnginePreferences by lazy { SearchEnginePreferences(context) }
     protected val aliasPreferences by lazy { AliasPreferences(context) }
-    protected val geminiPreferences by lazy { GeminiPreferences(context) }
-    protected val openAiPreferences by lazy { OpenAiPreferences(context) }
-    protected val anthropicPreferences by lazy { AnthropicPreferences(context) }
-    protected val groqPreferences by lazy { GroqPreferences(context) }
-    protected val metaPreferences by lazy { MetaPreferences(context) }
-    protected val openCodePreferences by lazy { OpenCodePreferences(context) }
     protected val customLlmProviderPreferences by lazy { CustomLlmProviderPreferences(context) }
     protected val tavilyPreferences by lazy { TavilyPreferences(context) }
     protected val llmPreferences by lazy { LlmPreferences(context) }
@@ -309,9 +303,12 @@ open class UserAppPreferencesCore(protected val context: Context) {
 
     fun setShowFoldersInResults(show: Boolean) = filePreferences.setShowFoldersInResults(show)
 
-    fun areFilePreviewsEnabled(): Boolean = filePreferences.areFilePreviewsEnabled()
+    internal fun isBooleanSettingEnabled(setting: BooleanSetting): Boolean =
+        sharedPrefs.getBoolean(setting.preferenceKey, setting.defaultValue)
 
-    fun setFilePreviewsEnabled(enabled: Boolean) = filePreferences.setFilePreviewsEnabled(enabled)
+    internal fun setBooleanSetting(setting: BooleanSetting, enabled: Boolean) {
+        sharedPrefs.edit().putBoolean(setting.preferenceKey, enabled).apply()
+    }
 
     fun getShowSystemFiles(): Boolean = filePreferences.getShowSystemFiles()
 
@@ -410,10 +407,6 @@ open class UserAppPreferencesCore(protected val context: Context) {
 
     fun unpinNote(noteId: Long): Set<Long> = notesPreferences.unpinNote(noteId)
 
-    fun getNotesJson(): String = notesPreferences.getNotesJson()
-
-    fun setNotesJson(json: String) = notesPreferences.setNotesJson(json)
-
     fun nextNoteId(): Long = notesPreferences.nextNoteId()
 
     fun ensureNoteIdCounterAtLeast(nextCandidate: Long) =
@@ -482,100 +475,40 @@ open class UserAppPreferencesCore(protected val context: Context) {
     // Gesture Preferences
     // ============================================================================
 
-    fun getSwipeRightAction(): SwipeGestureAction = gesturesPreferences.getSwipeRightAction()
+    fun actionFor(direction: SwipeDirection): SwipeGestureAction = gesturesPreferences.actionFor(direction)
 
-    fun setSwipeRightAction(action: SwipeGestureAction) = gesturesPreferences.setSwipeRightAction(action)
+    fun actionFor(gesture: HomeGesture, isDefaultLauncher: Boolean = true): HomeSwipeGestureAction =
+        gesturesPreferences.actionFor(gesture, isDefaultLauncher)
 
-    fun getSwipeRightCustomAction(): String? = gesturesPreferences.getSwipeRightCustomAction()
+    fun setActionFor(direction: SwipeDirection, action: SwipeGestureAction) =
+        gesturesPreferences.setActionFor(direction, action)
 
-    fun setSwipeRightCustomAction(actionJson: String?) = gesturesPreferences.setSwipeRightCustomAction(actionJson)
-    fun getSwipeRightAliasTarget(): String? = gesturesPreferences.getSwipeRightAliasTarget()
-    fun setSwipeRightAliasTarget(targetId: String?) = gesturesPreferences.setSwipeRightAliasTarget(targetId)
+    fun setActionFor(gesture: HomeGesture, action: HomeSwipeGestureAction) =
+        gesturesPreferences.setActionFor(gesture, action)
+
+    fun customActionFor(direction: SwipeDirection): String? = gesturesPreferences.customActionFor(direction)
+
+    fun customActionFor(gesture: HomeGesture): String? = gesturesPreferences.customActionFor(gesture)
+
+    fun setCustomActionFor(direction: SwipeDirection, actionJson: String?) =
+        gesturesPreferences.setCustomActionFor(direction, actionJson)
+
+    fun setCustomActionFor(gesture: HomeGesture, actionJson: String?) =
+        gesturesPreferences.setCustomActionFor(gesture, actionJson)
+
+    fun aliasTargetFor(direction: SwipeDirection): String? = gesturesPreferences.aliasTargetFor(direction)
+
+    fun aliasTargetFor(gesture: HomeGesture): String? = gesturesPreferences.aliasTargetFor(gesture)
+
+    fun setAliasTargetFor(direction: SwipeDirection, targetId: String?) =
+        gesturesPreferences.setAliasTargetFor(direction, targetId)
+
+    fun setAliasTargetFor(gesture: HomeGesture, targetId: String?) =
+        gesturesPreferences.setAliasTargetFor(gesture, targetId)
 
     fun isLauncherSwipeRightEnabled(): Boolean = gesturesPreferences.isLauncherSwipeRightEnabled()
 
     fun setLauncherSwipeRightEnabled(enabled: Boolean) = gesturesPreferences.setLauncherSwipeRightEnabled(enabled)
-
-    fun getSwipeLeftAction(): SwipeGestureAction = gesturesPreferences.getSwipeLeftAction()
-
-    fun setSwipeLeftAction(action: SwipeGestureAction) = gesturesPreferences.setSwipeLeftAction(action)
-
-    fun getSwipeLeftCustomAction(): String? = gesturesPreferences.getSwipeLeftCustomAction()
-
-    fun setSwipeLeftCustomAction(actionJson: String?) = gesturesPreferences.setSwipeLeftCustomAction(actionJson)
-    fun getSwipeLeftAliasTarget(): String? = gesturesPreferences.getSwipeLeftAliasTarget()
-    fun setSwipeLeftAliasTarget(targetId: String?) = gesturesPreferences.setSwipeLeftAliasTarget(targetId)
-
-    fun getSwipeUpAction(): SwipeGestureAction = gesturesPreferences.getSwipeUpAction()
-
-    fun setSwipeUpAction(action: SwipeGestureAction) = gesturesPreferences.setSwipeUpAction(action)
-
-    fun getSwipeUpCustomAction(): String? = gesturesPreferences.getSwipeUpCustomAction()
-
-    fun setSwipeUpCustomAction(actionJson: String?) = gesturesPreferences.setSwipeUpCustomAction(actionJson)
-    fun getSwipeUpAliasTarget(): String? = gesturesPreferences.getSwipeUpAliasTarget()
-    fun setSwipeUpAliasTarget(targetId: String?) = gesturesPreferences.setSwipeUpAliasTarget(targetId)
-
-    fun getSwipeDownAction(): SwipeGestureAction = gesturesPreferences.getSwipeDownAction()
-
-    fun setSwipeDownAction(action: SwipeGestureAction) = gesturesPreferences.setSwipeDownAction(action)
-
-    fun getSwipeDownCustomAction(): String? = gesturesPreferences.getSwipeDownCustomAction()
-
-    fun setSwipeDownCustomAction(actionJson: String?) = gesturesPreferences.setSwipeDownCustomAction(actionJson)
-    fun getSwipeDownAliasTarget(): String? = gesturesPreferences.getSwipeDownAliasTarget()
-    fun setSwipeDownAliasTarget(targetId: String?) = gesturesPreferences.setSwipeDownAliasTarget(targetId)
-
-    fun getHomeSwipeUpAction(): HomeSwipeGestureAction = gesturesPreferences.getHomeSwipeUpAction()
-
-    fun setHomeSwipeUpAction(action: HomeSwipeGestureAction) = gesturesPreferences.setHomeSwipeUpAction(action)
-
-    fun getHomeSwipeUpCustomAction(): String? = gesturesPreferences.getHomeSwipeUpCustomAction()
-
-    fun setHomeSwipeUpCustomAction(actionJson: String?) = gesturesPreferences.setHomeSwipeUpCustomAction(actionJson)
-    fun getHomeSwipeUpAliasTarget(): String? = gesturesPreferences.getHomeSwipeUpAliasTarget()
-    fun setHomeSwipeUpAliasTarget(targetId: String?) = gesturesPreferences.setHomeSwipeUpAliasTarget(targetId)
-
-    fun getHomeSwipeDownAction(isDefaultLauncher: Boolean = true): HomeSwipeGestureAction =
-        gesturesPreferences.getHomeSwipeDownAction(isDefaultLauncher)
-
-    fun setHomeSwipeDownAction(action: HomeSwipeGestureAction) = gesturesPreferences.setHomeSwipeDownAction(action)
-
-    fun getHomeSwipeDownCustomAction(): String? = gesturesPreferences.getHomeSwipeDownCustomAction()
-
-    fun setHomeSwipeDownCustomAction(actionJson: String?) = gesturesPreferences.setHomeSwipeDownCustomAction(actionJson)
-    fun getHomeSwipeDownAliasTarget(): String? = gesturesPreferences.getHomeSwipeDownAliasTarget()
-    fun setHomeSwipeDownAliasTarget(targetId: String?) = gesturesPreferences.setHomeSwipeDownAliasTarget(targetId)
-
-    fun getHomeDoubleTapAction(): HomeSwipeGestureAction = gesturesPreferences.getHomeDoubleTapAction()
-
-    fun setHomeDoubleTapAction(action: HomeSwipeGestureAction) = gesturesPreferences.setHomeDoubleTapAction(action)
-
-    fun getHomeDoubleTapCustomAction(): String? = gesturesPreferences.getHomeDoubleTapCustomAction()
-
-    fun setHomeDoubleTapCustomAction(actionJson: String?) = gesturesPreferences.setHomeDoubleTapCustomAction(actionJson)
-    fun getHomeDoubleTapAliasTarget(): String? = gesturesPreferences.getHomeDoubleTapAliasTarget()
-    fun setHomeDoubleTapAliasTarget(targetId: String?) = gesturesPreferences.setHomeDoubleTapAliasTarget(targetId)
-
-    fun getHomeTwoFingerSwipeUpAction(): HomeSwipeGestureAction = gesturesPreferences.getHomeTwoFingerSwipeUpAction()
-
-    fun setHomeTwoFingerSwipeUpAction(action: HomeSwipeGestureAction) = gesturesPreferences.setHomeTwoFingerSwipeUpAction(action)
-
-    fun getHomeTwoFingerSwipeUpCustomAction(): String? = gesturesPreferences.getHomeTwoFingerSwipeUpCustomAction()
-
-    fun setHomeTwoFingerSwipeUpCustomAction(actionJson: String?) = gesturesPreferences.setHomeTwoFingerSwipeUpCustomAction(actionJson)
-    fun getHomeTwoFingerSwipeUpAliasTarget(): String? = gesturesPreferences.getHomeTwoFingerSwipeUpAliasTarget()
-    fun setHomeTwoFingerSwipeUpAliasTarget(targetId: String?) = gesturesPreferences.setHomeTwoFingerSwipeUpAliasTarget(targetId)
-
-    fun getHomeTwoFingerSwipeDownAction(): HomeSwipeGestureAction = gesturesPreferences.getHomeTwoFingerSwipeDownAction()
-
-    fun setHomeTwoFingerSwipeDownAction(action: HomeSwipeGestureAction) = gesturesPreferences.setHomeTwoFingerSwipeDownAction(action)
-
-    fun getHomeTwoFingerSwipeDownCustomAction(): String? = gesturesPreferences.getHomeTwoFingerSwipeDownCustomAction()
-
-    fun setHomeTwoFingerSwipeDownCustomAction(actionJson: String?) = gesturesPreferences.setHomeTwoFingerSwipeDownCustomAction(actionJson)
-    fun getHomeTwoFingerSwipeDownAliasTarget(): String? = gesturesPreferences.getHomeTwoFingerSwipeDownAliasTarget()
-    fun setHomeTwoFingerSwipeDownAliasTarget(targetId: String?) = gesturesPreferences.setHomeTwoFingerSwipeDownAliasTarget(targetId)
 
     // ============================================================================
     // App Shortcut Preferences
@@ -647,6 +580,9 @@ open class UserAppPreferencesCore(protected val context: Context) {
 
     fun getAllAppNicknames(): Map<String, String> = nicknamePreferences.getAllAppNicknames()
 
+    /** Changes whenever any nickname, trigger or alias entry is written. */
+    fun getSearchCustomizationVersion(): Long = nicknamePreferences.getSearchCustomizationVersion()
+
     fun getAppNickname(appKey: String): String? =
             nicknamePreferences.getAppNickname(appKey)
 
@@ -715,13 +651,7 @@ open class UserAppPreferencesCore(protected val context: Context) {
             nickname: String?,
     ) = nicknamePreferences.setCalendarEventNickname(eventId, nickname)
 
-    fun hasAnyNicknameItems(): Boolean =
-            getAllAppNicknames().isNotEmpty() ||
-                    getAllAppShortcutNicknames().isNotEmpty() ||
-                    nicknamePreferences.getAllContactNicknames().isNotEmpty() ||
-                    nicknamePreferences.getAllFileNicknames().isNotEmpty() ||
-                    nicknamePreferences.getAllSettingNicknames().isNotEmpty() ||
-                    nicknamePreferences.getAllCalendarEventNicknames().isNotEmpty()
+    fun hasAnyNicknameItems(): Boolean = nicknamePreferences.hasAnyNickname()
 
     // ============================================================================
     // Trigger Preferences
@@ -737,6 +667,9 @@ open class UserAppPreferencesCore(protected val context: Context) {
 
     fun setAppShortcutTrigger(shortcutId: String, trigger: ResultTrigger?) =
             triggerPreferences.setAppShortcutTrigger(shortcutId, trigger)
+
+    fun getAllAppShortcutTriggers(): Map<String, ResultTrigger> =
+            triggerPreferences.getAllAppShortcutTriggers()
 
     fun getContactTrigger(contactId: Long): ResultTrigger? =
             triggerPreferences.getContactTrigger(contactId)
@@ -778,8 +711,10 @@ open class UserAppPreferencesCore(protected val context: Context) {
     fun getAllTriggerWordsById(): Map<String, String> =
             triggerPreferences.getAllTriggerWordsById()
 
+    /** Includes the Noted aliases (with their defaults) only while Noted Integration is on. */
     fun getAllAliasWordsById(): Map<String, String> =
-            aliasPreferences.getAllAliasWordsById()
+            aliasPreferences.getAllAliasWordsById() - NotedEndAlias.all.map { it.aliasTargetId }.toSet() +
+                NotedEndAlias.activeAliasesById(context)
 
     fun hasAnyTriggerItems(): Boolean = getAllTriggerWordsById().isNotEmpty()
 

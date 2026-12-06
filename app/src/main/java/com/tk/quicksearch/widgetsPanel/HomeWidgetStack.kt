@@ -1,5 +1,6 @@
 package com.tk.quicksearch.widgetsPanel
 
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -7,10 +8,8 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -58,11 +57,16 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.tk.quicksearch.R
+import com.tk.quicksearch.app.navigation.LocalRootPageSettled
 import com.tk.quicksearch.search.core.ItemPriorityConfig
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,17 +128,32 @@ private class HomeReorderShift(
 
 // Home motion is snappier than the widgets panel's: entries shift out of the way while a widget
 // is dragged, and resizes should track the finger closely.
-private val HomeReorderMotion =
-    spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-internal val HomeWidgetLayoutMotion =
-    spring<Dp>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+private val HomeReorderMotion = AppMotion.placement<Float>()
+internal val HomeWidgetLayoutMotion = AppMotion.placement<Dp>()
+
+private sealed interface HomeStackSheet {
+    data class AddTo(
+        val ownerId: Int,
+        val fit: WidgetStackFit,
+    ) : HomeStackSheet
+
+    data class Reorder(
+        val ownerId: Int,
+    ) : HomeStackSheet
+}
 
 private data class HomeWidgetDrag(
     val appWidgetId: Int,
     val startTop: Int,
     val startColumn: Int,
     val startOriginY: Float,
-    val startGapPx: Float,
+    val startStackHeight: Float,
+    // Where every other widget sat when the drag began, measured from Home's anchored end, so
+    // widgets in empty space hold still while the dragged one moves around them.
+    val startDistances: Map<Int, Float>,
+    // Placements when the drag began; each move re-slots the dragged widget among these, so rows
+    // it passes through on the way are not left split.
+    val startWidgets: List<PanelWidgetInfo>,
 )
 
 /**
@@ -159,6 +178,7 @@ internal fun HomeWidgetStack(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val horizontalSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val appWidgetManager = remember(context) { AppWidgetManager.getInstance(context.applicationContext) }
 
     var editingWidgetId by remember { mutableStateOf<Int?>(null) }
@@ -183,11 +203,14 @@ internal fun HomeWidgetStack(
     var settleJob by remember { mutableStateOf<Job?>(null) }
     // Written during measure and read only from gesture callbacks, so it isn't snapshot state.
     val gridUnitWidthPx = remember { floatArrayOf(0f) }
-    // Let Home draw before third-party RemoteViews are inflated.
+    // Let Home finish sliding in before third-party RemoteViews are inflated.
+    val pageSettled = LocalRootPageSettled.current
     var showHostedWidgets by remember { mutableStateOf(false) }
     val bounds = remember { mutableMapOf<Any, HomeEntryBounds>() }
     // Each widget's on-screen bounds, for the screen-level edit tap guard.
     val windowBounds = remember { mutableMapOf<Int, Rect>() }
+    // Widgets laid out with an old fixed gap, written during measure; see the migration below.
+    val appliedLegacyGaps = remember { HashSet<Int>() }
 
     val displayWidgets = liveWidgets ?: widgets
     val entries = homeLayoutEntries(layoutOrder, isReversed, if (showWidgets) displayWidgets else emptyList())
@@ -197,7 +220,8 @@ internal fun HomeWidgetStack(
     val currentLayoutOrder by rememberUpdatedState(layoutOrder)
     val currentIsReversed by rememberUpdatedState(isReversed)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(pageSettled) {
+        if (!pageSettled || showHostedWidgets) return@LaunchedEffect
         withFrameNanos { }
         showHostedWidgets = true
     }
@@ -211,6 +235,24 @@ internal fun HomeWidgetStack(
         if (!showWidgets) editingWidgetId = null
     }
 
+    // Wait for the incoming page to settle, and suspend updates while a query hides the widgets.
+    DisposableEffect(host, showWidgets, showHostedWidgets) {
+        host.setSuspended(!showWidgets || !showHostedWidgets)
+        onDispose { }
+    }
+
+    LaunchedEffect(host, widgets) {
+        host.retainViews(widgets.flatMapTo(HashSet()) { it.pageIds })
+    }
+
+    // The host outlives Home's page, keeping its widget views for the next time Home is shown.
+    DisposableEffect(host) {
+        onDispose { host.detachSurface() }
+    }
+    // Views kept from Home's last showing are already inflated, so they show during the slide in;
+    // only new views wait for the page to settle. Snapshot at entry: a shown view is no longer kept.
+    val keptViewIds = remember(host) { host.keptViewIds() }
+
     // Home scrolls under the widgets: a touch that stops a fling, or one the scroll takes over,
     // must not turn into a long-press edit.
     val currentIsScrollInProgress by rememberUpdatedState(isScrollInProgress)
@@ -223,12 +265,36 @@ internal fun HomeWidgetStack(
             .collect { inProgress -> if (inProgress) host.cancelAllPendingLongPresses() }
     }
 
+    // Converts old fixed gaps to offsets from where the widgets sit now, so they stop moving when
+    // Home content grows into their empty space.
+    LaunchedEffect(widgets, showWidgets, pageSettled) {
+        if (!showWidgets || !pageSettled) return@LaunchedEffect
+        withFrameNanos { }
+        if (isInteracting || appliedLegacyGaps.isEmpty()) return@LaunchedEffect
+        val stepPx = with(density) { HomeWidgetGapStep.toPx() }
+        val stackHeight = stackHeightPx[0]
+        val changes =
+            widgets.mapNotNull { widget ->
+                val home = widget.home ?: return@mapNotNull null
+                if (widget.appWidgetId !in appliedLegacyGaps || home.offsetSteps != null) return@mapNotNull null
+                val entryBounds = bounds[widget.appWidgetId] ?: return@mapNotNull null
+                val distance =
+                    if (isReversed) stackHeight - entryBounds.top - entryBounds.height else entryBounds.top.toFloat()
+                val offsetSteps = (distance / stepPx).roundToInt().coerceIn(0, HOME_WIDGET_OFFSET_STEPS_MAX)
+                widget.appWidgetId to home.copy(offsetSteps = offsetSteps)
+            }.toMap()
+        if (changes.isNotEmpty()) HomePinnedWidgetsStore.updatePlacements(context, changes)
+    }
+
     LaunchedEffect(widgets) {
         val editing = editingWidgetId ?: return@LaunchedEffect
         if (widgets.none { it.appWidgetId == editing }) editingWidgetId = null
     }
 
     BackHandler(enabled = editingWidgetId != null) { editingWidgetId = null }
+
+    // Add-to-stack picker or reorder drawer for a Home stack, by the stack's owner id.
+    var stackSheet by remember { mutableStateOf<HomeStackSheet?>(null) }
 
     val editGuard = LocalHomeWidgetEditGuard.current
     DisposableEffect(editGuard, editingWidgetId) {
@@ -284,13 +350,29 @@ internal fun HomeWidgetStack(
         val widget = currentDisplayWidgets.firstOrNull { it.appWidgetId == appWidgetId } ?: return
         val home = widget.home ?: return
         val startTop = bounds[appWidgetId]?.top ?: 0
+        val stackHeight = stackHeightPx[0]
+        val startDistances =
+            currentDisplayWidgets
+                .filter { it.appWidgetId != appWidgetId }
+                .mapNotNull { other ->
+                    val otherBounds = bounds[other.appWidgetId] ?: return@mapNotNull null
+                    val distance =
+                        if (currentIsReversed) {
+                            stackHeight - otherBounds.top - otherBounds.height
+                        } else {
+                            otherBounds.top.toFloat()
+                        }
+                    other.appWidgetId to distance
+                }.toMap()
         drag =
             HomeWidgetDrag(
                 appWidgetId = appWidgetId,
                 startTop = startTop,
                 startColumn = home.column,
                 startOriginY = stackOriginY,
-                startGapPx = home.gapSteps * with(density) { HomeWidgetGapStep.toPx() },
+                startStackHeight = stackHeight,
+                startDistances = startDistances,
+                startWidgets = currentDisplayWidgets,
             )
         dragTargetIndex = -1
         draggedCurrentTop = startTop
@@ -306,102 +388,106 @@ internal fun HomeWidgetStack(
     ) {
         val active = drag ?: return
         dragOffsetY = totalDy
-        val current = liveWidgets ?: currentWidgets
-        val visual = homeLayoutEntries(currentLayoutOrder, currentIsReversed, current)
-        val draggedBounds = bounds[active.appWidgetId]
-        val draggedHeight = draggedBounds?.height ?: 0
-        val draggedTop = draggedBounds?.top ?: active.startTop
-        val stepPx = with(density) { HomeWidgetGapStep.toPx() }
-        val spacingPx = with(density) { spacing.toPx() }
-        val currentGapPx =
-            (current.firstOrNull { it.appWidgetId == active.appWidgetId }?.home?.gapSteps ?: 0) * stepPx
-        // The stack slides while empty space grows in one-handed mode, so read the finger in the
-        // stack's own coordinates instead of the screen's.
-        val fingerTop = active.startTop + totalDy - (stackOriginY - active.startOriginY)
+        val visual = homeLayoutEntries(currentLayoutOrder, currentIsReversed, active.startWidgets)
+        val draggedHeight = bounds[active.appWidgetId]?.height ?: 0
+        // Rounded like the layout rounds it, so widgets holding still don't drift by a pixel per step.
+        val stepPx = with(density) { HomeWidgetGapStep.roundToPx().toFloat() }
+        // Work in the stack as it was when the drag began. One-handed Home is bottom aligned, so
+        // as empty space comes and goes the stack's top moves while its bottom stays put; shifting
+        // positions to that start frame keeps entries that hold still on screen still here too.
+        val frameShift = if (currentIsReversed) active.startStackHeight - stackHeightPx[0] else 0f
+        val fingerTop = active.startTop + totalDy
         val draggedCenter = fingerTop + draggedHeight / 2f
         val others =
             visual.filterNot {
                 it is HomeLayoutEntry.Widget && it.widget.appWidgetId == active.appWidgetId
             }
-        // Entries past the dragged widget carry its empty space; measuring against where they sit
-        // without it keeps every reorder threshold reachable however large the space grows.
-        fun entryTopWithoutGap(entryBounds: HomeEntryBounds): Float =
-            if (entryBounds.top > draggedTop) entryBounds.top - currentGapPx else entryBounds.top.toFloat()
-
         var targetIndex = others.size
         for ((index, entry) in others.withIndex()) {
             val entryBounds = bounds[entry.key] ?: continue
             if (entryBounds.height <= 0) continue
-            if (entryTopWithoutGap(entryBounds) + entryBounds.height / 2f > draggedCenter) {
+            if (entryBounds.top + frameShift + entryBounds.height / 2f > draggedCenter) {
                 targetIndex = index
                 break
             }
         }
+        val heightOf = { key: Any -> bounds[key]?.height ?: 0 }
+        val unitWidth = gridUnitWidthPx[0]
+        val draggedHome = active.startWidgets.firstOrNull { it.appWidgetId == active.appWidgetId }?.home
+        val draggedColumnSpan = draggedHome?.columnSpan ?: WIDGET_PANEL_GRID_COLUMNS
+        val draggedColumn =
+            if (draggedHome == null || unitWidth <= 0f) {
+                draggedHome?.column ?: 0
+            } else {
+                (active.startColumn + (totalDx * horizontalSign / unitWidth).roundToInt())
+                    .coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - draggedColumnSpan)
+            }
+        // Level with a widget whose row has room at the dragged columns: join that row.
+        val joinIndex =
+            homeRowJoinIndex(
+                others = others,
+                isReversed = currentIsReversed,
+                heightOf = heightOf,
+                topOf = { key -> bounds[key]?.let { it.top + frameShift } },
+                centerY = draggedCenter,
+                column = draggedColumn,
+                columnSpan = draggedColumnSpan,
+            )?.takeIf { clampHomeWidgetTargetIndex(others, it, currentIsReversed) == it }
+        targetIndex =
+            joinIndex
+                ?: clampHomeWidgetTargetIndex(
+                    others,
+                    snapHomeInsertOutOfRows(others, currentIsReversed, heightOf, targetIndex),
+                    currentIsReversed,
+                )
         if (targetIndex != dragTargetIndex) {
             if (dragTargetIndex != -1) reorderEpoch++
             dragTargetIndex = targetIndex
         }
 
-        // Only at the open end of Home does the leftover distance between the finger and the
-        // widget's slot become empty space, so the widget stays where it was dropped. Between
-        // items there is no room to spare: the widget takes a slot and Home reflows as before.
-        val openEndKey = if (currentIsReversed) HOME_STACK_LEADING_KEY else HOME_STACK_TRAILING_KEY
-        val isAtOpenEnd =
-            others.isOpenEndIndex(targetIndex, currentIsReversed) { entry ->
-                bounds[entry.key]?.height ?: 0
-            } && (bounds[openEndKey]?.height ?: 0) <= 0
-        val rawGapPx =
-            if (currentIsReversed) {
-                // Reversed Home is bottom aligned: the space goes after the widget, and the entry
-                // below it stays put while everything above rides up with the widget.
-                val successorTop =
-                    others
-                        .drop(targetIndex)
-                        .firstNotNullOfOrNull { entry -> bounds[entry.key]?.takeIf { it.height > 0 } }
-                        ?.let { it.top - spacingPx }
-                        ?: stackHeightPx[0]
-                successorTop - (fingerTop + draggedHeight)
-            } else {
-                val predecessorBottom =
-                    others
-                        .take(targetIndex)
-                        .asReversed()
-                        .firstNotNullOfOrNull { entry -> bounds[entry.key]?.takeIf { it.height > 0 } }
-                        ?.let { entryTopWithoutGap(it) + it.height + spacingPx }
-                        ?: 0f
-                fingerTop - predecessorBottom
-            }
-        // A gap can never outrun the finger: without the bottom alignment reversed Home relies on
-        // (a scrolled or overflowing Home), the space would otherwise feed itself. Away from the
-        // open end the space is dropped outright, so nothing invisible is left behind to come back
-        // the next time the widget lands at the end.
-        val travelLimit = kotlin.math.abs(totalDy) + stepPx
-        val gapSteps =
-            if (!isAtOpenEnd) {
-                0
-            } else {
-                (rawGapPx.coerceIn(active.startGapPx - travelLimit, active.startGapPx + travelLimit) / stepPx)
-                    .roundToInt()
-                    .coerceIn(0, HOME_WIDGET_GAP_STEPS_MAX)
-            }
-
-        val reordered = moveHomeWidget(visual, active.appWidgetId, targetIndex, currentIsReversed)
-        val unitWidth = gridUnitWidthPx[0]
-        liveWidgets =
-            reordered.map { widget ->
+        // Widgets with only widgets beyond them can sit in empty space: the dragged one stays where
+        // the finger leaves it, and the others hold their places unless it pushes them outward.
+        // Between Home items there is no room to spare, and Home reflows as usual.
+        val reordered =
+            moveHomeWidget(visual, active.appWidgetId, targetIndex, currentIsReversed).map { widget ->
                 val home = widget.home
                 if (widget.appWidgetId != active.appWidgetId || home == null) {
                     widget
                 } else {
-                    val column =
-                        if (unitWidth <= 0f) {
-                            home.column
-                        } else {
-                            (active.startColumn + (totalDx / unitWidth).roundToInt())
-                                .coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - home.columnSpan)
-                        }
-                    widget.copy(home = home.copy(column = column, gapSteps = gapSteps))
+                    widget.copy(home = home.copy(column = draggedColumn, sharesRow = joinIndex != null))
                 }
+            }
+        val fingerDistance =
+            if (currentIsReversed) active.startStackHeight - fingerTop - draggedHeight else fingerTop
+        val gapsPx =
+            homeWidgetGapsPx(
+                slots =
+                    homeGapSlots(
+                        homeLayoutEntries(currentLayoutOrder, currentIsReversed, reordered),
+                        currentIsReversed,
+                        heightOf,
+                    ),
+                spacingPx = with(density) { spacing.roundToPx() },
+            ) { widgetId ->
+                if (widgetId == active.appWidgetId) fingerDistance else active.startDistances[widgetId]
+            }
+        liveWidgets =
+            reordered.map { widget ->
+                val home = widget.home ?: return@map widget
+                val gapPx = gapsPx[widget.appWidgetId] ?: 0f
+                val gapSteps = (gapPx / stepPx).roundToInt().coerceIn(0, HOME_WIDGET_GAP_STEPS_MAX)
+                // A widget left in empty space keeps its distance from Home's anchored end, so Home
+                // content growing toward it uses up the empty space before pushing it.
+                val targetDistance =
+                    if (widget.appWidgetId == active.appWidgetId) fingerDistance else active.startDistances[widget.appWidgetId]
+                val offsetSteps =
+                    if (gapSteps > 0 && targetDistance != null) {
+                        (targetDistance / stepPx).roundToInt().coerceIn(0, HOME_WIDGET_OFFSET_STEPS_MAX)
+                    } else {
+                        null
+                    }
+                val next = home.copy(gapSteps = gapSteps, offsetSteps = offsetSteps)
+                if (next == home) widget else widget.copy(home = next)
             }
     }
 
@@ -431,20 +517,39 @@ internal fun HomeWidgetStack(
     val configureLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
+    // The host reports the page touched; a stack moves and edits as one.
+    fun ownerOf(pageId: Int): Int = currentDisplayWidgets.stackOwnerOf(pageId)?.appWidgetId ?: pageId
+
     SideEffect {
-        host.onWidgetLongPress = { id -> startDrag(id) }
-        host.onWidgetDragMove = { id, dx, dy -> if (drag?.appWidgetId == id) dragTo(dx, dy) }
+        host.onWidgetLongPress = { id -> startDrag(ownerOf(id)) }
+        host.onWidgetDragMove = { id, dx, dy -> if (drag?.appWidgetId == ownerOf(id)) dragTo(dx, dy) }
         host.onWidgetDragEnd = { _ -> commit() }
         host.onWidgetTouch = { id ->
             // Touching another widget while one is selected only leaves edit mode.
             val editing = editingWidgetId
-            if (editing != null && editing != id) {
+            if (editing != null && editing != ownerOf(id)) {
                 editingWidgetId = null
                 true
             } else {
                 false
             }
         }
+    }
+
+    when (val sheet = stackSheet) {
+        is HomeStackSheet.AddTo ->
+            HomeAddWidgetSheet(
+                onDismiss = { stackSheet = null },
+                stackTarget = sheet.ownerId to sheet.fit,
+            )
+        is HomeStackSheet.Reorder ->
+            HomeStackReorderSheet(
+                ownerId = sheet.ownerId,
+                widgets = widgets,
+                host = host,
+                onOwnerChange = { ownerId -> stackSheet = ownerId?.let(HomeStackSheet::Reorder) },
+            )
+        null -> Unit
     }
 
     Layout(
@@ -464,7 +569,7 @@ internal fun HomeWidgetStack(
                             },
                 ) { leadingContent() }
             }
-            entries.forEach { entry ->
+            entries.forEachIndexed { entryIndex, entry ->
                 key(entry.key) {
                     when (entry) {
                         is HomeLayoutEntry.Item -> {
@@ -496,7 +601,7 @@ internal fun HomeWidgetStack(
                             val reorderShift = remember { HomeReorderShift(animationScope) }
                             HomePinnedWidgetItem(
                                 widget = widget,
-                                showHostedWidget = showHostedWidgets,
+                                showHostedWidget = showHostedWidgets || widget.pageIds.any { it in keptViewIds },
                                 appWidgetManager = appWidgetManager,
                                 appWidgetHost = host,
                                 isEditing = editingWidgetId == appWidgetId,
@@ -531,8 +636,28 @@ internal fun HomeWidgetStack(
                                                     else -> reorderShift.shift
                                                 }
                                         },
+                                onEdit = { editingWidgetId = appWidgetId },
                                 onMoveStart = { startDrag(appWidgetId) },
                                 onMove = { dx, dy -> dragTo(dx, dy) },
+                                canMoveUp = canMoveHomeWidgetTo(entries, appWidgetId, entryIndex - 1, isReversed),
+                                canMoveDown = canMoveHomeWidgetTo(entries, appWidgetId, entryIndex + 1, isReversed),
+                                onMoveBy = { columnDelta, rowDelta ->
+                                    liveWidgets =
+                                        if (rowDelta != 0) {
+                                            moveHomeWidget(entries, appWidgetId, entryIndex + rowDelta, isReversed)
+                                        } else {
+                                            displayWidgets.map { item ->
+                                                val home = item.home
+                                                if (item.appWidgetId == appWidgetId && home != null) {
+                                                    item.copy(home = home.copy(column = home.column + columnDelta))
+                                                } else {
+                                                    item
+                                                }
+                                            }
+                                        }
+                                    commit()
+                                    true
+                                },
                                 onInteractionEnd = { commit() },
                                 onResizePreview = { resize -> resizePreview(appWidgetId, resize) },
                                 onRemove = {
@@ -542,6 +667,19 @@ internal fun HomeWidgetStack(
                                 onConfigure = { intent ->
                                     editingWidgetId = null
                                     runCatching { configureLauncher.launch(intent) }
+                                },
+                                onAddToStack = { fit ->
+                                    editingWidgetId = null
+                                    stackSheet = HomeStackSheet.AddTo(appWidgetId, fit)
+                                },
+                                onReorderStack = {
+                                    editingWidgetId = null
+                                    stackSheet = HomeStackSheet.Reorder(appWidgetId)
+                                },
+                                onMoveToPanel = {
+                                    editingWidgetId = null
+                                    HomePinnedWidgetsStore.moveToPanel(context, appWidgetId)
+                                    AppMessages.show(context, R.string.widget_moved_to_panel)
                                 },
                             )
                         }
@@ -571,43 +709,28 @@ internal fun HomeWidgetStack(
         val spacingPx = spacing.roundToPx()
         val gapStepPx = HomeWidgetGapStep.roundToPx()
         val placeables = measurables.map { it.measure(childConstraints) }
-        // Empty space belongs to the widget at Home's open end: the last child that actually
-        // renders something, or the first one once the layout is reversed. Sections with nothing
-        // to show take no room, so they never close the end; leading and trailing content does.
-        // Keyed rather than positional: a widget whose provider is gone composes nothing, so the
-        // entries and the measured children do not line up index for index.
-        val gapStepsByKey =
+        // Keyed rather than positional: a widget whose provider is gone composes nothing, so
+        // entries and measured children don't line up.
+        val placementsByKey =
             entries
                 .filterIsInstance<HomeLayoutEntry.Widget>()
-                .associate { it.key to (it.widget.home?.gapSteps ?: 0) }
-        val openEndIndex =
-            if (isReversed) {
-                placeables.indexOfFirst { it.height > 0 }
-            } else {
-                placeables.indexOfLast { it.height > 0 }
-            }
-        val gapKey = measurables.getOrNull(openEndIndex)?.layoutId
-        val gapPx = (gapStepsByKey[gapKey] ?: 0) * gapStepPx
-        val gaps =
-            IntArray(measurables.size) { index ->
-                if (gapPx > 0 && measurables[index].layoutId == gapKey) gapPx else 0
-            }
-        val positions = IntArray(placeables.size)
-        var y = 0
-        var hasVisibleChild = false
-        placeables.forEachIndexed { index, placeable ->
-            // Empty slots (sections with nothing to show) take no spacing. Growing children ease
-            // into the gap so height animations don't jump by the full spacing on their first frame.
-            if (placeable.height > 0 && hasVisibleChild) y += min(placeable.height, spacingPx)
-            // A widget's empty space sits before it in logical Home order: above it normally,
-            // below it once the layout is reversed for one-handed mode.
-            val gap = if (placeable.height > 0) gaps[index] else 0
-            if (!isReversed) y += gap
-            positions[index] = y
-            y += placeable.height
-            if (isReversed) y += gap
-            if (placeable.height > 0) hasVisibleChild = true
+                .associate { it.key to it.widget.home }
+        val widgetIds = measurables.map { it.layoutId as? Int }
+        val stack =
+            placeHomeStack(
+                heights = IntArray(placeables.size) { placeables[it].height },
+                placements = widgetIds.map { id -> id?.let { placementsByKey[it] } },
+                widgetIds = widgetIds,
+                isReversed = isReversed,
+                spacingPx = spacingPx,
+                gapStepPx = gapStepPx,
+            )
+        appliedLegacyGaps.clear()
+        widgetIds.forEachIndexed { index, id ->
+            if (id != null && stack.gaps[index] > 0 && placementsByKey[id]?.offsetSteps == null) appliedLegacyGaps += id
         }
+        val positions = stack.positions
+        val y = stack.height
         stackHeightPx[0] = y.toFloat()
         val width =
             (placeables.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)

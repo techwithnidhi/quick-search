@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -24,6 +25,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -36,6 +39,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import com.tk.quicksearch.shared.ui.theme.LocalAmoledThemeActive
+import com.tk.quicksearch.search.searchScreen.shared.readableFrostedCardScrim
 
 /** Blur applied to results showing through the bottom chrome surfaces. */
 private val InsetCardBackdropBlurRadius = 20.dp
@@ -113,6 +119,19 @@ internal val LocalInsetCardBackdrop = staticCompositionLocalOf<InsetCardBackdrop
  * the results stay untouched. The main search bar opts in wherever it sits.
  */
 internal val LocalInsetCardBackdropTargetsEnabled = staticCompositionLocalOf { false }
+
+/**
+ * Appearance setting: when off (the default) the search bar and bottom chrome are solid, with no
+ * frosted wallpaper or blurred results behind them. Result cards keep their own frost either way.
+ */
+internal val LocalSearchChromeBlurEnabled = staticCompositionLocalOf { false }
+
+/**
+ * How far eligible chrome surfaces fade from their see-through background to an opaque one (0 to
+ * 1), such as while the number pad sits under them. A [State] so only the surfaces that read it
+ * recompose as it animates.
+ */
+internal val LocalInsetCardSolidFraction = staticCompositionLocalOf<State<Float>?> { null }
 
 @Composable
 internal fun rememberInsetCardBackdrop(): InsetCardBackdrop = remember { InsetCardBackdrop() }
@@ -238,24 +257,43 @@ internal fun Modifier.insetCardBackdropSource(backdrop: InsetCardBackdrop): Modi
  */
 @Composable
 internal fun Modifier.insetCardBackdrop(enabled: Boolean, shape: Shape, anywhere: Boolean = false): Modifier {
+    if (!LocalSearchChromeBlurEnabled.current) return this
     val backdrop = LocalInsetCardBackdrop.current
-    val active =
-        enabled && backdrop != null && backdrop.blurSupported &&
-            (anywhere || LocalInsetCardBackdropTargetsEnabled.current)
-    return if (active) insetCardBackdropTarget(backdrop, shape) else this
+    val eligible = enabled && (anywhere || LocalInsetCardBackdropTargetsEnabled.current)
+    // Frosted wallpaper first, so the blurred results draw over it and the surface color on top.
+    val frosted = if (eligible) frostedCardBackground(shape, followCardBlurSetting = false) else this
+    val active = eligible && backdrop != null && backdrop.blurSupported
+    return if (active) frosted.insetCardBackdropTarget(backdrop, shape) else frosted
 }
 
-/** Surface colour, made translucent while it draws the blurred results behind it. */
+/**
+ * Surface colour, made translucent while it draws the blurred results behind it. Over a frosted
+ * wallpaper it takes the result cards' scrim ([readableFrostedCardScrim]) so the
+ * chrome shows the same blur as the cards. With chrome blur off it is made opaque instead.
+ */
 @Composable
 internal fun insetCardBackground(enabled: Boolean, color: Color, anywhere: Boolean = false): Color {
-    val backdrop = LocalInsetCardBackdrop.current ?: return color
-    val active =
-        enabled && backdrop.blurSupported && (anywhere || LocalInsetCardBackdropTargetsEnabled.current)
-    return if (active) {
-        color.copy(alpha = color.alpha.coerceAtMost(InsetCardBlurredBackgroundMaxAlpha))
-    } else {
-        color
+    if (!enabled) return color
+    val eligible = anywhere || LocalInsetCardBackdropTargetsEnabled.current
+    val background = seeThroughInsetCardBackground(eligible, color)
+    // A transparent surface (the bar over the engine card) stays transparent; only real fills fade.
+    val solidFraction =
+        if (eligible && color.alpha > 0f) LocalInsetCardSolidFraction.current?.value ?: 0f else 0f
+    if (solidFraction <= 0f) return background
+    return lerp(background, solidChromeColor(color), solidFraction.coerceAtMost(1f))
+}
+
+@Composable
+private fun seeThroughInsetCardBackground(eligible: Boolean, color: Color): Color {
+    if (!LocalSearchChromeBlurEnabled.current) {
+        return if (eligible && color.alpha > 0f && color.alpha < 1f) solidChromeColor(color) else color
     }
+    // Over a frosted wallpaper, the exact scrim the result cards use.
+    if (eligible && LocalFrostedCardSource.current?.isActive == true) return readableFrostedCardScrim(color)
+    val backdrop = LocalInsetCardBackdrop.current
+    val blurred = eligible && backdrop != null && backdrop.blurSupported
+    if (!blurred || color.alpha <= InsetCardBlurredBackgroundMaxAlpha) return color
+    return color.copy(alpha = InsetCardBlurredBackgroundMaxAlpha)
 }
 
 @Composable
@@ -304,3 +342,14 @@ private fun Modifier.insetCardBackdropTarget(
             }
         }
 }
+
+/** [color] flattened onto the theme's container surface (black for AMOLED) so nothing shows through. */
+@Composable
+private fun solidChromeColor(color: Color): Color {
+    val base = if (LocalAmoledThemeActive.current) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    return color.compositeOver(base)
+}
+
+/** [color] made opaque the way chrome surfaces are when they don't see through. */
+@Composable
+internal fun opaqueInsetCardBackground(color: Color): Color = solidChromeColor(color)

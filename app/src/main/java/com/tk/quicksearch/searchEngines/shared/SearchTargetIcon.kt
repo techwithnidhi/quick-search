@@ -3,16 +3,19 @@ package com.tk.quicksearch.searchEngines.shared
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.tk.quicksearch.shared.ui.theme.AppColors
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
@@ -20,8 +23,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import com.tk.quicksearch.search.apps.rememberAppIcon
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.SearchEngine
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.rememberAppIconMaskShape
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.search.core.SearchTarget
 import com.tk.quicksearch.searchEngines.getAppPackageCandidates
 import com.tk.quicksearch.searchEngines.getContentDescription
@@ -31,6 +35,7 @@ import com.tk.quicksearch.searchEngines.getIconColorPolicy
 import com.tk.quicksearch.searchEngines.isInstallOnlyEngine
 import com.tk.quicksearch.searchEngines.SearchEngineIconColorPolicy
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 
 /**
  * Configuration for rendering search target icons with different styles.
@@ -60,6 +65,7 @@ fun SearchTargetIcon(
     iconPackPackage: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val appIconMaskShape = rememberAppIconMaskShape()
     when (target) {
         is SearchTarget.Engine -> {
             val targetEngine = target.engine
@@ -83,7 +89,7 @@ fun SearchTargetIcon(
                     modifier =
                         modifier.size(iconSize).then(
                             if (appIconShape == AppIconShape.CIRCLE) {
-                                Modifier.clip(CircleShape)
+                                Modifier.clip(appIconMaskShape)
                             } else {
                                 Modifier
                             },
@@ -98,12 +104,19 @@ fun SearchTargetIcon(
                         backgroundColor.green > 0.9f &&
                         backgroundColor.blue > 0.9f
 
-                if (targetEngine == SearchEngine.WIKIPEDIA) {
+                if (targetEngine == SearchEngine.DIRECT_SEARCH) {
+                    Icon(
+                        imageVector = MaterialSymbols.AutoAwesome,
+                        contentDescription = targetEngine.getContentDescription(),
+                        modifier = modifier.size(iconSize),
+                        tint = AppColors.Accent,
+                    )
+                } else if (targetEngine == SearchEngine.WIKIPEDIA) {
                     Icon(
                         painter = painterResource(id = drawableResId),
                         contentDescription = targetEngine.getContentDescription(),
                         modifier = modifier.size(iconSize),
-                        tint = if (isLightMode) Color.Black else Color.White,
+                        tint = AppColors.indicatorBase(lightFill = !isLightMode),
                     )
                 } else {
                     when (style) {
@@ -215,7 +228,7 @@ fun SearchTargetIcon(
                     modifier =
                         modifier.size(iconSize).then(
                             if (appIconShape == AppIconShape.CIRCLE) {
-                                Modifier.clip(CircleShape)
+                                Modifier.clip(appIconMaskShape)
                             } else {
                                 Modifier
                             },
@@ -233,21 +246,28 @@ fun SearchTargetIcon(
         }
 
         is SearchTarget.Custom -> {
-            val faviconBitmap =
-                remember(target.custom.faviconBase64) {
-                    val encoded = target.custom.faviconBase64 ?: return@remember null
-                    val bytes = runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
-                        ?: return@remember null
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            val encoded = target.custom.faviconBase64
+            // Key the state as well as the producer so an edited engine never flashes its old icon.
+            val faviconBitmap by androidx.compose.runtime.key(encoded) {
+                produceState<ImageBitmap?>(initialValue = null, key1 = encoded) {
+                    value = withContext(Dispatchers.IO) {
+                        encoded?.let {
+                            runCatching {
+                                val bytes = Base64.decode(it, Base64.DEFAULT)
+                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                    }
                 }
+            }
             if (faviconBitmap != null) {
                 Image(
-                    bitmap = faviconBitmap,
+                    bitmap = requireNotNull(faviconBitmap),
                     contentDescription = target.custom.name,
                     modifier =
                         modifier
                             .size(iconSize)
-                            .clip(RoundedCornerShape(iconSize * 0.2f)),
+                            .clip(AppShapes.faviconScaled),
                     contentScale = ContentScale.Fit,
                 )
             } else {

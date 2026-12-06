@@ -1,10 +1,14 @@
 package com.tk.quicksearch.settings.settingsDetailScreen
 
+import com.tk.quicksearch.shared.ui.components.AppMessages
+import com.tk.quicksearch.shared.ui.components.AppIconButton
+import com.tk.quicksearch.shared.ui.components.AppTopAppBar
+import com.tk.quicksearch.shared.ui.components.AppFabTone
+import com.tk.quicksearch.shared.ui.components.AppFloatingActionButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -19,9 +23,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +40,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.tk.quicksearch.R
+import com.tk.quicksearch.app.navigation.SettingsPageBackHandler
+import com.tk.quicksearch.app.navigation.settingsSwipeBack
+import com.tk.quicksearch.shared.ui.components.predictiveBackPreview
+import com.tk.quicksearch.shared.ui.components.rememberPredictiveBackPreviewState
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.core.SearchUiState
@@ -45,10 +51,11 @@ import com.tk.quicksearch.search.utils.PermissionUtils
 import com.tk.quicksearch.searchEngines.getId
 import com.tk.quicksearch.settings.appearanceSettings.AppearanceSettingsSection
 import com.tk.quicksearch.shared.permissions.PermissionHelper
-import com.tk.quicksearch.settings.FeaturesList
-import com.tk.quicksearch.settings.OpenSourceLicenseEntry
-import com.tk.quicksearch.settings.OpenSourceLicensesList
-import com.tk.quicksearch.settings.downloadAndShareFeatures
+import com.tk.quicksearch.settings.aboutSettings.FeaturesList
+import com.tk.quicksearch.settings.aboutSettings.ReleaseNotesList
+import com.tk.quicksearch.settings.aboutSettings.OpenSourceLicenseEntry
+import com.tk.quicksearch.settings.aboutSettings.OpenSourceLicensesList
+import com.tk.quicksearch.settings.aboutSettings.downloadAndShareFeatures
 import com.tk.quicksearch.settings.searchEngineSettings.SearchEngines
 import com.tk.quicksearch.settings.shared.settingsRoute.SettingsScreenCallbacks
 import com.tk.quicksearch.settings.shared.SettingsCommand
@@ -56,6 +63,7 @@ import com.tk.quicksearch.settings.shared.SettingsScreenBackground
 import com.tk.quicksearch.settings.shared.settingsRoute.SettingsScreenState
 import com.tk.quicksearch.settings.shared.isAppSettingToggleEnabled
 import com.tk.quicksearch.settings.shared.settingsContentWidth
+import com.tk.quicksearch.settings.shared.settingsScrollClip
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
@@ -77,6 +85,7 @@ internal fun SettingsDetailLevel1Screen(
     disabledSearchEnginesExpanded: Boolean = true,
     onToggleDisabledSearchEnginesExpanded: (() -> Unit)? = null,
     onNavigateToDetail: (SettingsDetailType) -> Unit = {},
+    onOpenAllAppsDrawer: () -> Unit = {},
     scrollState: androidx.compose.foundation.ScrollState =
         androidx.compose.foundation.rememberScrollState(),
 ) {
@@ -88,11 +97,7 @@ internal fun SettingsDetailLevel1Screen(
         coroutineScope.launch {
             runCatching { downloadAndShareFeatures(context) }
                 .onFailure {
-                    Toast.makeText(
-                        context,
-                        R.string.settings_features_export_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    AppMessages.show(context, R.string.settings_features_export_failed)
                 }
         }
     }
@@ -101,11 +106,7 @@ internal fun SettingsDetailLevel1Screen(
             if (granted) {
                 exportFeatures()
             } else {
-                Toast.makeText(
-                    context,
-                    R.string.settings_features_export_failed,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                AppMessages.show(context, R.string.settings_features_export_failed)
             }
         }
     val onExportFeatures: () -> Unit = {
@@ -127,7 +128,14 @@ internal fun SettingsDetailLevel1Screen(
         } else {
             callbacks.onBack
         }
-    BackHandler(onBack = onBackAction)
+    val backPreview = rememberPredictiveBackPreviewState()
+    // Closing an open license entry keeps this page, so it gets no page-level preview.
+    val backPreviewsPage = !(detailType == SettingsDetailType.OPEN_SOURCE_LICENSES && selectedOpenSourceLicense != null)
+    SettingsPageBackHandler(
+        previewState = backPreview,
+        preview = backPreviewsPage,
+        onBack = onBackAction,
+    )
     val hasExcludedItems =
         state.suggestionExcludedApps.isNotEmpty() ||
             state.resultExcludedApps.isNotEmpty() ||
@@ -137,7 +145,9 @@ internal fun SettingsDetailLevel1Screen(
             state.excludedSettings.isNotEmpty() ||
             state.excludedAppShortcuts.isNotEmpty() ||
             state.excludedOtherItems.isNotEmpty()
-    val shouldForceMonochromeTheme = detailType == SettingsDetailType.FEATURES_LIST
+    val isDocumentPage =
+        detailType == SettingsDetailType.FEATURES_LIST || detailType == SettingsDetailType.RELEASE_NOTES
+    val shouldForceMonochromeTheme = isDocumentPage
     val effectiveAppTheme = if (shouldForceMonochromeTheme) AppTheme.MONOCHROME else state.appTheme
     val effectiveDeviceThemeEnabled = if (shouldForceMonochromeTheme) false else state.deviceThemeEnabled
 
@@ -146,7 +156,10 @@ internal fun SettingsDetailLevel1Screen(
         overlayThemeIntensity = state.overlayThemeIntensity,
         deviceThemeEnabled = effectiveDeviceThemeEnabled,
         amoledThemeEnabled = state.amoledThemeEnabled,
-        modifier = modifier,
+        modifier =
+            modifier
+                .predictiveBackPreview(backPreview)
+                .settingsSwipeBack(seekable = backPreviewsPage, onBack = onBackAction),
     ) {
     MonoThemeWrapper(
         applyMono = shouldForceMonochromeTheme,
@@ -167,7 +180,7 @@ internal fun SettingsDetailLevel1Screen(
                 trailingContent =
                     if (detailType == SettingsDetailType.FEATURES_LIST) {
                         {
-                            IconButton(onClick = onExportFeatures) {
+                            AppIconButton(onClick = onExportFeatures, tooltip = stringResource(R.string.settings_features_export)) {
                                 Icon(
                                     imageVector = MaterialSymbols.Download,
                                     contentDescription =
@@ -187,12 +200,10 @@ internal fun SettingsDetailLevel1Screen(
                         .settingsContentWidth()
                         .fillMaxHeight()
                         .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = DesignTokens.ContentHorizontalPadding)
+                        .settingsScrollClip(scrollState)
                         .verticalScroll(scrollState)
-                        .padding(
-                            start = DesignTokens.ContentHorizontalPadding,
-                            end = DesignTokens.ContentHorizontalPadding,
-                            bottom = DesignTokens.SectionTopPadding,
-                        ),
+                        .padding(bottom = DesignTokens.SectionTopPadding),
             ) {
                 when (detailType) {
                     SettingsDetailType.SEARCH_ENGINES -> {
@@ -207,49 +218,27 @@ internal fun SettingsDetailLevel1Screen(
                             shortcutCodes = state.shortcutCodes,
                             setAliasCode = callbacks.setAliasCode,
                             shortcutEnabled = state.shortcutEnabled,
-                            setAliasEnabled = callbacks.setAliasEnabled,
-                            isSearchEngineCompactMode = state.isSearchEngineCompactMode,
                             amazonDomain = state.amazonDomain,
                             onSetAmazonDomain = callbacks.onSetAmazonDomain,
-                            onSetLlmApiKeyForDetectedProvider = callbacks.onSetLlmApiKeyForDetectedProvider,
-                            activeLlmApiKeyLast4 = state.activeLlmApiKeyLast4,
-                            isSavingLlmApiKey = state.isSavingLlmApiKey,
-                            personalContext = state.personalContext,
-                            onSetPersonalContext = callbacks.onSetPersonalContext,
-                            activeLlmModel = state.activeLlmModel,
-                            activeLlmGroundingEnabled = state.activeLlmGroundingEnabled,
-                            activeLlmAvailableModels = state.activeLlmAvailableModels,
-                            onSetActiveLlmModel = callbacks.onSetActiveLlmModel,
-                            onSetActiveLlmGroundingEnabled = callbacks.onSetActiveLlmGroundingEnabled,
-                            onRefreshAvailableLlmModels = callbacks.onRefreshAvailableLlmModels,
                             onOpenAiSearchConfigure = callbacks.onOpenAiSearchConfigure,
                             aiSearchAvailable = state.hasApiKey,
                             showTitle = false,
-                            aiSearchSetupExpanded = aiSearchSetupExpanded,
-                            onToggleAiSearchSetupExpanded = onToggleAiSearchSetupExpanded,
                             disabledSearchEnginesExpanded = disabledSearchEnginesExpanded,
                             onToggleDisabledSearchEnginesExpanded = onToggleDisabledSearchEnginesExpanded,
-                            onToggleSearchEngineCompactMode = { enabled ->
-                                callbacks.onApplySettingsCommand(
-                                    SettingsCommand.Toggle(
-                                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SEARCH_ENGINE_COMPACT_MODE,
-                                        enabled = enabled,
-                                    ),
-                                )
-                            },
-                            isSearchEngineAliasSuffixEnabled = state.isSearchEngineAliasSuffixEnabled,
-                            onToggleSearchEngineAliasSuffixEnabled = { enabled ->
-                                callbacks.onApplySettingsCommand(
-                                    SettingsCommand.Toggle(
-                                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SEARCH_ENGINE_ALIAS_SUFFIX,
-                                        enabled = enabled,
-                                    ),
-                                )
-                            },
-                            isAliasTriggerAfterSpaceEnabled = state.isAliasTriggerAfterSpaceEnabled,
-                            onToggleAliasTriggerAfterSpaceEnabled =
-                                callbacks.onToggleAliasTriggerAfterSpaceEnabled,
                             showAiSearchAtTop = true,
+                            openResultsInAppBrowser =
+                                com.tk.quicksearch.search.appSettings.BooleanSettings.SEARCH_RESULTS_IN_APP_BROWSER.setting
+                                    .valueIn(state.booleanSettings),
+                            optionsExpanded = aiSearchSetupExpanded,
+                            onOptionsExpandedChange = { onToggleAiSearchSetupExpanded?.invoke() },
+                            onSetOpenResultsInAppBrowser = { inAppBrowser ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.SetBoolean(
+                                        com.tk.quicksearch.search.appSettings.BooleanSettings.SEARCH_RESULTS_IN_APP_BROWSER.setting,
+                                        inAppBrowser,
+                                    ),
+                                )
+                            },
                         )
                     }
 
@@ -265,12 +254,7 @@ internal fun SettingsDetailLevel1Screen(
                                 if (hasExcludedItems) {
                                     onNavigateToDetail(SettingsDetailType.EXCLUDED_ITEMS)
                                 } else {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            context.getString(R.string.settings_excluded_items_empty),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                    AppMessages.show(context, R.string.settings_excluded_items_empty)
                                 }
                             },
                             onNavigateToNicknames = {
@@ -279,9 +263,7 @@ internal fun SettingsDetailLevel1Screen(
                             onNavigateToTriggers = {
                                 onNavigateToDetail(SettingsDetailType.TRIGGERS)
                             },
-                            onNavigateToAppManagement = {
-                                onNavigateToDetail(SettingsDetailType.APP_MANAGEMENT)
-                            },
+                            onOpenAllAppsDrawer = onOpenAllAppsDrawer,
                             onNavigateToAppShortcuts = {
                                 onNavigateToDetail(SettingsDetailType.APP_SHORTCUTS)
                             },
@@ -306,12 +288,13 @@ internal fun SettingsDetailLevel1Screen(
                             onNavigateToBookmarks = {
                                 onNavigateToDetail(SettingsDetailType.BOOKMARKS)
                             },
+                            showAllAppsButton = uiState.showAllAppsButton,
                         )
                     }
 
                     SettingsDetailType.APPEARANCE -> {
-                        val hasEnabledSearchEngines =
-                            state.searchEngineOrder.any { target ->
+                        val enabledSearchEngines =
+                            state.searchEngineOrder.filter { target ->
                                 target.getId() !in state.disabledSearchEngines
                             }
 
@@ -326,6 +309,7 @@ internal fun SettingsDetailLevel1Screen(
                                 )
                             },
                             bottomSearchBarEnabled = state.bottomSearchBarEnabled,
+                            overlayModeEnabled = state.overlayModeEnabled,
                             onToggleBottomSearchBar = { enabled ->
                                 callbacks.onApplySettingsCommand(
                                     SettingsCommand.Toggle(
@@ -367,11 +351,42 @@ internal fun SettingsDetailLevel1Screen(
                                     ),
                                 )
                             },
+                            compactPinnedContacts =
+                                com.tk.quicksearch.search.appSettings.BooleanSettings.COMPACT_PINNED_CONTACTS.setting
+                                    .valueIn(state.booleanSettings),
+                            onToggleCompactPinnedContacts = { enabled ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.SetBoolean(
+                                        com.tk.quicksearch.search.appSettings.BooleanSettings.COMPACT_PINNED_CONTACTS.setting,
+                                        enabled,
+                                    ),
+                                )
+                            },
+                            compactPinnedContactLabels =
+                                com.tk.quicksearch.search.appSettings.BooleanSettings.COMPACT_PINNED_CONTACT_LABELS.setting
+                                    .valueIn(state.booleanSettings),
+                            onToggleCompactPinnedContactLabels = { enabled ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.SetBoolean(
+                                        com.tk.quicksearch.search.appSettings.BooleanSettings.COMPACT_PINNED_CONTACT_LABELS.setting,
+                                        enabled,
+                                    ),
+                                )
+                            },
                             showStatusBar = state.showStatusBar,
                             onToggleShowStatusBar = { enabled ->
                                 callbacks.onApplySettingsCommand(
                                     SettingsCommand.Toggle(
                                         key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SHOW_STATUS_BAR,
+                                        enabled = enabled,
+                                    ),
+                                )
+                            },
+                            searchChromeBlurEnabled = state.searchChromeBlurEnabled,
+                            onToggleSearchChromeBlur = { enabled ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.Toggle(
+                                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SEARCH_CHROME_BLUR,
                                         enabled = enabled,
                                     ),
                                 )
@@ -445,7 +460,6 @@ internal fun SettingsDetailLevel1Screen(
                             onRequestWallpaperPermission = callbacks.onRequestWallpaperPermission,
                             isSearchEngineCompactMode = state.isSearchEngineCompactMode,
                             searchEngineCompactRowCount = state.searchEngineCompactRowCount,
-                            hasEnabledSearchEngines = hasEnabledSearchEngines,
                             onToggleSearchEngineCompactMode = { enabled ->
                                 callbacks.onApplySettingsCommand(
                                     SettingsCommand.Toggle(
@@ -459,10 +473,22 @@ internal fun SettingsDetailLevel1Screen(
                                     SettingsCommand.SearchEngineCompactRowCount(rowCount),
                                 )
                             },
+                            enabledSearchEngines = enabledSearchEngines,
                             selectedIconPackPackage = state.selectedIconPackPackage,
                             availableIconPacks = state.availableIconPacks,
                             maskUnsupportedIconPackIcons = state.maskUnsupportedIconPackIcons,
                             showAppLabels = state.showAppLabels,
+                            showFullAppNames =
+                                com.tk.quicksearch.search.appSettings.BooleanSettings.FULL_APP_NAMES.setting
+                                    .valueIn(state.booleanSettings),
+                            onToggleFullAppNames = { enabled ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.SetBoolean(
+                                        com.tk.quicksearch.search.appSettings.BooleanSettings.FULL_APP_NAMES.setting,
+                                        enabled,
+                                    ),
+                                )
+                            },
                             onToggleAppLabels = { enabled ->
                                 callbacks.onApplySettingsCommand(
                                     SettingsCommand.Toggle(
@@ -503,6 +529,11 @@ internal fun SettingsDetailLevel1Screen(
                                     SettingsCommand.AppIconShapeSetting(shape),
                                 )
                             },
+                            onSetAppIconCornerPercent = { percent ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.AppIconCornerPercent(percent),
+                                )
+                            },
                             launcherAppIcon = state.launcherAppIcon,
                             onSetLauncherAppIcon = { icon ->
                                 callbacks.onApplySettingsCommand(
@@ -513,6 +544,12 @@ internal fun SettingsDetailLevel1Screen(
                             onSetSearchBarStyle = { style ->
                                 callbacks.onApplySettingsCommand(
                                     SettingsCommand.SearchBarStyleSetting(style),
+                                )
+                            },
+                            resultCardStyle = state.resultCardStyle,
+                            onSetResultCardStyle = { style ->
+                                callbacks.onApplySettingsCommand(
+                                    SettingsCommand.ResultCardStyleSetting(style),
                                 )
                             },
                             themedIconsEnabled = state.themedIconsEnabled,
@@ -584,6 +621,9 @@ internal fun SettingsDetailLevel1Screen(
                             isToggleEnabled = { toggleKey ->
                                 uiState.isAppSettingToggleEnabled(toggleKey)
                             },
+                            notificationCountsEnabled = uiState.notificationCountsEnabled,
+                            booleanSettings = state.booleanSettings,
+                            bottomSearchBarEnabled = uiState.bottomSearchBarEnabled,
                             onApplySettingsCommand = callbacks.onApplySettingsCommand,
                             modifier = Modifier,
                         )
@@ -610,6 +650,15 @@ internal fun SettingsDetailLevel1Screen(
                         )
                     }
 
+                    SettingsDetailType.RELEASE_NOTES -> {
+                        ReleaseNotesList(
+                            modifier =
+                                Modifier.padding(
+                                    bottom = DesignTokens.SectionTopPadding,
+                                ),
+                        )
+                    }
+
                     SettingsDetailType.OPEN_SOURCE_LICENSES -> {
                         OpenSourceLicensesList(
                             selectedEntry = selectedOpenSourceLicense,
@@ -622,7 +671,6 @@ internal fun SettingsDetailLevel1Screen(
                     }
 
                     SettingsDetailType.EXCLUDED_ITEMS,
-                    SettingsDetailType.APP_MANAGEMENT,
                     SettingsDetailType.APP_SHORTCUTS,
                     SettingsDetailType.DEVICE_SETTINGS,
                     SettingsDetailType.CALENDAR_EVENTS,
@@ -651,23 +699,17 @@ internal fun SettingsDetailLevel1Screen(
             }
         }
 
-        if (detailType == SettingsDetailType.FEATURES_LIST && scrollState.value > 0) {
-            FloatingActionButton(
+        if (isDocumentPage && scrollState.value > 0) {
+            AppFloatingActionButton(
                 onClick = { coroutineScope.launch { scrollState.animateScrollTo(0) } },
+                icon = MaterialSymbols.KeyboardArrowUp,
+                contentDescription = stringResource(R.string.settings_scroll_to_top),
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(DesignTokens.SpacingLarge)
-                        .size(40.dp),
-                containerColor = AppColors.Accent,
-                contentColor = AppColors.OnAccent,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.KeyboardArrowUp,
-                    contentDescription = stringResource(R.string.settings_scroll_to_top),
-                    modifier = Modifier.size(DesignTokens.IconSizeSmall),
-                )
-            }
+                        .padding(DesignTokens.SpacingLarge),
+                tone = AppFabTone.Tonal,
+            )
         }
     }
     }
@@ -680,35 +722,11 @@ internal fun SettingsDetailHeader(
     onBack: () -> Unit,
     trailingContent: (@Composable (() -> Unit))? = null,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = DesignTokens.ContentHorizontalPadding,
-                    vertical = DesignTokens.HeaderVerticalPadding,
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = MaterialSymbols.ArrowBack,
-                contentDescription = stringResource(R.string.desc_navigate_back),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Spacer(modifier = Modifier.width(DesignTokens.HeaderIconSpacing))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        trailingContent?.let {
-            Spacer(modifier = Modifier.width(DesignTokens.HeaderIconSpacing))
-            it()
-        }
-    }
+    AppTopAppBar(
+        title = title,
+        onBack = onBack,
+        actions = { trailingContent?.invoke() },
+    )
 }
 
 @Composable

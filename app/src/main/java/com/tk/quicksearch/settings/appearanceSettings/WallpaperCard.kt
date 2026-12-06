@@ -1,5 +1,7 @@
 package com.tk.quicksearch.settings.appearanceSettings
 
+import com.tk.quicksearch.shared.ui.components.AppMessages
+import com.tk.quicksearch.shared.ui.components.SliderWithValue
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.os.Build
@@ -8,7 +10,6 @@ import android.view.SurfaceView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,22 +23,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import com.tk.quicksearch.shared.ui.components.AppSlider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,10 +44,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -63,24 +60,23 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.tk.quicksearch.R
 import com.tk.quicksearch.app.HomeActivity
-import com.tk.quicksearch.search.core.AccentColorMode
+import com.tk.quicksearch.app.MainActivity
 import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.AppTheme
-import com.tk.quicksearch.settings.shared.SettingsCard
+import com.tk.quicksearch.shared.ui.components.ExpandableSegmentedGroup
 import com.tk.quicksearch.settings.shared.SettingsToggleRow
 import com.tk.quicksearch.search.data.preferences.UiPreferences
 import com.tk.quicksearch.shared.permissions.PermissionHelper
-import com.tk.quicksearch.search.searchScreen.AppThemeColors
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.WallpaperUtils
 import com.tk.quicksearch.shared.util.hapticToggle
-import com.tk.quicksearch.widgets.widgetConfigScreen.components.WidgetColorPickerDialog
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 
 @Composable
 fun WallpaperCard(
@@ -96,17 +92,22 @@ fun WallpaperCard(
         hasWallpaperPermission: Boolean,
         wallpaperAvailable: Boolean,
         onRequestWallpaperPermission: () -> Unit,
-        accentColorMode: AccentColorMode,
-        customAccentColorArgb: Int,
-        onAccentColorModeChange: (AccentColorMode) -> Unit,
-        onCustomAccentColorChange: (Int) -> Unit,
+        appTheme: AppTheme,
+        overlayThemeIntensity: Float,
+        amoledThemeEnabled: Boolean,
         deviceThemeEnabled: Boolean = false,
+        expanded: Boolean = true,
+        onExpandedChange: (Boolean) -> Unit = {},
         modifier: Modifier = Modifier,
+        /** The overlay always uses the theme background, so the card stays shut and says so. */
+        overlayModeEnabled: Boolean = false,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
+    // Search draws the system wallpaper behind its window without the wallpaper permission, so the
+    // source is usable here too; only ask for the permission when the wallpaper can't be shown.
     val canShowSystemWallpaperBackdrop =
-            (context as? HomeActivity)?.canShowSystemWallpaperBackdrop == true
+            (context as? MainActivity)?.canShowSystemWallpaperBackdrop == true
     val isDarkMode = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val wallpaperPreviewBitmap by
@@ -146,11 +147,14 @@ fun WallpaperCard(
                     canDisplaySystemWallpaper &&
                     !isLiveWallpaperUnsupported
     val isCustomSourceSelected = backgroundSource == BackgroundSource.CUSTOM_IMAGE
+    // Home always has the wallpaper behind its window; elsewhere it is only there while it is the
+    // selected source, and the preview would otherwise show the app underneath.
+    val canPreviewSystemWallpaperBackdrop =
+            canShowSystemWallpaperBackdrop && (context is HomeActivity || isWallpaperSourceSelected)
+    // A wallpaper source that can't be shown falls back to the theme gradient.
+    val isThemeSourceSelected = !isWallpaperSourceSelected && !isCustomSourceSelected
     val wallpaperPixelEffectsAvailable =
-            isCustomSourceSelected ||
-                    (backgroundSource == BackgroundSource.SYSTEM_WALLPAPER &&
-                            hasWallpaperPermission &&
-                            wallpaperAvailable)
+            hasWallpaperColorSource(backgroundSource, hasWallpaperPermission, wallpaperAvailable)
     val shouldHideSystemWallpaperSource =
             !canShowSystemWallpaperBackdrop &&
                     !hasWallpaperPermission &&
@@ -167,76 +171,65 @@ fun WallpaperCard(
                         .coerceIn(0, 7),
         )
     }
-    var showCustomAccentPicker by rememberSaveable { mutableStateOf(false) }
 
-    val selectAccentMode: (AccentColorMode) -> Unit = { mode ->
-        val wallpaperAccentAvailable =
-                (backgroundSource == BackgroundSource.SYSTEM_WALLPAPER &&
-                        hasWallpaperPermission &&
-                        wallpaperAvailable) ||
-                        isCustomSourceSelected
-        val requiresOverride = mode != AccentColorMode.NONE
-        if (mode == AccentColorMode.FROM_WALLPAPER && !wallpaperAccentAvailable) {
-            Toast.makeText(
-                            context,
-                            context.getString(R.string.settings_accent_color_wallpaper_required_toast),
-                            Toast.LENGTH_SHORT,
-                    )
-                    .show()
-        } else if (requiresOverride && deviceThemeEnabled) {
-            Toast.makeText(
-                            context,
-                            context.getString(R.string.settings_device_theme_blocked_toast),
-                            Toast.LENGTH_SHORT,
-                    )
-                    .show()
-        } else {
-            hapticToggle(view)()
-            if (mode == AccentColorMode.CUSTOM) {
-                showCustomAccentPicker = true
-            } else if (accentColorMode != mode) {
-                onAccentColorModeChange(mode)
-            }
-        }
-    }
+    ExpandableSegmentedGroup(
+            title = stringResource(R.string.settings_wallpaper_card_title),
+            icon = MaterialSymbols.Image,
+            description = stringResource(R.string.settings_background_card_desc),
+            expanded = expanded && !overlayModeEnabled,
+            onExpandedChange = onExpandedChange,
+            enabled = !overlayModeEnabled,
+            onDisabledClick = { AppMessages.show(context, R.string.settings_background_overlay_unavailable) },
+            tileCount = 1,
+            modifier = modifier,
+            firstTileContent = {
 
-    SettingsCard(
-            modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                    text = stringResource(R.string.settings_wallpaper_card_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-            )
-
-            Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (!shouldHideSystemWallpaperSource) {
-                    OverlaySourceBox(
-                            modifier = Modifier.weight(1f),
-                            selected = isWallpaperSourceSelected,
-                            enabled = true,
-                            hasImage = wallpaperPreviewBitmap != null,
-                            onClick = {
+                // The gradient of whichever theme is selected (Default or a Colorful palette).
+                val themePreviewColors =
+                        if (deviceThemeEnabled) {
+                            listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                            )
+                        } else {
+                            themeOptionPreviewColors(
+                                    isCustom = appTheme != AppTheme.MONOCHROME,
+                                    selectedTheme = appTheme,
+                                    isDarkMode = isDarkMode,
+                                    intensity = overlayThemeIntensity,
+                                    amoledPreviewActive = amoledThemeEnabled && isDarkMode,
+                            )
+                        }
+                val themeTile: @Composable (Modifier, Dp?) -> Unit = { tileModifier, tileHeight ->
+                BackgroundSourceTile(
+                        tileHeight = tileHeight,
+                        hasImage = true,
+                        modifier = tileModifier,
+                        selected = isThemeSourceSelected,
+                        onClick = {
+                            if (!isThemeSourceSelected) {
                                 hapticToggle(view)()
-                                if (isWallpaperSourceSelected) {
-                                    onSetBackgroundSource(BackgroundSource.THEME)
-                                } else if (isLiveWallpaperUnsupported) {
-                                    Toast.makeText(
-                                                    context,
-                                                    context.getString(
+                                onSetBackgroundSource(BackgroundSource.THEME)
+                            }
+                        },
+                        label = stringResource(R.string.settings_app_theme_title),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.linearGradient(themePreviewColors)))
+                }
+                }
+
+                val wallpaperTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                    BackgroundSourceTile(
+                            modifier = tileModifier,
+                            selected = isWallpaperSourceSelected,
+                            hasImage = canDisplaySystemWallpaper && !isLiveWallpaperUnsupported,
+                            onClick = {
+                                if (isWallpaperSourceSelected) return@BackgroundSourceTile
+                                hapticToggle(view)()
+                                if (isLiveWallpaperUnsupported) {
+                                    AppMessages.show(context, context.getString(
                                                             R.string.settings_overlay_source_live_wallpaper_unsupported,
-                                                    ),
-                                                    Toast.LENGTH_SHORT,
-                                            )
-                                            .show()
+                                                    ))
                                 } else if (canShowSystemWallpaperBackdrop) {
                                     onSetBackgroundSource(BackgroundSource.SYSTEM_WALLPAPER)
                                 } else {
@@ -248,7 +241,7 @@ fun WallpaperCard(
                         if (!canDisplaySystemWallpaper) {
                             Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingXSmall),
                             ) {
                                 Icon(
                                         imageVector = MaterialSymbols.Info,
@@ -257,7 +250,7 @@ fun WallpaperCard(
                                                         R.string.permission_required_title,
                                                 ),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(DesignTokens.ButtonIconSizeExtraSmall),
                                 )
                                 Text(
                                         text =
@@ -270,16 +263,16 @@ fun WallpaperCard(
                             }
                         } else if (isLiveWallpaperUnsupported) {
                             Row(
-                                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = DesignTokens.SpacingSmall),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement =
-                                            Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                                            Arrangement.spacedBy(DesignTokens.SpacingXSmall, Alignment.CenterHorizontally),
                             ) {
                                 Icon(
                                         imageVector = MaterialSymbols.Info,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(DesignTokens.ButtonIconSizeExtraSmall),
                                 )
                                 Text(
                                         text =
@@ -326,7 +319,7 @@ fun WallpaperCard(
                                     )
                                 }
                             }
-                        } else if (canShowSystemWallpaperBackdrop) {
+                        } else if (canPreviewSystemWallpaperBackdrop) {
                             SystemWallpaperBackdropPreview()
                         } else {
                             Box(
@@ -346,10 +339,10 @@ fun WallpaperCard(
                     }
                 }
 
-                OverlaySourceBox(
-                        modifier = Modifier.weight(1f),
+                val customTile: @Composable (Modifier) -> Unit = { tileModifier ->
+                BackgroundSourceTile(
+                        modifier = tileModifier,
                         selected = isCustomSourceSelected,
-                        enabled = true,
                         hasImage = customPreviewBitmap != null,
                         onClick = {
                             hapticToggle(view)()
@@ -389,64 +382,67 @@ fun WallpaperCard(
                                 )
                             }
                         }
-                        Box(
-                                modifier =
-                                        Modifier.align(Alignment.TopEnd)
-                                                .padding(6.dp)
-                                                .size(20.dp)
-                                                .clip(CircleShape)
-                                                .background(AppColors.CustomImageEditButtonBackground)
-                                                .clickable {
-                                                    hapticToggle(view)()
-                                                    if (isCustomSourceSelected) {
-                                                        onSetBackgroundSource(
-                                                                if (
-                                                                        canDisplaySystemWallpaper &&
-                                                                                !isLiveWallpaperUnsupported &&
-                                                                                !shouldHideSystemWallpaperSource
-                                                                ) {
-                                                                    BackgroundSource.SYSTEM_WALLPAPER
-                                                                } else {
-                                                                    BackgroundSource.THEME
-                                                                },
-                                                        )
-                                                    }
-                                                    onRemoveCustomImage()
-                                                },
-                                contentAlignment = Alignment.Center,
+                        Row(
+                                modifier = Modifier.align(Alignment.TopEnd).padding(DesignTokens.SpacingSmall),
+                                horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
                         ) {
-                            Icon(
-                                    imageVector = MaterialSymbols.Close,
-                                    contentDescription =
-                                            stringResource(
-                                                    R.string.settings_overlay_source_remove_custom
-                                            ),
-                                    tint = AppColors.CustomImageEditButtonIcon,
-                                    modifier = Modifier.size(12.dp),
-                            )
-                        }
-                        Box(
-                                modifier =
-                                        Modifier.align(Alignment.BottomEnd)
-                                                .padding(6.dp)
-                                                .size(20.dp)
-                                                .clip(CircleShape)
-                                                .background(AppColors.CustomImageEditButtonBackground)
-                                                .clickable {
-                                                    hapticToggle(view)()
-                                                    onPickCustomImage()
-                                                },
-                                contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                    imageVector = MaterialSymbols.Edit,
-                                    contentDescription =
-                                            stringResource(
-                                                    R.string.settings_overlay_source_edit_custom
-                                            ),
-                                    tint = AppColors.CustomImageEditButtonIcon,
-                                    modifier = Modifier.size(12.dp),
-                            )
+                            Box(
+                                    modifier =
+                                            Modifier.size(20.dp)
+                                                    .clip(AppShapes.full)
+                                                    .background(AppColors.CustomImageEditButtonBackground)
+                                                    // Compose expands this small target to the 48dp minimum at hit-test time.
+                                                    .clickable(role = Role.Button) {
+                                                        hapticToggle(view)()
+                                                        onPickCustomImage()
+                                                    },
+                                    contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                        imageVector = MaterialSymbols.Edit,
+                                        contentDescription =
+                                                stringResource(
+                                                        R.string.settings_overlay_source_edit_custom
+                                                ),
+                                        tint = AppColors.CustomImageEditButtonIcon,
+                                        modifier = Modifier.size(12.dp),
+                                )
+                            }
+                            Box(
+                                    modifier =
+                                            Modifier.size(20.dp)
+                                                    .clip(AppShapes.full)
+                                                    .background(AppColors.CustomImageEditButtonBackground)
+                                                    // Compose expands this small target to the 48dp minimum at hit-test time.
+                                                    .clickable(role = Role.Button) {
+                                                        hapticToggle(view)()
+                                                        if (isCustomSourceSelected) {
+                                                            onSetBackgroundSource(
+                                                                    if (
+                                                                            canDisplaySystemWallpaper &&
+                                                                                    !isLiveWallpaperUnsupported &&
+                                                                                    !shouldHideSystemWallpaperSource
+                                                                    ) {
+                                                                        BackgroundSource.SYSTEM_WALLPAPER
+                                                                    } else {
+                                                                        BackgroundSource.THEME
+                                                                    },
+                                                            )
+                                                        }
+                                                        onRemoveCustomImage()
+                                                    },
+                                    contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                        imageVector = MaterialSymbols.Close,
+                                        contentDescription =
+                                                stringResource(
+                                                        R.string.settings_overlay_source_remove_custom
+                                                ),
+                                        tint = AppColors.CustomImageEditButtonIcon,
+                                        modifier = Modifier.size(12.dp),
+                                )
+                            }
                         }
                     } else {
                         Icon(
@@ -457,20 +453,49 @@ fun WallpaperCard(
                         )
                     }
                 }
-            }
+                }
+
+                // Bento layout: the wallpaper is the large tile, with Custom above a short Theme
+                // tile beside it. Without a wallpaper source, Custom takes the large slot.
+                Row(
+                        modifier = Modifier.fillMaxWidth().height(SOURCE_GRID_HEIGHT),
+                        horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
+                ) {
+                    if (!shouldHideSystemWallpaperSource) {
+                        wallpaperTile(Modifier.weight(HERO_SOURCE_TILE_WEIGHT).fillMaxHeight())
+                        Column(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
+                        ) {
+                            customTile(Modifier.fillMaxWidth().weight(1f))
+                            themeTile(Modifier.fillMaxWidth(), THEME_SOURCE_TILE_HEIGHT)
+                        }
+                    } else {
+                        customTile(Modifier.weight(HERO_SOURCE_TILE_WEIGHT).fillMaxHeight())
+                        themeTile(Modifier.weight(1f).fillMaxHeight(), null)
+                    }
+                }
 
             if (isWallpaperSourceSelected || isCustomSourceSelected) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(DesignTokens.SpacingXSmall))
                 Text(
                         text = stringResource(R.string.settings_wallpaper_transparency_label),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                 )
-                Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Slider(
+                SliderWithValue(
+                        valueSpacing = DesignTokens.SpacingLarge,
+                        valueLabel = {
+                                Text(
+                                        text = "${(wallpaperAlphaDisplayValue * 100).toInt()}%",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.widthIn(min = 48.dp),
+                                )
+                        },
+                ) { sliderModifier ->
+                    AppSlider(
                             value = wallpaperAlphaDisplayValue,
                             onValueChange = { value ->
                                 val step = (value * 9).roundToInt().coerceIn(0, 9)
@@ -482,28 +507,30 @@ fun WallpaperCard(
                             },
                             valueRange = 0f..1f,
                             steps = 9,
-                            modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                            text = "${(wallpaperAlphaDisplayValue * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.widthIn(min = 48.dp),
+                            modifier = sliderModifier,
                     )
                 }
 
                 if (wallpaperPixelEffectsAvailable) {
                     Text(
                             text = stringResource(R.string.settings_wallpaper_blur_label),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Slider(
+                    SliderWithValue(
+                            valueSpacing = DesignTokens.SpacingLarge,
+                            valueLabel = {
+                                    Text(
+                                            text =
+                                                    "${((wallpaperBlurRadius / UiPreferences.MAX_WALLPAPER_BLUR_RADIUS) * 100).toInt()}%",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.End,
+                                            modifier = Modifier.widthIn(min = 48.dp),
+                                    )
+                            },
+                    ) { sliderModifier ->
+                        AppSlider(
                                 value = wallpaperBlurRadius,
                                 onValueChange = { value ->
                                     val step =
@@ -518,96 +545,14 @@ fun WallpaperCard(
                                 },
                                 valueRange = 0f..UiPreferences.MAX_WALLPAPER_BLUR_RADIUS,
                                 steps = 7,
-                                modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                                text =
-                                        "${((wallpaperBlurRadius / UiPreferences.MAX_WALLPAPER_BLUR_RADIUS) * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.widthIn(min = 48.dp),
+                                modifier = sliderModifier,
                         )
                     }
                 }
 
             }
-
-            Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = DesignTokens.SpacingSmall),
-                    verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
-            ) {
-                Text(
-                        text = stringResource(R.string.settings_wallpaper_accent_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (wallpaperPixelEffectsAvailable) {
-                    Text(
-                            text = stringResource(R.string.settings_wallpaper_accent_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                        modifier = Modifier.fillMaxWidth().selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
-                        verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppModeOption(
-                            label = stringResource(R.string.settings_accent_color_none),
-                            icon = MaterialSymbols.Block,
-                            selected = accentColorMode == AccentColorMode.NONE,
-                            onClick = { selectAccentMode(AccentColorMode.NONE) },
-                            iconLabelSpacing = DesignTokens.SpacingSmall,
-                            compactLabel = true,
-                            modifier = Modifier.weight(1f),
-                    )
-                    if (wallpaperPixelEffectsAvailable) {
-                        AppModeOption(
-                                label = stringResource(R.string.settings_accent_color_from_wallpaper),
-                                icon = MaterialSymbols.Image,
-                                selected = accentColorMode == AccentColorMode.FROM_WALLPAPER,
-                                onClick = { selectAccentMode(AccentColorMode.FROM_WALLPAPER) },
-                                iconLabelSpacing = DesignTokens.SpacingSmall,
-                                compactLabel = true,
-                                modifier = Modifier.weight(1f),
-                        )
-                    }
-                    AppModeOption(
-                            label = stringResource(R.string.common_custom),
-                            icon = MaterialSymbols.Palette,
-                            selected = accentColorMode == AccentColorMode.CUSTOM,
-                            onClick = { selectAccentMode(AccentColorMode.CUSTOM) },
-                            iconLabelSpacing = DesignTokens.SpacingSmall,
-                            compactLabel = true,
-                            swatchColor =
-                                    if (accentColorMode == AccentColorMode.CUSTOM) {
-                                        Color(customAccentColorArgb)
-                                    } else {
-                                        null
-                                    },
-                            modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-
-    if (showCustomAccentPicker) {
-        WidgetColorPickerDialog(
-                initialColor = Color(customAccentColorArgb),
-                onDismiss = { showCustomAccentPicker = false },
-                onConfirm = { color ->
-                    onCustomAccentColorChange(color.toArgb())
-                    if (accentColorMode != AccentColorMode.CUSTOM) {
-                        onAccentColorModeChange(AccentColorMode.CUSTOM)
-                    }
-                    showCustomAccentPicker = false
-                },
-                title = stringResource(R.string.settings_accent_color_picker_title),
-        )
-    }
+            },
+    )
 }
 
 @Composable
@@ -650,3 +595,8 @@ private fun clearWallpaperPreviewSurface(holder: SurfaceHolder) {
         holder.unlockCanvasAndPost(canvas)
     }
 }
+
+/** Bento grid of background sources: a large hero tile beside Custom stacked over a short Theme tile. */
+private val SOURCE_GRID_HEIGHT = 168.dp
+private val THEME_SOURCE_TILE_HEIGHT = 48.dp
+private const val HERO_SOURCE_TILE_WEIGHT = 1.4f

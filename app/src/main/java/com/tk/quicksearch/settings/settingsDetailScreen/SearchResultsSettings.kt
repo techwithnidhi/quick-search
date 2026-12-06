@@ -1,629 +1,312 @@
 package com.tk.quicksearch.settings.settingsDetailScreen
 
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
+import com.tk.quicksearch.shared.ui.theme.AppShapes
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clip
+import com.tk.quicksearch.shared.ui.components.AppPickerDrawer
 import com.tk.quicksearch.settings.shared.settingsRoute.SectionSettingsSection
 import com.tk.quicksearch.settings.shared.settingsRoute.SettingsScreenCallbacks
 import com.tk.quicksearch.settings.shared.settingsRoute.SettingsScreenState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.core.view.HapticFeedbackConstantsCompat
 import com.tk.quicksearch.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.tk.quicksearch.search.data.preferences.NicknamePreferences
 import com.tk.quicksearch.search.data.preferences.TriggerPreferences
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.core.ItemPriorityConfig
 import com.tk.quicksearch.search.core.SearchSection
-import com.tk.quicksearch.search.core.SearchSectionUiMetadataRegistry
-import com.tk.quicksearch.search.models.SecondaryRankingSignal
-import com.tk.quicksearch.pinnedNotifications.PinnedNotifications
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
-import com.tk.quicksearch.widgets.customButtonsWidget.CustomWidgetButtonAction
-import com.tk.quicksearch.widgets.customButtonsWidget.CustomWidgetButtonType
 import com.tk.quicksearch.settings.shared.*
-import com.tk.quicksearch.settings.shared.SettingsCard
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
-import com.tk.quicksearch.shared.ui.components.AppAlertDialog
-import com.tk.quicksearch.shared.ui.components.TipBanner
-import com.tk.quicksearch.shared.ui.theme.AppColors
+import com.tk.quicksearch.shared.ui.components.AnimatedSegmentedTiles
+import com.tk.quicksearch.shared.ui.components.SegmentedTile
+import com.tk.quicksearch.shared.ui.components.ExpandableSegmentedGroup
+import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.hapticToggle
-import com.tk.quicksearch.shared.util.performHapticFeedbackSafely
-import sh.calvin.reorderable.ReorderableColumn
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import com.tk.quicksearch.shared.ui.components.PreserveHostKeyboardStateEffect
+import com.tk.quicksearch.shared.ui.components.SegmentedGroup
+import com.tk.quicksearch.shared.ui.components.SegmentedToggleTile
+import com.tk.quicksearch.shared.ui.components.AppTonalButton
 
-private val RecentQueriesDisplayCountOptions = listOf(1, 3, 5, 7, 10)
-
-private fun recentQueriesDisplayCountOptionIndex(count: Int): Int =
-    RecentQueriesDisplayCountOptions.indexOf(count).coerceAtLeast(0)
-
-private fun recentQueriesDisplayCountForOptionIndex(index: Int): Int =
-    RecentQueriesDisplayCountOptions[index.coerceIn(RecentQueriesDisplayCountOptions.indices)]
-
-/** Card for app suggestions, web suggestions, recent queries and excluded items. */
+/**
+ * The App Suggestions tabs as one connected group of checkboxes: large outer corners, small inner
+ * ones, split by the segment gap. Pinned isn't listed: that tab always shows.
+ */
 @Composable
-internal fun SearchOptionsCard(
-    appSuggestionsEnabled: Boolean,
-    enabledAppSuggestionTabs: Set<AppSuggestionTabType>,
-    hasUsagePermission: Boolean,
-    onAppSuggestionsToggle: (Boolean) -> Unit,
-    onAppSuggestionTabEnabledChange: (AppSuggestionTabType, Boolean) -> Unit,
-    onRequestUsagePermission: () -> Unit,
-    webSuggestionsEnabled: Boolean,
-    onWebSuggestionsToggle: (Boolean) -> Unit,
-    webSuggestionsCount: Int,
-    onWebSuggestionsCountChange: (Int) -> Unit,
-    recentQueriesEnabled: Boolean,
-    onRecentQueriesToggle: (Boolean) -> Unit,
-    recentQueriesDisplayCount: Int,
-    onRecentQueriesDisplayCountChange: (Int) -> Unit,
-    appResultsEnabled: Boolean,
-    appResultRowCount: Int,
-    onAppResultRowCountChange: (Int) -> Unit,
-    fuzzySearchEnabled: Boolean,
-    fuzzySearchAvailable: Boolean,
-    onFuzzySearchToggle: (Boolean) -> Unit,
-    secondaryRankingSignal: SecondaryRankingSignal,
-    onSecondaryRankingSignalChange: (SecondaryRankingSignal) -> Unit,
-    hasExcludedItems: Boolean,
-    hasNicknames: Boolean,
-    hasTriggers: Boolean,
-    excludedItemsTitle: String,
-    excludedItemsDescription: String,
-    onNavigateToExcludedItems: () -> Unit,
-    onNavigateToNicknames: () -> Unit,
-    onNavigateToTriggers: () -> Unit,
+internal fun AppSuggestionTabCheckboxes(
+    enabledTabs: Set<AppSuggestionTabType>,
+    onTabEnabledChange: (AppSuggestionTabType, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val view = LocalView.current
-    var appSuggestionsTipDismissed by rememberSaveable { mutableStateOf(false) }
-    var lastWebStep by remember { mutableStateOf(webSuggestionsCount) }
-    var lastRecentQueriesDisplayCount by remember { mutableStateOf(recentQueriesDisplayCount) }
-    var showAppSuggestionTabsDialog by rememberSaveable { mutableStateOf(false) }
-    var showSecondaryRankingDialog by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-    var pinnedNotificationItems by remember { mutableStateOf(PinnedNotifications.pinnedItems(context)) }
-    var showPinnedNotificationItemsDialog by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(appSuggestionsEnabled) {
-        if (!appSuggestionsEnabled) {
-            appSuggestionsTipDismissed = false
-        }
-    }
-    LaunchedEffect(webSuggestionsEnabled) {
-        if (!webSuggestionsEnabled) {
-            lastWebStep = webSuggestionsCount
-        }
-    }
-    LaunchedEffect(recentQueriesEnabled) {
-        if (!recentQueriesEnabled) {
-            lastRecentQueriesDisplayCount = recentQueriesDisplayCount
-        }
-    }
-
-    SettingsCard(modifier = modifier.fillMaxWidth()) {
-        Column {
-            SettingsToggleRow(
-                title = stringResource(R.string.web_search_suggestions_title),
-                checked = webSuggestionsEnabled,
-                onCheckedChange = onWebSuggestionsToggle,
-                leadingIcon = MaterialSymbols.Language,
-                sliderDetails =
-                    if (webSuggestionsEnabled) {
-                        SettingsToggleSliderDetails(
-                            value = webSuggestionsCount.toFloat(),
-                            onValueChange = { value ->
-                                val step = value.toInt()
-                                if (step != lastWebStep) {
-                                    hapticToggle(view)()
-                                    lastWebStep = step
-                                }
-                                onWebSuggestionsCountChange(step)
-                            },
-                            valueRange = 1f..5f,
-                            steps = 3,
-                            valueLabel = webSuggestionsCount.toString(),
-                        )
-                    } else {
-                        null
-                    },
-                isFirstItem = true,
-                isLastItem = false,
+    val tabLabels = rememberAppSuggestionTabLabels()
+    val tabs = listOf(AppSuggestionTabType.RECENTS, AppSuggestionTabType.MOST_USED, AppSuggestionTabType.NEW_UPDATED)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(DesignTokens.SegmentedListGap),
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            SettingsNestedCheckbox(
+                label = requireNotNull(tabLabels[tab]),
+                checked = tab in enabledTabs,
+                onCheckedChange = { onTabEnabledChange(tab, it) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.segment(index = index, count = tabs.size, outer = DesignTokens.CornerLarge),
             )
+        }
+    }
+}
 
-            SettingsToggleRow(
-                title = stringResource(R.string.recent_queries_toggle_title),
-                subtitle = stringResource(R.string.recent_queries_toggle_desc),
-                checked = recentQueriesEnabled,
-                onCheckedChange = onRecentQueriesToggle,
-                leadingIcon = MaterialSymbols.History,
-                sliderDetails =
-                    if (recentQueriesEnabled) {
-                        SettingsToggleSliderDetails(
-                            value = recentQueriesDisplayCountOptionIndex(recentQueriesDisplayCount).toFloat(),
-                            onValueChange = { value ->
-                                val count = recentQueriesDisplayCountForOptionIndex(value.toInt())
-                                if (count != lastRecentQueriesDisplayCount) {
-                                    hapticToggle(view)()
-                                    lastRecentQueriesDisplayCount = count
-                                }
-                                onRecentQueriesDisplayCountChange(count)
-                            },
-                            valueRange = 0f..4f,
-                            steps = 3,
-                            valueLabel = recentQueriesDisplayCount.toString(),
-                            description = stringResource(R.string.recent_queries_toggle_desc),
-                        )
-                    } else {
-                        null
-                    },
-                isFirstItem = false,
-                isLastItem = false,
-            )
+@Composable
+internal fun rememberAppSuggestionTabLabels(): Map<AppSuggestionTabType, String> =
+    mapOf(
+        AppSuggestionTabType.PINNED to stringResource(R.string.app_suggestions_tab_pinned),
+        AppSuggestionTabType.RECENTS to stringResource(R.string.app_suggestions_tab_recent),
+        AppSuggestionTabType.NEW_UPDATED to stringResource(R.string.app_suggestions_tab_new_updated),
+        AppSuggestionTabType.MOST_USED to stringResource(R.string.common_most_used),
+    )
 
-            if (fuzzySearchAvailable) {
-                HorizontalDivider(color = AppColors.SettingsDivider)
-                SettingsToggleRow(
-                    title = stringResource(R.string.fuzzy_search_toggle_title),
-                    subtitle = stringResource(R.string.fuzzy_search_toggle_desc),
-                    checked = fuzzySearchEnabled,
-                    onCheckedChange = onFuzzySearchToggle,
-                    leadingIcon = MaterialSymbols.AutoAwesome,
-                    isFirstItem = false,
-                    isLastItem = false,
-                    showDivider = false,
+@Composable
+private fun TopMatchesCard(
+    topMatchesEnabled: Boolean,
+    onTopMatchesToggle: (Boolean) -> Unit,
+    topMatchesLimit: Int,
+    onTopMatchesLimitChange: (Int) -> Unit,
+    topMatchesSectionOrder: List<SearchSection>,
+    disabledTopMatchesSections: Set<SearchSection>,
+    onTopMatchesSectionOrderChange: (List<SearchSection>) -> Unit,
+    onTopMatchesSectionEnabledChange: (SearchSection, Boolean) -> Unit,
+    isLocked: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    var showPriorityDialog by rememberSaveable { mutableStateOf(false) }
+    val priorityItems =
+        remember(topMatchesSectionOrder) {
+            topMatchesSectionOrder.filter { section ->
+                    section in com.tk.quicksearch.search.core.SearchSectionRegistry.settingsSections
+            }
+        }
+
+    SegmentedGroup(modifier = modifier) {
+        AnimatedSegmentedTiles {
+            item { index, count ->
+                SegmentedToggleTile(
+                    title = stringResource(R.string.top_matches_title),
+                    description = stringResource(R.string.top_matches_toggle_desc),
+                    checked = topMatchesEnabled,
+                    onCheckedChange = onTopMatchesToggle,
+                    icon = MaterialSymbols.AutoAwesome,
+                    enabled = !isLocked,
+                    index = index,
+                    count = count,
                 )
             }
-            HorizontalDivider(color = AppColors.SettingsDivider)
-
-            SettingsNavigationRow(
-                item =
-                    SettingsCardItem(
-                        title = stringResource(R.string.secondary_ranking_title),
-                        description = secondaryRankingDescription(secondaryRankingSignal),
+            tile(visible = topMatchesEnabled) {
+                TopMatchesLimitSlider(
+                    selectedLimit = topMatchesLimit,
+                    onLimitSelected = onTopMatchesLimitChange,
+                )
+            }
+            item(visible = topMatchesEnabled) { index, count ->
+                SettingsSegmentNavigationRow(
+                    item = SettingsCardItem(
+                        title = stringResource(R.string.top_matches_priority_title),
+                        description = stringResource(R.string.top_matches_priority_desc),
                         icon = MaterialSymbols.Reorder,
-                        actionOnPress = { showSecondaryRankingDialog = true },
+                        actionOnPress = { showPriorityDialog = true },
                     ),
-                contentPadding =
-                    PaddingValues(
-                        horizontal = DesignTokens.SpacingXXLarge,
-                        vertical = DesignTokens.SpacingLarge,
-                    ),
-            )
-            HorizontalDivider(color = AppColors.SettingsDivider)
-
-            if (appResultsEnabled) {
-                AppResultRowsSelector(
-                    selectedRowCount = appResultRowCount,
-                    onSelectRowCount = onAppResultRowCountChange,
-                )
-                HorizontalDivider(color = AppColors.SettingsDivider)
-            }
-
-            SettingsToggleRow(
-                title = stringResource(R.string.app_suggestions_toggle_title),
-                subtitle = stringResource(R.string.app_suggestions_toggle_desc),
-                checked = appSuggestionsEnabled,
-                onCheckedChange = onAppSuggestionsToggle,
-                leadingIcon = MaterialSymbols.Apps,
-                isFirstItem = false,
-                isLastItem = false,
-                showTipBanner = appSuggestionsEnabled && !hasUsagePermission && !appSuggestionsTipDismissed,
-                tipBannerText = stringResource(R.string.app_suggestions_usage_access_tip),
-                tipBannerLinkText = stringResource(R.string.app_suggestions_usage_access_link),
-                onTipBannerLinkClick = onRequestUsagePermission,
-                onTipBannerDismiss = { appSuggestionsTipDismissed = true },
-                showDivider = false,
-            )
-            if (appSuggestionsEnabled) {
-                AppSuggestionTabsPickerRow(
-                    enabledTabs = enabledAppSuggestionTabs,
-                    onClick = { showAppSuggestionTabsDialog = true },
-                )
-            }
-
-            if (pinnedNotificationItems.isNotEmpty()) {
-                HorizontalDivider(color = AppColors.SettingsDivider)
-                SettingsNavigationRow(
-                    item =
-                        SettingsCardItem(
-                            title = stringResource(R.string.notification_pinned_items_title),
-                            description = stringResource(R.string.notification_pinned_items_description),
-                            icon = MaterialSymbols.Notifications,
-                            actionOnPress = { showPinnedNotificationItemsDialog = true },
-                        ),
-                    contentPadding =
-                        PaddingValues(
-                            horizontal = DesignTokens.SpacingXXLarge,
-                            vertical = DesignTokens.SpacingLarge,
-                        ),
-                )
-            }
-
-            val hasAnyNavigationRows = hasNicknames || hasTriggers || hasExcludedItems
-            var hasRenderedNavigationRow = false
-            if (hasAnyNavigationRows) {
-                HorizontalDivider(color = AppColors.SettingsDivider)
-            }
-
-            if (hasNicknames) {
-                SettingsNavigationRow(
-                    item =
-                        SettingsCardItem(
-                            title = stringResource(R.string.settings_nicknames_title),
-                            description = stringResource(R.string.settings_nicknames_desc),
-                            icon = MaterialSymbols.Label,
-                            actionOnPress = onNavigateToNicknames,
-                        ),
-                    contentPadding =
-                        PaddingValues(
-                            horizontal = DesignTokens.SpacingXXLarge,
-                            vertical = DesignTokens.SpacingLarge,
-                        ),
-                )
-                hasRenderedNavigationRow = true
-            }
-
-            if (hasTriggers) {
-                if (hasRenderedNavigationRow) {
-                    HorizontalDivider(color = AppColors.SettingsDivider)
-                }
-                SettingsNavigationRow(
-                    item =
-                        SettingsCardItem(
-                            title = stringResource(R.string.settings_triggers_title),
-                            description = stringResource(R.string.settings_triggers_desc),
-                            icon = MaterialSymbols.Bolt,
-                            actionOnPress = onNavigateToTriggers,
-                        ),
-                    contentPadding =
-                        PaddingValues(
-                            horizontal = DesignTokens.SpacingXXLarge,
-                            vertical = DesignTokens.SpacingLarge,
-                        ),
-                )
-                hasRenderedNavigationRow = true
-            }
-
-            if (hasExcludedItems) {
-                if (hasRenderedNavigationRow) {
-                    HorizontalDivider(color = AppColors.SettingsDivider)
-                }
-                SettingsNavigationRow(
-                    item =
-                        SettingsCardItem(
-                            title = excludedItemsTitle,
-                            description = excludedItemsDescription,
-                            icon = MaterialSymbols.VisibilityOff,
-                            actionOnPress = onNavigateToExcludedItems,
-                        ),
-                    contentPadding =
-                        PaddingValues(
-                            horizontal = DesignTokens.SpacingXXLarge,
-                            vertical = DesignTokens.SpacingLarge,
-                        ),
+                    index = index,
+                    count = count,
                 )
             }
         }
     }
 
-    if (showAppSuggestionTabsDialog) {
-        AppSuggestionTabsDialog(
-            enabledTabs = enabledAppSuggestionTabs,
-            onTabEnabledChange = onAppSuggestionTabEnabledChange,
-            onDismiss = { showAppSuggestionTabsDialog = false },
-        )
-    }
-
-    if (showPinnedNotificationItemsDialog) {
-        PinnedNotificationItemsDialog(
-            items = pinnedNotificationItems,
-            onRemove = { action ->
-                PinnedNotifications.remove(context, action)
-                pinnedNotificationItems = pinnedNotificationItems.filterNot { it.toJson() == action.toJson() }
-                if (pinnedNotificationItems.isEmpty()) showPinnedNotificationItemsDialog = false
-            },
-            onReorder = { reorderedItems ->
-                PinnedNotifications.reorder(context, reorderedItems)
-                pinnedNotificationItems = reorderedItems
-            },
-            onDismiss = { showPinnedNotificationItemsDialog = false },
-        )
-    }
-
-    if (showSecondaryRankingDialog) {
-        SecondaryRankingDialog(
-            selectedSignal = secondaryRankingSignal,
-            onSignalSelected = onSecondaryRankingSignalChange,
-            onDismiss = { showSecondaryRankingDialog = false },
+    if (showPriorityDialog) {
+        PriorityReorderDialog(
+            items = priorityItems,
+            onItemsChange = onTopMatchesSectionOrderChange,
+            disabledSections = disabledTopMatchesSections,
+            onItemEnabledChange = onTopMatchesSectionEnabledChange,
+            onDismiss = { showPriorityDialog = false },
+            heightFraction = TOP_MATCHES_DRAWER_HEIGHT_FRACTION,
         )
     }
 }
 
 @Composable
-private fun secondaryRankingDescription(signal: SecondaryRankingSignal): String {
-    val description = stringResource(R.string.secondary_ranking_dialog_desc)
-    val currentSelection =
-        secondaryRankingCurrentSelectionLabel(
-            signal = signal,
-            recencyLabel = stringResource(R.string.secondary_ranking_recency),
-            mostOpenedLabel = stringResource(R.string.secondary_ranking_most_opened),
-        )
-    val currentLine =
-        currentSelection?.let {
-            stringResource(R.string.settings_app_language_desc, it)
-        }
-    return buildSecondaryRankingDescription(description, currentLine)
-}
-
-private fun secondaryRankingCurrentSelectionLabel(
-    signal: SecondaryRankingSignal,
-    recencyLabel: String,
-    mostOpenedLabel: String,
-): String? =
-    when (signal) {
-        SecondaryRankingSignal.RECENCY -> recencyLabel
-        SecondaryRankingSignal.MOST_OPENED -> mostOpenedLabel
-        SecondaryRankingSignal.NONE -> null
-    }
-
-private fun buildSecondaryRankingDescription(
-    description: String,
-    currentSelectionLine: String?,
-): String = currentSelectionLine?.let { "$description\n$it" } ?: description
-
-@Composable
-private fun AppResultRowsSelector(
-    selectedRowCount: Int,
-    onSelectRowCount: (Int) -> Unit,
+private fun TopMatchesLimitSlider(
+    selectedLimit: Int,
+    onLimitSelected: (Int) -> Unit,
 ) {
     val view = LocalView.current
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = DesignTokens.SpacingXXLarge,
-                    vertical = DesignTokens.SpacingMedium,
-                ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignTokens.ItemRowSpacing),
+    val limitOptions = com.tk.quicksearch.search.data.preferences.UiPreferences.TOP_MATCHES_LIMIT_OPTIONS
+    val currentIndex = limitOptions.indexOf(selectedLimit).coerceAtLeast(0)
+    var lastIndex by remember { mutableStateOf(currentIndex) }
+    LaunchedEffect(selectedLimit) {
+        lastIndex = limitOptions.indexOf(selectedLimit).coerceAtLeast(0)
+    }
+
+    SettingsToggleRow(
+        title = stringResource(R.string.top_matches_count_label),
+        checked = true,
+        onCheckedChange = {},
+        sliderDetails =
+            SettingsToggleSliderDetails(
+                value = currentIndex.toFloat(),
+                onValueChange = { value ->
+                    val index = value.toInt().coerceIn(0, limitOptions.size - 1)
+                    if (index != lastIndex) {
+                        hapticToggle(view)()
+                        lastIndex = index
+                    }
+                    onLimitSelected(limitOptions[index])
+                },
+                valueRange = 0f..(limitOptions.size - 1).toFloat(),
+                steps = limitOptions.size - 2,
+                valueLabel = selectedLimit.toString(),
+                valueLabelWidth = 24.dp,
+            ),
+        isFirstItem = false,
+        isLastItem = false,
+        showSwitch = false,
+    )
+}
+
+/** Card with buttons that force a refresh of apps, contacts and files. */
+@Composable
+private fun RefreshDataCard(
+    onRefreshApps: (Boolean) -> Unit,
+    onRefreshContacts: (Boolean) -> Unit,
+    onRefreshFiles: (Boolean) -> Unit,
+    hasContactPermission: Boolean,
+    hasFilePermission: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    SegmentedTile(index = 0, count = 1, modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = DesignTokens.SpacingXXLarge,
+                vertical = DesignTokens.SpacingXLarge,
+            ),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
         ) {
-            Icon(
-                imageVector = MaterialSymbols.Apps,
-                contentDescription = null,
-                modifier = Modifier.size(DesignTokens.IconSizeSmall),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Text(
-                text = stringResource(R.string.settings_app_result_rows_title),
+                text = stringResource(R.string.settings_refresh_data_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall)) {
-            listOf(1, 2).forEach { rowCount ->
-                val selected = selectedRowCount == rowCount
-                AssistChip(
-                    onClick = {
-                        hapticToggle(view)()
-                        onSelectRowCount(rowCount)
-                    },
-                    label = { Text(rowCount.toString()) },
-                    shape = DesignTokens.ShapeFull,
-                    border =
-                        BorderStroke(
-                            if (selected) 1.5.dp else 1.dp,
-                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else AppColors.SettingsDivider,
-                        ),
-                    colors =
-                        AssistChipDefaults.assistChipColors(
-                            containerColor = Color.Transparent,
-                            labelColor =
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
-                        ),
-                )
-            }
-        }
-    }
-
-}
-
-@Composable
-internal fun PinnedNotificationItemsDialog(
-    items: List<CustomWidgetButtonAction>,
-    onRemove: (CustomWidgetButtonAction) -> Unit,
-    onReorder: (List<CustomWidgetButtonAction>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
-    val view = LocalView.current
-    val reorderableItems = remember(items) { items.toMutableStateList() }
-    val listState = rememberLazyListState()
-    var reorderedDuringDrag by remember { mutableStateOf(false) }
-    val reorderableState =
-        rememberReorderableLazyListState(listState) { from, to ->
-            if (from.index != to.index) {
-                reorderableItems.add(to.index, reorderableItems.removeAt(from.index))
-                reorderedDuringDrag = true
-                performHapticFeedbackSafely(
-                    view,
-                    HapticFeedbackConstantsCompat.SEGMENT_FREQUENT_TICK,
-                )
-            }
-        }
-    PreserveHostKeyboardStateEffect()
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().height(screenHeight * 0.65f),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = AppColors.DialogBackground,
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxHeight()
-                        .padding(
-                            horizontal = DesignTokens.SpacingXXLarge,
-                            vertical = DesignTokens.SpacingXLarge,
-                        ),
+            Text(
+                text = stringResource(R.string.settings_refresh_data_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
             ) {
-                Text(
-                    text = stringResource(R.string.notification_pinned_items_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = DesignTokens.SpacingMedium),
-                )
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                AppTonalButton(
+                    onClick = { onRefreshApps(true) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(
+                        horizontal = DesignTokens.SpacingSmall,
+                        vertical = DesignTokens.SpacingMedium,
+                    ),
                 ) {
-                    itemsIndexed(
-                        items = reorderableItems,
-                        key = { _, action -> action.toJson() },
-                    ) { index, action ->
-                        ReorderableItem(
-                            state = reorderableState,
-                            key = action.toJson(),
-                        ) { isDragging ->
-                            if (index > 0) HorizontalDivider(color = AppColors.SettingsDivider)
-                            val category =
-                                when (action.type) {
-                                    CustomWidgetButtonType.APP -> stringResource(R.string.notification_pinned_item_type_app)
-                                    CustomWidgetButtonType.APP_SHORTCUT -> stringResource(R.string.notification_pinned_item_type_app_shortcut)
-                                    CustomWidgetButtonType.CONTACT -> stringResource(R.string.notification_pinned_item_type_contact)
-                                    CustomWidgetButtonType.FILE -> stringResource(R.string.notification_pinned_item_type_file)
-                                    CustomWidgetButtonType.SETTING -> stringResource(R.string.settings_gesture_settings)
-                                    CustomWidgetButtonType.NOTE -> stringResource(R.string.notification_pinned_item_type_note)
-                                    CustomWidgetButtonType.MEDIA -> stringResource(R.string.section_media)
-                                }
-                            Surface(
-                                color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .padding(vertical = DesignTokens.SpacingSmall),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = MaterialSymbols.DragHandle,
-                                        contentDescription = stringResource(R.string.settings_action_reorder),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier =
-                                            Modifier
-                                                .size(DesignTokens.LargeIconSize)
-                                                .padding(end = DesignTokens.SpacingMedium)
-                                                .longPressDraggableHandle(
-                                                    onDragStarted = {
-                                                        reorderedDuringDrag = false
-                                                        performHapticFeedbackSafely(
-                                                            view,
-                                                            HapticFeedbackConstantsCompat.GESTURE_START,
-                                                        )
-                                                    },
-                                                    onDragStopped = {
-                                                        if (reorderedDuringDrag) {
-                                                            onReorder(reorderableItems.toList())
-                                                        }
-                                                        performHapticFeedbackSafely(
-                                                            view,
-                                                            HapticFeedbackConstantsCompat.GESTURE_END,
-                                                        )
-                                                    },
-                                                ),
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = action.displayLabel(),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = category,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(onClick = { onRemove(action) }) {
-                                        Icon(
-                                            imageVector = MaterialSymbols.Delete,
-                                            contentDescription = stringResource(
-                                                R.string.notification_pinned_items_remove,
-                                                action.displayLabel(),
-                                            ),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingXSmall),
+                    ) {
+                        Icon(
+                            imageVector = MaterialSymbols.Apps,
+                            contentDescription = null,
+                            modifier = Modifier.size(DesignTokens.IconSizeSmall),
+                        )
+                        Text(
+                            text = stringResource(R.string.section_apps),
+                            style = MaterialTheme.typography.labelLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                if (hasContactPermission) {
+                    AppTonalButton(
+                        onClick = { onRefreshContacts(true) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = PaddingValues(
+                            horizontal = DesignTokens.SpacingSmall,
+                            vertical = DesignTokens.SpacingMedium,
+                        ),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingXSmall),
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Contacts,
+                                contentDescription = null,
+                                modifier = Modifier.size(DesignTokens.IconSizeSmall),
+                            )
+                            Text(
+                                text = stringResource(R.string.contacts_action_button_contacts),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.common_close))
+                if (hasFilePermission) {
+                    AppTonalButton(
+                        onClick = { onRefreshFiles(true) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = PaddingValues(
+                            horizontal = DesignTokens.SpacingSmall,
+                            vertical = DesignTokens.SpacingMedium,
+                        ),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingXSmall),
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.InsertDriveFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(DesignTokens.IconSizeSmall),
+                            )
+                            Text(
+                                text = stringResource(R.string.section_files),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }
@@ -631,63 +314,262 @@ internal fun PinnedNotificationItemsDialog(
     }
 }
 
+/** Search Results settings section that combines all search results related settings. */
 @Composable
-private fun AppSuggestionTabsPickerRow(
-    enabledTabs: Set<AppSuggestionTabType>,
-    onClick: () -> Unit,
+fun SearchResultsSettingsSection(
+    state: SettingsScreenState,
+    callbacks: SettingsScreenCallbacks,
+    hasUsagePermission: Boolean,
+    hasContactPermission: Boolean,
+    hasFilePermission: Boolean,
+    hasCalendarPermission: Boolean,
+    onNavigateToExcludedItems: () -> Unit,
+    onNavigateToNicknames: () -> Unit,
+    onNavigateToTriggers: () -> Unit,
+    onOpenAllAppsDrawer: () -> Unit,
+    onNavigateToAppShortcuts: () -> Unit,
+    onNavigateToCallsTexts: () -> Unit,
+    onNavigateToFiles: () -> Unit,
+    onNavigateToDeviceSettings: () -> Unit,
+    onNavigateToCalendarEvents: () -> Unit,
+    onNavigateToNotes: () -> Unit,
+    onNavigateToReminders: () -> Unit = {},
+    onNavigateToBookmarks: () -> Unit = {},
+    showAllAppsButton: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
-    val tabLabels = rememberAppSuggestionTabLabels()
-    val enabledTabsSummary =
-        remember(enabledTabs, tabLabels) {
-            buildAppSuggestionTabsSummary(enabledTabs, tabLabels)
-        }
+    val context = LocalView.current.context
+    val cardPreferences = remember(context) { UserAppPreferences(context.applicationContext) }
+    var searchOptionsExpanded by remember {
+        mutableStateOf(cardPreferences.isAppearanceCardExpanded(CARD_SEARCH_OPTIONS))
+    }
 
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(
-                    start =
-                        DesignTokens.SpacingXXLarge +
-                            DesignTokens.IconSizeSmall +
-                            DesignTokens.ItemRowSpacing,
-                    top = DesignTokens.SpacingXXSmall,
-                    end = DesignTokens.SpacingXXLarge,
-                    bottom = DesignTokens.SpacingMedium,
-                )
-                .clip(MaterialTheme.shapes.extraLarge)
-                .border(
-                    width = 1.dp,
-                    color = AppColors.SettingsDivider,
-                    shape = MaterialTheme.shapes.extraLarge,
-                )
-                .clickable(onClick = onClick)
-                .padding(
-                    horizontal = DesignTokens.SpacingLarge,
-                    vertical = DesignTokens.SpacingMedium,
-                ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.app_suggestions_enabled_tabs_picker_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.settings_app_language_desc, enabledTabsSummary),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    // A cheap first read (shared nickname index, early-exit trigger scan) avoids rows popping in;
+    // later refreshes run off the main thread whenever the settings state changes.
+    val initialCustomizationFlags = remember(context) { readSearchCustomizationFlags(context) }
+    val customizationFlags by
+        produceState(initialValue = initialCustomizationFlags, context, state) {
+            value = withContext(Dispatchers.IO) { readSearchCustomizationFlags(context) }
         }
-        Icon(
-            imageVector = MaterialSymbols.UnfoldMore,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    val hasNicknames = customizationFlags.first
+    val hasTriggers = customizationFlags.second
+
+    val hasExcludedItems =
+        state.suggestionExcludedApps.isNotEmpty() ||
+            state.resultExcludedApps.isNotEmpty() ||
+            state.excludedContacts.isNotEmpty() ||
+            state.excludedFiles.isNotEmpty() ||
+            state.excludedSettings.isNotEmpty() ||
+            state.excludedAppShortcuts.isNotEmpty() ||
+            state.excludedFileExtensions.isNotEmpty() ||
+            state.excludedOtherItems.isNotEmpty()
+
+    val sectionOrder =
+        ItemPriorityConfig
+            .getSearchResultsPriority()
+            .filter { section ->
+                    section in com.tk.quicksearch.search.core.SearchSectionRegistry.settingsSections
+            }
+    val allSectionsDisabled = sectionOrder.isNotEmpty() && sectionOrder.all { it in state.disabledSections }
+
+    Column(modifier = modifier) {
+        // Search Sections Section
+        SectionSettingsSection(
+            sectionOrder = sectionOrder,
+            disabledSections = state.disabledSections,
+            onToggleSection = callbacks.onToggleSection,
+            sectionAliasCodes = state.shortcutCodes,
+            onSetSectionAlias = callbacks.onSetSearchSectionAlias,
+            appsSubtitle = stringResource(R.string.settings_manage_apps_desc),
+            onAppsClick = onOpenAllAppsDrawer,
+            appShortcutsSubtitle = stringResource(R.string.settings_manage_shortcuts_desc),
+            onAppShortcutsClick = onNavigateToAppShortcuts,
+            contactsSubtitle =
+                if (hasContactPermission) {
+                    stringResource(R.string.settings_manage_calls_texts_contacts_desc)
+                } else {
+                    stringResource(R.string.permission_required_title)
+                },
+            onContactsClick = if (hasContactPermission) onNavigateToCallsTexts else null,
+            filesSubtitle =
+                if (hasFilePermission) {
+                    stringResource(R.string.settings_manage_files_desc)
+                } else {
+                    stringResource(R.string.permission_required_title)
+                },
+            onFilesClick = if (hasFilePermission) onNavigateToFiles else null,
+            deviceSettingsSubtitle = stringResource(R.string.settings_view_all_desc),
+            onDeviceSettingsClick = onNavigateToDeviceSettings,
+            appSettingsSubtitle = stringResource(R.string.settings_app_settings_desc),
+            calendarSubtitle =
+                if (hasCalendarPermission) {
+                    stringResource(R.string.settings_calendar_view_all_events_desc)
+                } else {
+                    stringResource(R.string.permission_required_title)
+                },
+            onCalendarClick =
+                if (hasCalendarPermission) {
+                    onNavigateToCalendarEvents
+                } else {
+                    null
+                },
+            notesSubtitle = stringResource(R.string.settings_notes_view_all_desc),
+            onNotesClick = onNavigateToNotes,
+            remindersSubtitle = stringResource(R.string.settings_reminders_view_all_desc),
+            onRemindersClick = onNavigateToReminders,
+            bookmarksSubtitle = stringResource(R.string.settings_bookmarks_view_all_desc),
+            onBookmarksClick = onNavigateToBookmarks,
+            sectionsWithHiddenAlias = buildSet {
+                if (!hasContactPermission) add(SearchSection.CONTACTS)
+                if (!hasFilePermission) add(SearchSection.FILES)
+                if (!hasCalendarPermission) add(SearchSection.CALENDAR)
+            },
+            showTitle = false,
+        )
+
+        TopMatchesCard(
+            topMatchesEnabled = state.topMatchesEnabled,
+            onTopMatchesToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.TOP_MATCHES,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            topMatchesLimit = state.topMatchesLimit,
+            onTopMatchesLimitChange = { limit ->
+                callbacks.onApplySettingsCommand(SettingsCommand.TopMatchesLimit(limit))
+            },
+            topMatchesSectionOrder = state.topMatchesSectionOrder,
+            disabledTopMatchesSections = state.disabledTopMatchesSections,
+            onTopMatchesSectionOrderChange = { order ->
+                callbacks.onApplySettingsCommand(SettingsCommand.TopMatchesSectionOrder(order))
+            },
+            onTopMatchesSectionEnabledChange = { section, enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.TopMatchesSectionEnabled(section, enabled),
+                )
+            },
+            isLocked = allSectionsDisabled,
+            modifier = Modifier.padding(top = DesignTokens.SpacingLarge),
+        )
+
+        SearchOptionsCard(
+            appSuggestionsEnabled = state.appSuggestionsEnabled,
+            enabledAppSuggestionTabs = state.enabledAppSuggestionTabs,
+            hasUsagePermission = hasUsagePermission,
+            onAppSuggestionsToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.APP_SUGGESTIONS,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            onAppSuggestionTabEnabledChange = { tab, enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.AppSuggestionTabEnabled(tab = tab, enabled = enabled),
+                )
+            },
+            onRequestUsagePermission = callbacks.onRequestUsagePermission,
+            webSuggestionsEnabled = state.webSuggestionsEnabled,
+            onWebSuggestionsToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.WEB_SUGGESTIONS,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            webSuggestionsCount = state.webSuggestionsCount,
+            onWebSuggestionsCountChange = { count ->
+                callbacks.onApplySettingsCommand(SettingsCommand.WebSuggestionsCount(count))
+            },
+            recentQueriesEnabled = state.recentQueriesEnabled,
+            onRecentQueriesToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.RECENT_QUERIES,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            recentQueriesDisplayCount = state.recentQueriesDisplayCount,
+            onRecentQueriesDisplayCountChange = { count ->
+                callbacks.onApplySettingsCommand(SettingsCommand.RecentQueriesDisplayCount(count))
+            },
+            appResultsEnabled = SearchSection.APPS !in state.disabledSections,
+            appResultRowCount = state.appResultRowCount,
+            onAppResultRowCountChange = { rowCount ->
+                callbacks.onApplySettingsCommand(SettingsCommand.AppResultRowCount(rowCount))
+            },
+            fuzzySearchEnabled = state.fuzzySearchEnabled,
+            fuzzySearchAvailable = state.fuzzySearchAvailable,
+            onFuzzySearchToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.FUZZY_SEARCH,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            secondaryRankingSignal = state.secondaryRankingSignal,
+            onSecondaryRankingSignalChange = { signal ->
+                callbacks.onApplySettingsCommand(SettingsCommand.SecondaryRanking(signal))
+            },
+            hasExcludedItems = hasExcludedItems,
+            hasNicknames = hasNicknames,
+            hasTriggers = hasTriggers,
+            excludedItemsTitle = stringResource(R.string.settings_excluded_items_title),
+            excludedItemsDescription = stringResource(R.string.settings_excluded_items_desc),
+            onNavigateToExcludedItems = onNavigateToExcludedItems,
+            onNavigateToNicknames = onNavigateToNicknames,
+            onNavigateToTriggers = onNavigateToTriggers,
+            showAllAppsButton = showAllAppsButton,
+            onShowAllAppsButtonToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SHOW_ALL_APPS_BUTTON,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            aliasSuffixEnabled = state.isAliasSuffixEnabled,
+            onAliasSuffixToggle = { enabled ->
+                callbacks.onApplySettingsCommand(
+                    SettingsCommand.Toggle(
+                        key = com.tk.quicksearch.search.appSettings.AppSettingsToggleKey.SEARCH_ENGINE_ALIAS_SUFFIX,
+                        enabled = enabled,
+                    ),
+                )
+            },
+            aliasTriggerAfterSpaceEnabled = state.isAliasTriggerAfterSpaceEnabled,
+            onAliasTriggerAfterSpaceToggle = callbacks.onToggleAliasTriggerAfterSpaceEnabled,
+            expanded = searchOptionsExpanded,
+            onExpandedChange = { expanded ->
+                searchOptionsExpanded = expanded
+                cardPreferences.setAppearanceCardExpanded(CARD_SEARCH_OPTIONS, expanded)
+            },
+            modifier = Modifier.padding(top = DesignTokens.SpacingLarge),
+        )
+
+        RefreshDataCard(
+            onRefreshApps = callbacks.onRefreshApps,
+            onRefreshContacts = callbacks.onRefreshContacts,
+            onRefreshFiles = callbacks.onRefreshFiles,
+            hasContactPermission = hasContactPermission,
+            hasFilePermission = hasFilePermission,
+            modifier = Modifier.padding(top = DesignTokens.SpacingLarge),
         )
     }
 }
+
+private const val CARD_SEARCH_OPTIONS = "search_options"
+
+/**
+ * Whether any nickname (first) and any trigger (second) is saved. Nicknames come from the shared
+ * in-memory index and the trigger scan stops at the first match, so this stays cheap.
+ */
+private fun readSearchCustomizationFlags(context: android.content.Context): Pair<Boolean, Boolean> =
+    NicknamePreferences(context).hasAnyNickname() to TriggerPreferences(context).hasAnyTrigger()

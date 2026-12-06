@@ -1,32 +1,27 @@
 package com.tk.quicksearch.search.searchScreen
 
-import androidx.activity.ComponentActivity
-import androidx.compose.foundation.isSystemInDarkTheme
+import com.tk.quicksearch.settings.settingsDetailScreen.SettingsDetailType
+import com.tk.quicksearch.search.searchScreen.numberPad.ProvideSearchNumberPad
+import com.tk.quicksearch.onboarding.welcomeContentReveal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import com.tk.quicksearch.search.searchScreen.shared.CardlessTrailingEdge
-import com.tk.quicksearch.search.searchScreen.shared.LocalCardlessTrailingEdge
 import com.tk.quicksearch.search.searchScreen.shared.LocalSearchCardLayoutEnabled
 import com.tk.quicksearch.widgetsPanel.HomeWidgetEditGuard
 import com.tk.quicksearch.widgetsPanel.LocalHomeWidgetEditGuard
 import com.tk.quicksearch.widgetsPanel.homeWidgetEditTapGuard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.apps.GestureAllAppsDrawer
 import com.tk.quicksearch.shared.ui.theme.LocalImageBackgroundIsDark
 import com.tk.quicksearch.shared.ui.theme.LocalHomeTextColorOverride
 import com.tk.quicksearch.search.contacts.models.ContactCardAction
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.core.DirectDialOption
 import com.tk.quicksearch.search.core.SearchTarget
 import com.tk.quicksearch.search.core.SearchUiState
@@ -41,13 +36,11 @@ import com.tk.quicksearch.search.appSettings.AppSettingResult
 import com.tk.quicksearch.search.deviceSettings.DeviceSetting
 import com.tk.quicksearch.search.searchHistory.RecentSearchEntry
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
-import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.other.OtherSearchItemActionHandler
 import com.tk.quicksearch.search.searchScreen.searchRoute.SearchRoute
 import com.tk.quicksearch.search.searchScreen.searchRoute.SearchScreenStateManagement
 import com.tk.quicksearch.search.searchScreen.searchRoute.SearchScreenDialogLogic
 import com.tk.quicksearch.shared.util.ImageAppearanceUtils
-import com.tk.quicksearch.shared.util.setSystemBarsDark
 
 
 @Composable
@@ -87,6 +80,7 @@ fun SearchScreen(
     onPinContact: (ContactInfo) -> Unit,
     onUnpinContact: (ContactInfo) -> Unit,
     onMovePinnedContact: (ContactInfo, Boolean) -> Unit = { _, _ -> },
+    onReorderPinnedContacts: (List<ContactInfo>) -> Unit = {},
     onExcludeContact: (ContactInfo) -> Unit,
     onCalendarEventClick: (CalendarEventInfo) -> Unit,
     onPinCalendarEvent: (CalendarEventInfo) -> Unit,
@@ -124,6 +118,7 @@ fun SearchScreen(
     onMovePinnedSetting: (DeviceSetting, Boolean) -> Unit = { _, _ -> },
     onExcludeSetting: (DeviceSetting) -> Unit,
     onAppShortcutClick: (StaticShortcut) -> Unit,
+    onUnavailableShortcutTrigger: ((com.tk.quicksearch.search.data.preferences.ResultTrigger) -> Boolean) -> Boolean = { false },
     onPinAppShortcut: (StaticShortcut) -> Unit,
     onUnpinAppShortcut: (StaticShortcut) -> Unit,
     onMovePinnedAppShortcut: (StaticShortcut, Boolean) -> Unit = { _, _ -> },
@@ -189,10 +184,9 @@ fun SearchScreen(
     onDirectDialChoiceSelected: (DirectDialOption, Boolean) -> Unit,
     onDismissDirectDialChoice: () -> Unit,
     onReleaseNotesAcknowledged: () -> Unit,
-    onReleaseNotesViewAllFeatures: () -> Unit = {},
+    onReleaseNotesOpenPage: (SettingsDetailType) -> Unit = {},
     onAccessibilityPermissionDisclaimerDismissed: () -> Unit = {},
     onWebSuggestionClick: (String) -> Unit = {},
-    onSearchEngineOnboardingDismissed: () -> Unit = {},
     onContactActionHintDismissed: () -> Unit = {},
     onClearDetectedShortcut: () -> Unit = {},
     onSectionSelected: (com.tk.quicksearch.search.core.SearchSection) -> Unit = {},
@@ -207,7 +201,7 @@ fun SearchScreen(
     onCurrencyConversionClick: () -> Unit = {},
     onDictionarySearchClick: () -> Unit = {},
     onWeatherSearchClick: () -> Unit = {},
-    onWorldClockSearchClick: () -> Unit = {},
+    onWorldClockSearchClick: () -> Boolean = { false },
     onQuickSearchHelpClick: () -> Unit = {},
     onCustomToolSearchClick: () -> Unit = {},
     onTaskerIntentClick: () -> Unit = {},
@@ -219,7 +213,7 @@ fun SearchScreen(
     onSaveSecondaryContactCardAction: (Long, ContactCardAction) -> Unit,
     onOverlayExpandRequest: (() -> Unit)? = null,
     isOverlayExpanded: Boolean = false,
-    onOverlayNumberKeyboardUiChanged: ((Boolean, Boolean) -> Unit)? = null,
+    onOverlayNumberPadChanged: ((com.tk.quicksearch.search.searchScreen.numberPad.SearchNumberPadState?) -> Unit)? = null,
     onOverlayScrollableContentChanged: ((Boolean) -> Unit)? = null,
     onOpenPermissionsSettings: () -> Unit = {},
     onHomePinnedSectionOrderChange: (List<com.tk.quicksearch.search.core.SearchSection>) -> Unit = {},
@@ -247,10 +241,6 @@ fun SearchScreen(
 
     val stateResult = SearchScreenStateManagement(
         state = state,
-        onQueryChanged = onQueryChanged,
-        onClearQuery = onClearQuery,
-        onSettingsClick = onSettingsClick,
-        onRequestUsagePermission = onRequestUsagePermission,
         onAppClick = onAppClick,
         onOpenInSplitScreen = onOpenInSplitScreen,
         onAppInfoClick = onAppInfoClick,
@@ -266,7 +256,6 @@ fun SearchScreen(
         onUpdateNotNowClick = onUpdateNotNowClick,
         onContactClick = onContactClick,
         onShowContactMethods = onShowContactMethods,
-        onDismissContactMethods = onDismissContactMethods,
         onCallContact = onCallContact,
         onSmsContact = onSmsContact,
         onContactMethodClick = onContactMethodClick,
@@ -275,6 +264,7 @@ fun SearchScreen(
         onPinContact = onPinContact,
         onUnpinContact = onUnpinContact,
         onMovePinnedContact = onMovePinnedContact,
+        onReorderPinnedContacts = onReorderPinnedContacts,
         onExcludeContact = onExcludeContact,
         onCalendarEventClick = onCalendarEventClick,
         onPinCalendarEvent = onPinCalendarEvent,
@@ -312,26 +302,16 @@ fun SearchScreen(
         onMovePinnedSetting = onMovePinnedSetting,
         onExcludeSetting = onExcludeSetting,
         onAppShortcutClick = onAppShortcutClick,
+        onUnavailableShortcutTrigger = onUnavailableShortcutTrigger,
         onPinAppShortcut = onPinAppShortcut,
         onUnpinAppShortcut = onUnpinAppShortcut,
         onMovePinnedAppShortcut = onMovePinnedAppShortcut,
         onDisableAppShortcut = onDisableAppShortcut,
         onDisableAllAppShortcutsForApp = onDisableAllAppShortcutsForApp,
         onAppShortcutAppInfoClick = onAppShortcutAppInfoClick,
-        onSearchTargetClick = onSearchTargetClick,
-        onSearchEngineLongPress = onSearchEngineLongPress,
-        onAiSearchEmailClick = onAiSearchEmailClick,
-        onSetPersonalContext = onSetPersonalContext,
-        onSetActiveLlmModel = onSetActiveLlmModel,
-        onSetActiveLlmGroundingEnabled = onSetActiveLlmGroundingEnabled,
-        onRefreshAvailableLlmModels = onRefreshAvailableLlmModels,
         onOpenAppSettings = onOpenAppSettings,
         onOpenCalendarPermissionSettings = onOpenCalendarPermissionSettings,
         onOpenStorageAccessSettings = onOpenStorageAccessSettings,
-        onAppNicknameClick = onAppNicknameClick,
-        onClearDetectedShortcut = onClearDetectedShortcut,
-        onContactNicknameClick = onContactNicknameClick,
-        onFileNicknameClick = onFileNicknameClick,
         getAppNickname = getAppNickname,
         getContactNickname = getContactNickname,
         getFileNickname = getFileNickname,
@@ -344,42 +324,22 @@ fun SearchScreen(
         getAppShortcutTrigger = getAppShortcutTrigger,
         getSettingTrigger = getSettingTrigger,
         getNoteTrigger = getNoteTrigger,
-        onSaveAppNickname = onSaveAppNickname,
-        onSaveAppShortcutNickname = onSaveAppShortcutNickname,
-        onSaveContactNickname = onSaveContactNickname,
-        onSaveFileNickname = onSaveFileNickname,
         getSettingNickname = getSettingNickname,
-        onSaveSettingNickname = onSaveSettingNickname,
-        getLastShownPhoneNumber = getLastShownPhoneNumber,
-        setLastShownPhoneNumber = setLastShownPhoneNumber,
-        onDirectDialChoiceSelected = onDirectDialChoiceSelected,
-        onDismissDirectDialChoice = onDismissDirectDialChoice,
-        onReleaseNotesAcknowledged = onReleaseNotesAcknowledged,
-        onWebSuggestionClick = onWebSuggestionClick,
-        onSearchEngineOnboardingDismissed = onSearchEngineOnboardingDismissed,
         onContactActionHintDismissed = onContactActionHintDismissed,
-        onCustomizeSearchEnginesClick = onCustomizeSearchEnginesClick,
-        onOpenAiSearchConfigure = onOpenAiSearchConfigure,
-        onDeleteRecentItem = onDeleteRecentItem,
-        onWelcomeAnimationCompleted = onWelcomeAnimationCompleted,
         onWallpaperLoaded = onWallpaperLoaded,
         onWallpaperUnavailable = onWallpaperUnavailable,
         onSystemWallpaperChanged = onSystemWallpaperChanged,
         onCustomAction = onCustomAction,
         getPrimaryContactCardAction = getPrimaryContactCardAction,
         getSecondaryContactCardAction = getSecondaryContactCardAction,
-        onSavePrimaryContactCardAction = onSavePrimaryContactCardAction,
-        onSaveSecondaryContactCardAction = onSaveSecondaryContactCardAction,
         isOverlayPresentation = isOverlayPresentation,
-        onOverlayExpandRequest = onOverlayExpandRequest,
-        isOverlayExpanded = isOverlayExpanded,
-        onOverlayNumberKeyboardUiChanged = onOverlayNumberKeyboardUiChanged,
         onOverlayScrollableContentChanged = onOverlayScrollableContentChanged,
         onConsumeContactActionRequest = onConsumeContactActionRequest,
     )
 
+    val wrapsContent = isOverlayPresentation && LocalPinnedGlanceOnly.current
     val screenModifier =
-        if (isOverlayPresentation) {
+        if (wrapsContent) {
             modifier.fillMaxWidth()
         } else {
             modifier.fillMaxSize()
@@ -394,55 +354,49 @@ fun SearchScreen(
             }
         }
 
-    val context = LocalContext.current
-    val isSystemDarkTheme = isSystemInDarkTheme()
-    if (!isOverlayPresentation) {
-        val useDarkSystemBarsFromTheme =
-            when (state.appThemeMode) {
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.DARK -> true
-                AppThemeMode.SYSTEM -> isSystemDarkTheme
-            }
-        val useDarkSystemBars = imageBackgroundIsDark ?: useDarkSystemBarsFromTheme
-        val themeSystemBarsDarkState = rememberUpdatedState(useDarkSystemBarsFromTheme)
-        SideEffect {
-            (context as? ComponentActivity)?.setSystemBarsDark(useDarkSystemBars)
-        }
-        DisposableEffect(Unit) {
-            onDispose {
-                (context as? ComponentActivity)?.setSystemBarsDark(themeSystemBarsDarkState.value)
-            }
-        }
-    }
-
-    val homeWidgetEditGuard = remember { HomeWidgetEditGuard() }
+    val routeHomeWidgetEditGuard = LocalHomeWidgetEditGuard.current
+    val homeWidgetEditGuard = remember(routeHomeWidgetEditGuard) { routeHomeWidgetEditGuard ?: HomeWidgetEditGuard() }
     CompositionLocalProvider(
         LocalImageBackgroundIsDark provides imageBackgroundIsDark,
         LocalHomeTextColorOverride provides state.homeTextColorOverride,
         LocalHomeWidgetEditGuard provides homeWidgetEditGuard,
         LocalSearchCardLayoutEnabled provides state.cardLayoutEnabled,
-        LocalCardlessTrailingEdge provides remember { CardlessTrailingEdge() },
+        com.tk.quicksearch.search.apps.LocalShowFullAppNames provides
+            state.isBooleanSettingEnabled(com.tk.quicksearch.search.appSettings.BooleanSettings.FULL_APP_NAMES.setting),
+        com.tk.quicksearch.search.searchScreen.shared.LocalResultCardStyle provides state.resultCardStyle,
+        com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.LocalGlanceIconPackPackage provides state.selectedIconPackPackage,
         com.tk.quicksearch.search.bookmarks.LocalBookmarksSectionParams provides stateResult.sectionParams.bookmarksParams,
         com.tk.quicksearch.search.noted.LocalNotedSectionParams provides stateResult.sectionParams.notedParams,
     ) {
     Box(modifier = screenModifier.homeWidgetEditTapGuard(homeWidgetEditGuard)) {
-        if (!isOverlayPresentation && !LocalPageBackdropDrawnByHost.current) {
+        if (!isOverlayPresentation && LocalSharedPageWallpaper.current == null) {
             SearchPageBackdrop(
                 state = state,
                 imageBitmap = stateResult.imageBitmap,
                 useImageBackground = stateResult.useImageBackground,
                 useSystemWallpaperBackdrop = stateResult.useSystemWallpaperBackdrop,
                 useMonoThemeFallback = stateResult.useMonoThemeFallback,
+                systemWallpaperUnderBitmap = stateResult.systemWallpaperUnderBitmap,
             )
         }
 
         // Main content
+        ProvideSearchNumberPad(
+            manuallySwitched = stateResult.manuallySwitchedToNumberKeyboard,
+            isCalculatorMode = stateResult.effectiveStateForCards.calculatorState.isCalculatorMode,
+            focusRequester = stateResult.searchFocusRequester,
+            onToggleManualSwitch = {
+                stateResult.setManuallySwitchedToNumberKeyboard(!stateResult.manuallySwitchedToNumberKeyboard)
+            },
+        ) {
         SearchScreenContent(
             modifier =
-                if (isOverlayPresentation) {
+                if (wrapsContent) {
                     Modifier.fillMaxWidth()
-                } else {
+                } else if (isOverlayPresentation) {
                     Modifier.fillMaxSize()
+                } else {
+                    Modifier.fillMaxSize().welcomeContentReveal()
                 },
             state = stateResult.effectiveStateForCards,
             renderingState = stateResult.renderingState,
@@ -509,7 +463,7 @@ fun SearchScreen(
             onKeyboardSwitchToggle = {
                 stateResult.setManuallySwitchedToNumberKeyboard(!stateResult.manuallySwitchedToNumberKeyboard)
             },
-            onOverlayNumberKeyboardUiChanged = onOverlayNumberKeyboardUiChanged,
+            onOverlayNumberPadChanged = onOverlayNumberPadChanged,
             onOverlayExpandRequest = { onOverlayExpandRequest?.invoke() },
             isOverlayExpanded = isOverlayExpanded,
             expandedSection = stateResult.expandedSection,
@@ -545,6 +499,7 @@ fun SearchScreen(
             getAllContactActionTriggers = getAllContactActionTriggers,
             onContactActionTrigger = onContactActionTrigger,
         )
+        }
 
     }
     } // CompositionLocalProvider(LocalImageBackgroundIsDark)
@@ -574,7 +529,7 @@ fun SearchScreen(
         },
         onDismissContactMethods = onDismissContactMethods,
         onReleaseNotesAcknowledged = onReleaseNotesAcknowledged,
-        onReleaseNotesViewAllFeatures = onReleaseNotesViewAllFeatures,
+        onReleaseNotesOpenPage = onReleaseNotesOpenPage,
         onAccessibilityPermissionDisclaimerDismissed =
             onAccessibilityPermissionDisclaimerDismissed,
         onDismissNicknameDialog = { stateResult.setNicknameDialogState(null) },

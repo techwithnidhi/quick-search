@@ -1,7 +1,7 @@
 package com.tk.quicksearch.search.data.preferences
 
 import android.content.Context
-import com.tk.quicksearch.search.core.SearchEngine
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.searchEngines.AliasValidator.isValidGeneralAliasCode
 import com.tk.quicksearch.searchEngines.AliasValidator.normalizeShortcutCodeInput
 import com.tk.quicksearch.searchEngines.getDefaultShortcutCode
@@ -112,25 +112,6 @@ open class AliasPreferences(
         }
         customizationStore.putString(aliasKey, normalizedCode)
     }
-
-    fun isAliasEnabled(engine: SearchEngine): Boolean {
-        return getAliasCode(engine).isNotEmpty()
-    }
-
-    fun setAliasEnabled(
-        engine: SearchEngine,
-        enabled: Boolean,
-    ) = Unit
-
-    fun isAliasEnabled(
-        targetId: String,
-        defaultValue: Boolean,
-    ): Boolean = getAliasCodeAllowSingleChar(targetId)?.isNotEmpty() == true
-
-    fun setAliasEnabled(
-        targetId: String,
-        enabled: Boolean,
-    ) = Unit
 
     fun getAllAliasCodes(): Map<SearchEngine, String> =
         SearchEngine.values().associateWith { getAliasCode(it) }

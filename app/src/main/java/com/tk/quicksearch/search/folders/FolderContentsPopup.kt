@@ -1,5 +1,7 @@
 package com.tk.quicksearch.search.folders
 
+import androidx.compose.ui.semantics.Role
+import com.tk.quicksearch.shared.ui.theme.AppMotion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -7,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
@@ -31,8 +32,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +59,7 @@ import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.ui.theme.LocalHomeTextColorOverride
 import com.tk.quicksearch.shared.ui.theme.LocalImageBackgroundIsDark
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 
 private val GridBottomPadding = DesignTokens.SpacingSmall
 // Always reserved under the grid, so showing the remove zone never resizes the popup.
@@ -66,14 +68,8 @@ private val RemoveZoneSpace = 48.dp
 private val PopupBottomPadding = 24.dp
 // Covers the opened space and everything below it, down to the popup's bottom edge.
 private val RemoveZoneHeight = RemoveZoneSpace + GridBottomPadding + PopupBottomPadding
-private const val RemoveZoneFadeMillis = 150
-private const val RemoveZoneGlowAlpha = 0.16f
-private const val RemoveZoneHoveredGlowAlpha = 0.32f
-private const val NameHintAlpha = 0.28f
-private const val UnsetSwatchAlpha = 0.6f
+private const val RemoveZoneFadeMillis = AppMotion.DurationExit
 private val ColorSwatchSize = 24.dp
-private val ColorSwatchTouchSize = 40.dp
-private val DefaultFolderPickerColor = Color(0xFF5B8DEF)
 // Muted pastel hues, so the unset swatch hints at color without shouting.
 private val UnsetSwatchHues =
         listOf(0f, 60f, 120f, 180f, 240f, 300f, 0f).map { Color.hsv(it, 0.3f, 0.85f) }
@@ -101,8 +97,8 @@ internal fun FolderContentsPopup(
         content: @Composable (removeZone: FolderRemoveZoneState, dismiss: () -> Unit) -> Unit,
 ) {
     val removeZone = remember(folder.id) { FolderRemoveZoneState() }
-    var name by rememberSaveable(folder.id) { mutableStateOf(folder.name) }
-    val currentName by rememberUpdatedState(name)
+    val nameState = rememberSaveable(folder.id, saver = TextFieldState.Saver) { TextFieldState(folder.name) }
+    val currentName by rememberUpdatedState(nameState.text.toString())
     val currentOnRename by rememberUpdatedState<(String) -> Unit> { actions.onRenameFolder(folder.id, it) }
     val focusManager = LocalFocusManager.current
     DisposableEffect(folder.id) { onDispose { currentOnRename(currentName) } }
@@ -116,7 +112,6 @@ internal fun FolderContentsPopup(
             containerColor = dialogBackground,
             contentCardColor = dialogBackground,
             contentSpacing = DesignTokens.SpacingSmall,
-            headerSpacing = DesignTokens.SpacingMedium,
             contentTopPadding = 0.dp,
             contentBottomPadding = 0.dp,
             contentHorizontalPadding = 4.dp,
@@ -129,14 +124,13 @@ internal fun FolderContentsPopup(
             },
             title = {
                 Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = DesignTokens.SpacingSmall),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                 ) {
                     FolderNameField(
-                            name = name,
-                            onNameChange = { name = it },
+                            state = nameState,
                             onDone = {
-                                currentOnRename(name)
+                                currentOnRename(nameState.text.toString())
                                 focusManager.clearFocus()
                             },
                             modifier = Modifier.weight(1f),
@@ -166,7 +160,7 @@ internal fun FolderContentsPopup(
 
     if (showColorPicker) {
         WidgetColorPickerDialog(
-                initialColor = folder.color?.let(::Color) ?: DefaultFolderPickerColor,
+                initialColor = folder.color?.let(::Color) ?: AppColors.Accent,
                 onDismiss = { showColorPicker = false },
                 onConfirm = { color ->
                     actions.onSetFolderColor(folder.id, color.toArgb())
@@ -184,22 +178,19 @@ internal fun FolderContentsPopup(
 /** A bare, left-aligned name field: just a faint hint, with no background or border. */
 @Composable
 private fun FolderNameField(
-        name: String,
-        onNameChange: (String) -> Unit,
+        state: TextFieldState,
         onDone: () -> Unit,
         modifier: Modifier = Modifier,
 ) {
     val textStyle =
-            MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+            MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Start,
             )
     BasicTextField(
-            value = name,
-            onValueChange = onNameChange,
+            state = state,
             modifier = modifier,
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = textStyle,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions =
@@ -207,21 +198,20 @@ private fun FolderNameField(
                             capitalization = KeyboardCapitalization.Words,
                             imeAction = ImeAction.Done,
                     ),
-            keyboardActions = KeyboardActions(onDone = { onDone() }),
-            decorationBox = { innerTextField ->
+            onKeyboardAction = { onDone() },
+            decorator = { innerTextField ->
                 Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.CenterStart,
                 ) {
-                    if (name.isEmpty()) {
+                    if (state.text.isEmpty()) {
                         Text(
                                 text = stringResource(R.string.folder_name_placeholder),
                                 style =
                                         textStyle.copy(
-                                                fontWeight = FontWeight.Normal,
                                                 color =
                                                         MaterialTheme.colorScheme.onSurface
-                                                                .copy(alpha = NameHintAlpha),
+                                                                .copy(alpha = AppColors.ContentSecondaryAlpha),
                                         ),
                         )
                     }
@@ -240,28 +230,28 @@ private fun FolderColorSwatch(
     val description = stringResource(R.string.folder_color_title)
     Box(
             modifier =
-                    Modifier.size(ColorSwatchTouchSize)
-                            .clip(CircleShape)
-                            .clickable(onClick = onClick)
+                    Modifier.size(DesignTokens.MinTouchTarget)
+                            .clip(AppShapes.full)
+                            .clickable(role = Role.Button, onClick = onClick)
                             .semantics { contentDescription = description },
             contentAlignment = Alignment.Center,
     ) {
         Box(
                 modifier =
                         Modifier.size(ColorSwatchSize)
-                                .clip(CircleShape)
+                                .clip(AppShapes.full)
                                 .background(
                                         if (color != null) {
                                             SolidColor(Color(color))
                                         } else {
                                             Brush.sweepGradient(UnsetSwatchHues)
                                         },
-                                        alpha = if (color != null) 1f else UnsetSwatchAlpha,
+                                        alpha = if (color != null) 1f else AppColors.ContentSecondaryAlpha,
                                 )
                                 .border(
                                         width = 1.dp,
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = AppColors.ContentMutedAlpha),
+                                        shape = AppShapes.full,
                                 ),
         )
     }
@@ -279,13 +269,13 @@ private fun FolderRemoveZone(
     val visibility by
             animateFloatAsState(
                     targetValue = if (state.isActive) 1f else 0f,
-                    animationSpec = tween(RemoveZoneFadeMillis),
+                    animationSpec = tween(RemoveZoneFadeMillis, easing = AppMotion.EmphasizedEasing),
                     label = "folderRemoveZoneVisibility",
             )
     val glowAlpha by
             animateFloatAsState(
                     targetValue =
-                            if (state.isHovered) RemoveZoneHoveredGlowAlpha else RemoveZoneGlowAlpha,
+                            if (state.isHovered) AppColors.TintEmphasisAlpha else AppColors.TintTonalAlpha,
                     label = "folderRemoveZoneGlow",
             )
     val errorColor = MaterialTheme.colorScheme.error
@@ -305,7 +295,6 @@ private fun FolderRemoveZone(
         Text(
                 text = stringResource(R.string.folder_remove_from_folder),
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (state.isHovered) FontWeight.SemiBold else FontWeight.Medium,
                 color = errorColor,
         )
     }

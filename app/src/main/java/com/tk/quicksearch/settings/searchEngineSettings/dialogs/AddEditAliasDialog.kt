@@ -1,20 +1,18 @@
 package com.tk.quicksearch.settings.searchEngineSettings.dialogs
 
-import androidx.compose.foundation.layout.Row
+import com.tk.quicksearch.search.noted.NotedEndAlias
+import androidx.compose.ui.platform.LocalContext
+import com.tk.quicksearch.shared.ui.theme.AppShapes
+import com.tk.quicksearch.shared.ui.components.AppOutlinedTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.tk.quicksearch.shared.ui.components.AppAlertDialog
-import com.tk.quicksearch.shared.ui.components.dialogTextFieldColors
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,13 +26,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
 import com.tk.quicksearch.searchEngines.AliasValidator.hasExactAliasConflict
 import com.tk.quicksearch.searchEngines.AliasValidator.isValidGeneralAliasCode
 import com.tk.quicksearch.searchEngines.AliasValidator.normalizeShortcutCodeInput
-import com.tk.quicksearch.search.utils.SearchTextNormalizer
-import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
+import com.tk.quicksearch.searchEngines.AliasValidator.hasTriggerAliasConflict
+import com.tk.quicksearch.search.utils.CommaListInput
+import com.tk.quicksearch.shared.ui.theme.AppColors
+import com.tk.quicksearch.shared.ui.theme.DesignTokens
+import com.tk.quicksearch.shared.ui.components.AppTextButton
 
 enum class AliasInfoType {
     SEARCH_TYPE,
@@ -50,6 +50,7 @@ enum class AliasInfoType {
  * @param currentShortcutId Identifier for the shortcut being edited (excluded from validation)
  * @param onSave Callback when the code is saved
  * @param onDismiss Callback when the dialog is dismissed
+ * @param infoText Replaces the [aliasInfoType] explanation, for aliases none of its types describe
  */
 @Composable
 fun AddEditAliasDialog(
@@ -58,7 +59,7 @@ fun AddEditAliasDialog(
     currentShortcutId: String? = null,
     onSave: (String) -> Unit,
     aliasInfoType: AliasInfoType = AliasInfoType.SEARCH_ENGINE,
-    isSearchEngineAliasSuffixEnabled: Boolean = true,
+    isAliasSuffixEnabled: Boolean = true,
     aliasTargetName: String = "",
     dialogTitle: String? = null,
     validateCode: (String) -> Boolean = ::isValidGeneralAliasCode,
@@ -68,9 +69,10 @@ fun AddEditAliasDialog(
     existingTriggerWords: Collection<String> = emptyList(),
     conflictErrorMessage: String? = null,
     allowEmptyAlias: Boolean = true,
+    infoText: String? = null,
     onDismiss: () -> Unit,
 ) {
-    val initialText = normalizeShortcutCodeInput(currentCode)
+    val initialText = CommaListInput.formatStored(normalizeShortcutCodeInput(currentCode))
     var editingCode by remember(currentCode) {
         mutableStateOf(
             TextFieldValue(
@@ -81,24 +83,19 @@ fun AddEditAliasDialog(
     }
     val focusRequester = remember { FocusRequester() }
     val isValidShortcut = validateCode(editingCode.text)
+    // Engine, tool, and section alias lists don't carry the Noted aliases; add them while active.
+    val context = LocalContext.current
+    val notedAlias = remember(context) { NotedEndAlias.activeAliasesById(context) }
     val existingShortcutsForValidation =
         if (currentShortcutId.isNullOrEmpty()) {
-            existingShortcuts
+            existingShortcuts + notedAlias
         } else {
-            existingShortcuts.filterKeys { it != currentShortcutId }
+            (existingShortcuts + notedAlias).filterKeys { it != currentShortcutId }
         }
     val isValidConflict = validateConflict(editingCode.text, existingShortcutsForValidation)
-    val normalizedAliasToken =
-        remember(editingCode.text) {
-            SearchTextNormalizer.normalizeForSearch(editingCode.text).trim().substringBefore(' ')
-        }
     val hasTriggerConflict =
-        remember(normalizedAliasToken, existingTriggerWords) {
-            normalizedAliasToken.isNotBlank() &&
-                existingTriggerWords.any {
-                    SearchTextNormalizer.normalizeForSearch(it).trim().substringBefore(' ') ==
-                        normalizedAliasToken
-                }
+        remember(editingCode.text, existingTriggerWords) {
+            hasTriggerAliasConflict(editingCode.text, existingTriggerWords)
         }
     val hasAnyConflict = !isValidConflict || hasTriggerConflict
     val showShortcutError = editingCode.text.isNotEmpty() && hasAnyConflict
@@ -108,16 +105,20 @@ fun AddEditAliasDialog(
     } else {
         !isEmptyInput && isValidShortcut && !hasAnyConflict
     }
-    val infoText =
-        when (aliasInfoType) {
+    val resolvedInfoText =
+        infoText ?: when (aliasInfoType) {
             AliasInfoType.SEARCH_TYPE ->
                 stringResource(
-                    R.string.dialog_alias_info_search_type,
+                    if (isAliasSuffixEnabled) {
+                        R.string.dialog_alias_info_search_type_start_or_end
+                    } else {
+                        R.string.dialog_alias_info_search_type
+                    },
                     aliasTargetName,
                 )
             AliasInfoType.SEARCH_ENGINE ->
                 stringResource(
-                    if (isSearchEngineAliasSuffixEnabled) {
+                    if (isAliasSuffixEnabled) {
                         R.string.dialog_alias_info_search_engine
                     } else {
                         R.string.dialog_alias_info_search_engine_start_only
@@ -126,7 +127,11 @@ fun AddEditAliasDialog(
                 )
             AliasInfoType.TOOL ->
                 stringResource(
-                    R.string.dialog_alias_info_tool,
+                    if (isAliasSuffixEnabled) {
+                        R.string.dialog_alias_info_tool_start_or_end
+                    } else {
+                        R.string.dialog_alias_info_tool
+                    },
                     aliasTargetName,
                 )
         }
@@ -145,13 +150,17 @@ fun AddEditAliasDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingLarge),
             ) {
-                TextField(
+                Text(
+                    text = resolvedInfoText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AppOutlinedTextField(
                     value = editingCode,
                     onValueChange = {
-                        val normalized = normalizeShortcutCodeInput(it.text)
-                        editingCode = it.copy(text = normalized)
+                        editingCode = CommaListInput.format(editingCode, it, lowercase = true)
                     },
                     modifier =
                         Modifier
@@ -165,51 +174,36 @@ fun AddEditAliasDialog(
                         KeyboardActions(
                             onDone = {
                                 if (confirmEnabled) {
-                                    onSave(if (isEmptyInput) "" else editingCode.text)
+                                    onSave(if (isEmptyInput) "" else normalizeShortcutCodeInput(editingCode.text))
                                     onDismiss()
                                 }
                             },
                         ),
-                    colors = dialogTextFieldColors(),
+                    label = stringResource(R.string.settings_custom_tool_alias_label),
+                    supportingText =
+                        if (showShortcutError) {
+                            {
+                                Text(
+                                    text =
+                                        if (!isValidConflict) {
+                                            conflictErrorMessage ?: stringResource(R.string.dialog_edit_alias_error_prefix)
+                                        } else {
+                                            stringResource(R.string.dialog_edit_alias_error_trigger_conflict)
+                                        },
+                                )
+                            }
+                        } else {
+                            { Text(text = stringResource(R.string.dialog_alias_multiple_hint)) }
+                        },
+                    shape = AppShapes.extraSmall,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = infoText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (showShortcutError) {
-                    val errorMessage =
-                        when {
-                            !isValidConflict ->
-                                conflictErrorMessage ?: stringResource(R.string.dialog_edit_alias_error_prefix)
-                            hasTriggerConflict ->
-                                stringResource(R.string.dialog_edit_alias_error_trigger_conflict)
-                            else -> ""
-                        }
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
             }
         },
         confirmButton = {
-            Button(
+            AppTextButton(
                 onClick = {
                     if (confirmEnabled) {
-                        onSave(if (isEmptyInput) "" else editingCode.text)
+                        onSave(if (isEmptyInput) "" else normalizeShortcutCodeInput(editingCode.text))
                         onDismiss()
                     }
                 },
@@ -219,7 +213,9 @@ fun AddEditAliasDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            AppTextButton(
+                onClick = onDismiss,
+            ) {
                 Text(text = stringResource(R.string.dialog_cancel))
             }
         },

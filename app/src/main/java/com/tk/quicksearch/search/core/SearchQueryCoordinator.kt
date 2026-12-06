@@ -1,5 +1,9 @@
 package com.tk.quicksearch.search.core
 
+import com.tk.quicksearch.tools.inlineSearch.SearchToolType
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.currentCoroutineContext
 import android.os.SystemClock
 import com.tk.quicksearch.search.apps.AppSearchPerformanceLogger
 import com.tk.quicksearch.search.files.FileExtensionQuery
@@ -33,6 +37,7 @@ internal class SearchQueryCoordinator(
     private val loadAppShortcuts: () -> Unit,
     private val refreshRecentItems: () -> Unit,
     private val refreshAliasRecentItems: (SearchSection?) -> Unit,
+    private val setAliasFileTypeFilter: (com.tk.quicksearch.search.models.FileType?) -> Unit,
 ) {
     private val appSearchRunner =
         LatestSearchJobRunner<List<com.tk.quicksearch.search.models.AppInfo>>(
@@ -50,6 +55,16 @@ internal class SearchQueryCoordinator(
 
     fun onQueryChange(newQuery: String) {
         onQueryChangeInternal(newQuery, clearShortcutWhenBlank = false)
+    }
+
+    /**
+     * Searches the current query again once data it needs has loaded (e.g. the startup app catalog),
+     * keeping the alias state its original run resolved. The query and text field are untouched.
+     */
+    fun rerunCurrentQuery() {
+        val query = currentResultsStateProvider().query
+        if (query.isBlank()) return
+        onQueryChangeInternal(query, clearShortcutWhenBlank = false, force = true)
     }
 
     fun activateSearchSectionFilter(section: SearchSection) {
@@ -192,30 +207,8 @@ internal class SearchQueryCoordinator(
         newQuery: String,
     ): AliasQueryResolution {
         if (QuickSearchHelp.questionOrNull(newQuery) != null) return AliasQueryResolution.None
-        val leadingAliasMatch = aliasHandler.detectAliasAtStart(newQuery)
-        if (leadingAliasMatch != null) {
-            val (queryWithoutAlias, aliasTarget) = leadingAliasMatch
-            when (aliasTarget) {
-                is AliasTarget.Search -> {
-                    setDetectedAliasMode(
-                        shortcutTarget = aliasTarget.target,
-                        section = null,
-                        toolMode = null,
-                    )
-                }
-
-                is AliasTarget.Section -> {
-                    setDetectedAliasMode(
-                        shortcutTarget = null,
-                        section = aliasTarget.section,
-                        toolMode = null,
-                    )
-                }
-
-                is AliasTarget.Feature -> {
-                    applyFeatureAliasMode(aliasTarget.featureId)
-                }
-            }
+        aliasHandler.detectAliasAtStart(newQuery)?.let { (queryWithoutAlias, aliasTarget) ->
+            applyAliasTarget(aliasTarget)
             return AliasQueryResolution.ReprocessQuery(queryWithoutAlias)
         }
 
@@ -233,13 +226,29 @@ internal class SearchQueryCoordinator(
             return AliasQueryResolution.None
         }
 
-        val trailingSearchEngineAlias =
-            aliasHandler.detectSearchEngineAliasAtEnd(newQuery) ?: return AliasQueryResolution.None
-        val (queryWithoutAlias, target) = trailingSearchEngineAlias
-        return AliasQueryResolution.ExecuteSearchTarget(
-            queryWithoutAlias = queryWithoutAlias,
-            target = target,
-        )
+        val (queryWithoutAlias, aliasTarget) =
+            aliasHandler.detectAliasAtEnd(newQuery) ?: return AliasQueryResolution.None
+        // A search engine alias after the query runs the search right away; others enter their mode.
+        if (aliasTarget is AliasTarget.Search) {
+            return AliasQueryResolution.ExecuteSearchTarget(queryWithoutAlias, aliasTarget.target)
+        }
+        applyAliasTarget(aliasTarget)
+        return AliasQueryResolution.ReprocessQuery(queryWithoutAlias)
+    }
+
+    private fun applyAliasTarget(aliasTarget: AliasTarget) {
+        when (aliasTarget) {
+            is AliasTarget.Search -> {
+                setDetectedAliasMode(shortcutTarget = aliasTarget.target, section = null, toolMode = null)
+            }
+
+            is AliasTarget.Section -> {
+                setDetectedAliasMode(shortcutTarget = null, section = aliasTarget.section, toolMode = null)
+                aliasTarget.fileType?.let(setAliasFileTypeFilter)
+            }
+
+            is AliasTarget.Feature -> applyFeatureAliasMode(aliasTarget.featureId)
+        }
     }
 
     private fun applyFeatureAliasMode(featureId: String) {
@@ -345,12 +354,13 @@ internal class SearchQueryCoordinator(
     private fun onQueryChangeInternal(
         newQuery: String,
         clearShortcutWhenBlank: Boolean,
+        force: Boolean = false,
     ) {
         val previousQuery = currentResultsStateProvider().query
-        if (newQuery == previousQuery) return
+        if (!force && newQuery == previousQuery) return
 
         val trimmedQuery = newQuery.trim()
-        if (trimmedQuery.isNotBlank() && trimmedQuery == previousQuery.trim()) {
+        if (!force && trimmedQuery.isNotBlank() && trimmedQuery == previousQuery.trim()) {
             updateUiState { it.copy(query = newQuery) }
             when (val aliasResolution = resolveAliasQueryResolution(newQuery)) {
                 is AliasQueryResolution.ReprocessQuery -> {
@@ -447,7 +457,7 @@ internal class SearchQueryCoordinator(
                         dictionaryState = DictionaryState(),
                         weatherState = WeatherState(),
                         calculatorState =
-                            aliasState.lockedToolMode?.let(::createToolModeState)
+                            aliasState.lockedToolMode?.emptyMode()
                                 ?: CalculatorState(),
                         webSuggestions = emptyList(),
                         webSuggestionsLoading = false,
@@ -497,7 +507,7 @@ internal class SearchQueryCoordinator(
                         if (clearShortcutWhenBlank || lockedMode == null) {
                             CalculatorState()
                         } else {
-                            createToolModeState(lockedMode)
+                            lockedMode.emptyMode()
                         },
                     webSuggestions = emptyList(),
                     webSuggestionsLoading = false,
@@ -523,10 +533,12 @@ internal class SearchQueryCoordinator(
             }
             refreshRecentItems()
             refreshAliasRecentItems(updatedAliasState.lockedAliasSearchSection)
+            toolCoordinator.runHomeWeatherForBlankAlias()
             return
         }
 
-        when (val aliasResolution = resolveAliasQueryResolution(newQuery)) {
+        // A forced re-run keeps the alias state its original run resolved (resolution has side effects).
+        when (val aliasResolution = if (force) AliasQueryResolution.None else resolveAliasQueryResolution(newQuery)) {
             is AliasQueryResolution.ReprocessQuery -> {
                 onQueryChangeInternal(
                     aliasResolution.queryWithoutAlias,
@@ -578,14 +590,14 @@ internal class SearchQueryCoordinator(
 
         val shouldSkipSearch = appSearchManager.shouldSkipDueToNoMatchPrefix(normalizedQuery)
 
-        if (trimmedQuery.isNotBlank() && appShortcutSearchHandler.getAvailableShortcuts().isEmpty()) {
+        if (trimmedQuery.isNotBlank() && appShortcutSearchHandler.needsInitialLoad()) {
             loadAppShortcuts()
         }
 
         cancelAppSearch()
         webSuggestionHandler.cancelSuggestions()
 
-        val showingTool = calculatorResult.isToolMode || calculatorResult.result != null
+        val showingTool = calculatorResult.isToolMode || calculatorResult.hasExclusiveResult
         if (showingTool) {
             clearInformationCardsExcept(SearchViewModel.ActiveInformationCard.CALCULATOR)
         }
@@ -614,9 +626,18 @@ internal class SearchQueryCoordinator(
                 detectedTarget == null &&
                 !showingTool &&
                 !shouldSkipAppSearchDueToAlias
+        // Keep showing the previous suggestions while the next request is in flight.
+        val willFetchWebSuggestions =
+            !showingTool &&
+                trimmedQuery.length >= 2 &&
+                webSuggestionHandler.isEnabled &&
+                (detectedTarget != null || (detectedAliasSearchSection == null && !shouldSkipAppSearchDueToAlias))
+        val cachedCurrencyState =
+            toolCoordinator.cachedCurrencyConversionState(trimmedQuery, showingTool)
         updateUiState { state ->
             state.copy(
                 query = newQuery,
+                currencyConverterState = cachedCurrencyState ?: state.currencyConverterState,
                 searchResults =
                     if (
                         shouldSkipSearch ||
@@ -629,7 +650,7 @@ internal class SearchQueryCoordinator(
                         state.searchResults
                     },
                 calculatorState = calculatorResult,
-                webSuggestions = emptyList(),
+                webSuggestions = if (willFetchWebSuggestions) state.webSuggestions else emptyList(),
                 webSuggestionsLoading = false,
                 isAppSearchInProgress = shouldRunAppSearch,
                 isSecondarySearchInProgress =
@@ -682,10 +703,12 @@ internal class SearchQueryCoordinator(
                     val computationStartedAtElapsedMs = SystemClock.elapsedRealtime()
                     val appsSnapshot = getSearchableAppsSnapshot()
                     val gridLimit = getGridItemCount()
+                    val searchJob = currentCoroutineContext().job
                     val results = appSearchManager.deriveMatches(
                         queryContext,
                         appsSnapshot,
                         gridLimit,
+                        ensureActive = searchJob::ensureActive,
                     )
                     val computationElapsedMs = SystemClock.elapsedRealtime() - computationStartedAtElapsedMs
                     AppSearchPerformanceLogger.logTiming(
@@ -765,9 +788,6 @@ internal class SearchQueryCoordinator(
             trimmedQuery = trimmedQuery,
             showingTool = showingTool,
         )
-        toolCoordinator.scheduleWeatherLookup(
-            trimmedQuery = trimmedQuery,
-            showingTool = showingTool,
-        )
+        toolCoordinator.scheduleWeatherLookup(trimmedQuery = trimmedQuery, showingTool = showingTool)
     }
 }

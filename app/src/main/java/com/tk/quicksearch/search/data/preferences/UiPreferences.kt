@@ -1,12 +1,10 @@
 package com.tk.quicksearch.search.data.preferences
 
 import android.content.Context
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppSortOption
 import com.tk.quicksearch.search.core.AccentColorMode
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.CallingApp
-import com.tk.quicksearch.search.core.LauncherAppIcon
 import com.tk.quicksearch.search.core.MessagingApp
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.SearchSection
@@ -23,24 +21,34 @@ data class CompactLayoutPriorUi(
 
 /** Preferences for UI-related settings such as layout, messaging app, banners, etc. */
 class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
-    fun isCalculatorEnabled(): Boolean = getBooleanPref(UiPreferences.KEY_CALCULATOR_ENABLED, true)
-
-    fun setCalculatorEnabled(enabled: Boolean) {
-        setBooleanPref(UiPreferences.KEY_CALCULATOR_ENABLED, enabled)
+    internal fun getAllAppsSortOption(): AppSortOption {
+        migrateLegacyAllAppsUsageSort()
+        val savedOption = prefs.getString(KEY_ALL_APPS_SORT_OPTION, null)
+        return AppSortOption.fromSavedName(savedOption) ?: AppSortOption.NAME
     }
 
-    fun isUnitConverterEnabled(): Boolean =
-            getBooleanPref(UiPreferences.KEY_UNIT_CONVERTER_ENABLED, true)
+    internal fun setAllAppsSortOption(option: AppSortOption) =
+        prefs.edit().putString(KEY_ALL_APPS_SORT_OPTION, option.name).apply()
 
-    fun setUnitConverterEnabled(enabled: Boolean) {
-        setBooleanPref(UiPreferences.KEY_UNIT_CONVERTER_ENABLED, enabled)
+    internal fun isAllAppsSortAscending(): Boolean {
+        migrateLegacyAllAppsUsageSort()
+        return getBooleanPref(KEY_ALL_APPS_SORT_ASCENDING, true)
     }
 
-    fun isDateCalculatorEnabled(): Boolean =
-            getBooleanPref(UiPreferences.KEY_DATE_CALCULATOR_ENABLED, true)
+    internal fun setAllAppsSortAscending(ascending: Boolean) = setBooleanPref(KEY_ALL_APPS_SORT_ASCENDING, ascending)
 
-    fun setDateCalculatorEnabled(enabled: Boolean) {
-        setBooleanPref(UiPreferences.KEY_DATE_CALCULATOR_ENABLED, enabled)
+    /** Most Used and Least Used were saved ascending; they become Usage in the order they showed. */
+    private fun migrateLegacyAllAppsUsageSort() {
+        val ascending =
+            when (prefs.getString(KEY_ALL_APPS_SORT_OPTION, null)) {
+                "MOST_USED" -> !getBooleanPref(KEY_ALL_APPS_SORT_ASCENDING, true)
+                "LEAST_USED" -> getBooleanPref(KEY_ALL_APPS_SORT_ASCENDING, true)
+                else -> return
+            }
+        prefs.edit()
+            .putString(KEY_ALL_APPS_SORT_OPTION, AppSortOption.USAGE.name)
+            .putBoolean(KEY_ALL_APPS_SORT_ASCENDING, ascending)
+            .apply()
     }
 
     fun isCurrencyConverterEnabled(): Boolean =
@@ -48,13 +56,6 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
 
     fun setCurrencyConverterEnabled(enabled: Boolean) {
         setBooleanPref(UiPreferences.KEY_CURRENCY_CONVERTER_ENABLED, enabled)
-    }
-
-    fun isColorVisualizerEnabled(): Boolean =
-            getBooleanPref(UiPreferences.KEY_COLOR_VISUALIZER_ENABLED, true)
-
-    fun setColorVisualizerEnabled(enabled: Boolean) {
-        setBooleanPref(UiPreferences.KEY_COLOR_VISUALIZER_ENABLED, enabled)
     }
 
     fun isWorldClockEnabled(): Boolean =
@@ -356,7 +357,7 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_BOTTOM_SEARCH_BAR_ENABLED = "bottom_search_bar_enabled"
         const val KEY_UNIFIED_PINNED_ITEMS_ENABLED = "unified_pinned_items_enabled"
         const val KEY_SEARCH_HINTS_ENABLED = "search_hints_enabled"
-        const val KEY_CARD_LAYOUT_ENABLED = "card_layout_enabled"
+        const val KEY_CARD_LAYOUT_ENABLED = "card_layout_enabled_v2"
         const val KEY_COMPACT_PRIOR_APP_GRID_COLUMNS = "compact_prior_app_grid_columns"
         const val KEY_COMPACT_PRIOR_APP_ICON_SIZE_STEP = "compact_prior_app_icon_size_step"
         const val KEY_COMPACT_PRIOR_FONT_SCALE_MULTIPLIER = "compact_prior_font_scale_multiplier"
@@ -388,8 +389,6 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_CLEAR_QUERY_ON_LAUNCH = "clear_query_on_launch"
         const val KEY_AUTO_CLOSE_OVERLAY = "auto_close_overlay"
         const val KEY_OVERLAY_MODE_ENABLED = "overlay_mode_enabled"
-        const val KEY_MESSAGING_APP = "messaging_app"
-        const val KEY_CALLING_APP = "calling_app"
         const val KEY_PRIMARY_CONTACT_BUTTON = "primary_contact_button"
         const val KEY_SECONDARY_CONTACT_BUTTON = "secondary_contact_button"
         const val KEY_FIRST_LAUNCH = "first_launch"
@@ -410,16 +409,31 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_SEARCH_BAR_BACKGROUND_TRANSPARENCY = "search_bar_background_transparency"
         const val KEY_SEARCH_BAR_CORNER_RADIUS_DP = "search_bar_corner_radius_dp"
         const val KEY_SEARCH_BAR_SHOW_MIC_ICON = "search_bar_show_mic_icon"
+        const val KEY_RESULT_CARD_CORNER_RADIUS_DP = "result_card_corner_radius_dp"
+        const val KEY_RESULT_CARD_TRANSPARENCY = "result_card_transparency"
+        const val KEY_RESULT_CARD_BLUR_ENABLED = "result_card_blur_enabled"
         const val KEY_BACKGROUND_SOURCE = "background_source"
         const val KEY_CUSTOM_IMAGE_URI = "custom_image_uri"
         const val KEY_SELECTED_ICON_PACK = "selected_icon_pack"
         const val KEY_ICON_PACK_UNSUPPORTED_ICON_MASK_ENABLED =
                 "icon_pack_unsupported_icon_mask_enabled"
         const val KEY_APP_ICON_SHAPE = "app_icon_shape"
+        const val KEY_APP_ICON_CORNER_PERCENT = "app_icon_corner_percent"
+        const val MIN_APP_ICON_CORNER_PERCENT = 0
+        const val MAX_APP_ICON_CORNER_PERCENT = 50
+        const val APP_ICON_CORNER_PERCENT_STEP = 5
+        // 50% of the icon size rounds every corner into a full circle.
+        const val DEFAULT_APP_ICON_CORNER_PERCENT = MAX_APP_ICON_CORNER_PERCENT
+
+        fun normalizeAppIconCornerPercent(percent: Int): Int {
+            val clamped = percent.coerceIn(MIN_APP_ICON_CORNER_PERCENT, MAX_APP_ICON_CORNER_PERCENT)
+            return Math.round(clamped / APP_ICON_CORNER_PERCENT_STEP.toFloat()) * APP_ICON_CORNER_PERCENT_STEP
+        }
         const val KEY_LAUNCHER_APP_ICON = "launcher_app_icon"
         const val KEY_THEMED_ICONS_ENABLED = "themed_icons_enabled"
         const val KEY_DEVICE_THEME_ENABLED = "device_theme_enabled"
         const val KEY_AMOLED_THEME_ENABLED = "amoled_theme_enabled"
+        const val KEY_SEARCH_CHROME_BLUR_ENABLED = "search_chrome_blur_enabled"
         const val KEY_WALLPAPER_ACCENT_ENABLED = "wallpaper_accent_enabled"
         const val KEY_ACCENT_COLOR_MODE = "accent_color_mode"
         const val KEY_CUSTOM_ACCENT_COLOR_ARGB = "custom_accent_color_argb"
@@ -439,8 +453,11 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
             }
         }
         const val KEY_SHOW_APP_LABELS = "show_app_labels"
+        const val KEY_APPEARANCE_CARD_EXPANDED_PREFIX = "appearance_card_expanded_"
         const val KEY_PHONE_APP_GRID_COLUMNS = "phone_app_grid_columns"
         const val KEY_APP_ICON_SIZE_STEP = "app_icon_size_step"
+        private const val KEY_ALL_APPS_SORT_OPTION = "all_apps_sort_option"
+        private const val KEY_ALL_APPS_SORT_ASCENDING = "all_apps_sort_ascending"
         const val DEFAULT_PHONE_APP_GRID_COLUMNS = 4
         const val MIN_APP_ICON_SIZE_STEP = 0
         const val MAX_APP_ICON_SIZE_STEP = 10
@@ -474,7 +491,7 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
             "accessibility_permission_disclaimer_pending"
         // Versioned so existing users see the disclosure again whenever its scope changes.
         const val KEY_HAS_SEEN_ACCESSIBILITY_PERMISSION_DISCLAIMER =
-            "has_seen_accessibility_permission_disclaimer_v3"
+            "has_seen_accessibility_permission_disclaimer_v4"
         const val KEY_AI_SEARCH_SETUP_EXPANDED = "direct_search_setup_expanded"
         const val KEY_DISABLED_SEARCH_ENGINES_EXPANDED = "disabled_search_engines_expanded"
         const val KEY_HOME_PINNED_SECTION_EXPANDED_PREFIX = "home_pinned_section_expanded_"
@@ -486,6 +503,7 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_HAS_SEEN_CONTACT_ACTION_HINT = "has_seen_contact_action_hint"
         const val KEY_HAS_SEEN_OVERLAY_ASSISTANT_TIP = "has_seen_overlay_assistant_tip"
         const val KEY_HAS_SEEN_SETTINGS_SEARCH_TIP = "has_seen_settings_search_tip"
+        const val KEY_HAS_SEEN_APP_MENU_DETAILS_HINT = "has_seen_app_menu_details_hint"
         // Section preferences keys
         const val KEY_DISABLED_SECTIONS = "disabled_sections"
 
@@ -493,17 +511,13 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_AMAZON_DOMAIN = "amazon_domain"
 
         // Usage permission banner preferences keys
-        const val KEY_USAGE_PERMISSION_BANNER_DISMISS_COUNT =
-                "usage_permission_banner_dismiss_count"
-        const val KEY_USAGE_PERMISSION_BANNER_SESSION_DISMISSED =
-                "usage_permission_banner_session_dismissed"
 
         // Web search suggestions preferences keys
         const val KEY_WEB_SUGGESTIONS_ENABLED = "web_suggestions_enabled"
         const val KEY_WEB_SUGGESTIONS_COUNT = "web_suggestions_count"
         const val KEY_RECENT_QUERIES_DISPLAY_COUNT = "recent_queries_display_count"
         const val DEFAULT_RECENT_QUERIES_DISPLAY_COUNT = 1
-        val RECENT_QUERIES_DISPLAY_COUNT_OPTIONS = setOf(1, 3, 5, 7, 10)
+        val RECENT_QUERIES_DISPLAY_COUNT_OPTIONS = listOf(1, 3, 5, 7, 10)
         const val KEY_APP_RESULT_ROW_COUNT = "app_result_row_count"
         const val DEFAULT_APP_RESULT_ROW_COUNT = 1
         val APP_RESULT_ROW_COUNT_OPTIONS = setOf(1, 2)
@@ -516,6 +530,7 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_INCLUDE_ARCHIVED_APPS_IN_SEARCH = "include_archived_apps_in_search"
         const val KEY_SHOW_IN_RECENTS = "show_in_recents"
         const val KEY_NOTIFICATION_DOTS_ENABLED = "notification_dots_enabled"
+        const val KEY_NOTIFICATION_COUNTS_ENABLED = "notification_counts_enabled"
         const val KEY_SELECTED_APP_SUGGESTION_TAB = "selected_app_suggestion_tab"
         const val KEY_ENABLED_APP_SUGGESTION_TABS = "enabled_app_suggestion_tabs"
 
@@ -524,9 +539,9 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val KEY_RECENT_QUERIES_ENABLED = "recent_queries_enabled"
 
         const val DEFAULT_WALLPAPER_BACKGROUND_ALPHA = 0.5f
-        const val DEFAULT_WALLPAPER_BLUR_RADIUS = 20f
+        const val DEFAULT_WALLPAPER_BLUR_RADIUS = 0f
         const val DEFAULT_WALLPAPER_BACKGROUND_ALPHA_LIGHT = 0.10f
-        const val DEFAULT_WALLPAPER_BLUR_RADIUS_LIGHT = 4.8f
+        const val DEFAULT_WALLPAPER_BLUR_RADIUS_LIGHT = 0f
         const val DEFAULT_APP_THEME = "MONOCHROME"
         const val DEFAULT_OVERLAY_THEME_INTENSITY = 0.5f
         const val DEFAULT_FONT_SCALE_MULTIPLIER = 1f
@@ -543,11 +558,7 @@ class UiPreferences(context: Context) : UiPreferencesFeatures(context) {
         const val MAX_WALLPAPER_BLUR_RADIUS = 40f
 
         // Calculator preferences keys
-        const val KEY_CALCULATOR_ENABLED = "calculator_enabled"
-        const val KEY_UNIT_CONVERTER_ENABLED = "unit_converter_enabled"
-        const val KEY_DATE_CALCULATOR_ENABLED = "date_calculator_enabled"
         const val KEY_CURRENCY_CONVERTER_ENABLED = "currency_converter_enabled"
-        const val KEY_COLOR_VISUALIZER_ENABLED = "color_visualizer_enabled"
         const val KEY_WORD_CLOCK_ENABLED = "word_clock_enabled"
         const val KEY_DICTIONARY_ENABLED = "dictionary_enabled"
         const val KEY_CURRENCY_CONVERTER_MODEL = "currency_converter_model"

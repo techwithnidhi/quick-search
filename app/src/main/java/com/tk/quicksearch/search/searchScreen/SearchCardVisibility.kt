@@ -22,6 +22,8 @@ internal data class SearchCardVisibility(
     val showDictionarySearchCard: Boolean,
     val showWorldClockSearchCard: Boolean,
     val showWeatherSearchCard: Boolean,
+    /** The place the "Get weather" button names: the one in the query, else the home location. */
+    val weatherLocation: String?,
     val showCustomToolSearchCard: Boolean,
     val showAiFollowUpAction: Boolean,
     val isQuickSearchHelpQuery: Boolean,
@@ -48,12 +50,7 @@ internal fun searchCardVisibility(
     val showWeather =
             (state.weatherEnabled || isWeatherAliasMode) &&
                     state.weatherState.status != WeatherStatus.Idle
-    val showCalculatorResult =
-            state.calculatorState.isToolMode ||
-                    state.calculatorState.result != null ||
-                    state.calculatorState.parsedDateMillis != null ||
-                    state.calculatorState.dateDiffLabel != null ||
-                    state.calculatorState.timeResultLabel != null
+    val showCalculatorResult = state.calculatorState.isVisible
     val trimmedQuery = state.query.trim()
     val showCurrencyConverterSearchCard =
             (state.currencyConverterEnabled || isCurrencyConverterAliasMode) &&
@@ -81,9 +78,12 @@ internal fun searchCardVisibility(
                         trimmedQuery.isNotBlank() &&
                                 DictionaryIntentParser.parseConfirmed(trimmedQuery) != null
                     }
+    // No button for World Clock: its card shows by itself once typing pauses. This still lets
+    // Enter show it right away.
     val showWorldClockSearchCard =
             (state.worldClockEnabled || isWorldClockAliasMode) &&
-                    state.hasApiKey &&
+                    // Already looked up and no place matched: an ordinary query.
+                    state.worldClockState.activeQuery != trimmedQuery &&
                     !showCalculatorResult &&
                     !showCurrencyConverter &&
                     !showWorldClock &&
@@ -92,8 +92,11 @@ internal fun searchCardVisibility(
                     if (isWorldClockAliasMode) {
                         true
                     } else {
+                        // "<place> time" may be no place ("screen time"), so it doesn't claim
+                        // Enter or hide the top result before its card has found the place.
                         trimmedQuery.isNotBlank() &&
-                                WorldClockIntentParser.parseConfirmed(trimmedQuery) != null
+                                WorldClockIntentParser.parseConfirmed(trimmedQuery)
+                                        ?.exactPlaceOnly == false
                     }
     val confirmedWeatherQuery =
             if (isWeatherAliasMode) {
@@ -109,7 +112,6 @@ internal fun searchCardVisibility(
                     confirmedWeatherQuery?.requestedLocation?.isNotBlank() == true
     val showWeatherSearchCard =
             (state.weatherEnabled || isWeatherAliasMode) &&
-                    state.hasApiKey &&
                     weatherLocationAvailable &&
                     !showCalculatorResult &&
                     !showCurrencyConverter &&
@@ -117,7 +119,8 @@ internal fun searchCardVisibility(
                     !showDictionary &&
                     !showWeather &&
                     if (isWeatherAliasMode) {
-                        true
+                        // A blank alias loads the home location by itself, so no button for it.
+                        trimmedQuery.isNotBlank()
                     } else {
                         confirmedWeatherQuery != null
                     }
@@ -154,6 +157,9 @@ internal fun searchCardVisibility(
         showDictionarySearchCard = showDictionarySearchCard,
         showWorldClockSearchCard = showWorldClockSearchCard,
         showWeatherSearchCard = showWeatherSearchCard,
+        weatherLocation =
+            confirmedWeatherQuery?.requestedLocation?.trim()?.takeIf { it.isNotEmpty() }
+                ?: state.weatherLocation.trim().takeIf { it.isNotEmpty() },
         showCustomToolSearchCard = showCustomToolSearchCard,
         showAiFollowUpAction = showAiFollowUpAction,
         isQuickSearchHelpQuery = isQuickSearchHelpQuery,

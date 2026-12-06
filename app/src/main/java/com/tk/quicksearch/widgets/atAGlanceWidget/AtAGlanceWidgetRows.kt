@@ -12,18 +12,20 @@ import com.tk.quicksearch.customInfo.CustomInfoItem
 import com.tk.quicksearch.customInfo.CustomInfoRepository
 import com.tk.quicksearch.search.apps.notificationDots.NotificationDotsPermission
 import com.tk.quicksearch.search.calendar.calendarRelativeTimeLabel
-import com.tk.quicksearch.search.data.AppNotificationFilters
-import com.tk.quicksearch.search.data.AppNotificationsSettings
+import com.tk.quicksearch.appNotifications.AppNotificationFilters
 import com.tk.quicksearch.search.data.CalendarRepository
 import com.tk.quicksearch.search.data.ContactBirthday
 import com.tk.quicksearch.search.data.ContactBirthdaysRepository
-import com.tk.quicksearch.search.data.GlanceNotificationsStore
-import com.tk.quicksearch.search.data.MissedCallNotification
-import com.tk.quicksearch.search.data.OtpNotifications
+import com.tk.quicksearch.search.glance.GlanceNotificationsStore
+import com.tk.quicksearch.search.glance.asEtaText
+import com.tk.quicksearch.search.glance.parseNavigationEta
+import com.tk.quicksearch.search.glance.parseNavigationInstruction
+import com.tk.quicksearch.search.glance.MissedCallNotification
+import com.tk.quicksearch.search.glance.OtpNotifications
 import com.tk.quicksearch.search.data.ReminderRepository
 import com.tk.quicksearch.search.data.UpcomingAlarmRepository
-import com.tk.quicksearch.search.data.loadTodayGlanceEvents
-import com.tk.quicksearch.search.data.loadTomorrowGlanceEvents
+import com.tk.quicksearch.search.glance.loadTodayGlanceEvents
+import com.tk.quicksearch.search.glance.loadTomorrowGlanceEvents
 import com.tk.quicksearch.search.data.preferences.AppGlanceItemSettings
 import com.tk.quicksearch.search.data.preferences.CalendarPreferences
 import com.tk.quicksearch.search.data.preferences.GlanceItem
@@ -31,8 +33,9 @@ import com.tk.quicksearch.search.data.preferences.GlanceItemSettings
 import com.tk.quicksearch.search.data.preferences.GlancePreferences
 import com.tk.quicksearch.search.models.CalendarEventInfo
 import com.tk.quicksearch.search.models.ReminderInfo
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.englishOrdinal
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.timerActionIcon
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.MIN_VISIBLE_PROGRESS
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.englishOrdinal
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.timerActionIcon
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
@@ -113,11 +116,11 @@ internal class AtAGlanceWidgetRowLoader(
     val nowMillis: Long,
     val items: GlanceItemSettings = AppGlanceItemSettings(context),
     /** The widget's own App notifications apps and keywords; null to show what Home's match. */
-    private val appNotificationFilters: AppNotificationFilters? = null,
+    val appNotificationFilters: AppNotificationFilters? = null,
 ) {
     val glancePreferences = GlancePreferences(context)
     private val calendarPreferences = CalendarPreferences(context)
-    private val hasNotificationAccess = NotificationDotsPermission.hasNotificationListenerAccess(context)
+    val hasNotificationAccess = NotificationDotsPermission.hasNotificationListenerAccess(context)
     private val timeFormat = DateFormat.getTimeFormat(context)
     private val narrowDurationFormat = MeasureFormat.getInstance(Locale.getDefault(), MeasureFormat.FormatWidth.NARROW)
     private val appLabels = mutableMapOf<String, String>()
@@ -191,7 +194,7 @@ internal class AtAGlanceWidgetRowLoader(
         }
 
     /** Home's notification age: "Now" for a minute, then "5 min ago", refreshed when it changes. */
-    private fun notificationAge(postTime: Long): String {
+    fun notificationAge(postTime: Long): String {
         val age = nowMillis - postTime
         if (age < JUST_NOW_MILLIS) {
             changesAt(postTime + JUST_NOW_MILLIS)
@@ -207,18 +210,22 @@ internal class AtAGlanceWidgetRowLoader(
     }
 
     /** A notification's row, which wraps its title in full as on home. */
-    private fun notificationRow(
+    fun notificationRow(
         prefix: String,
         key: String,
         packageName: String,
         title: String,
         subtitle: String?,
-        icon: AtAGlanceWidgetIcon = AtAGlanceWidgetIcon.App(packageName),
+        icon: AtAGlanceWidgetIcon? = AtAGlanceWidgetIcon.App(packageName),
+        headline: String? = null,
+        headlineIcon: AtAGlanceWidgetIcon? = null,
+        eta: AtAGlanceWidgetEta? = null,
         dismiss: AtAGlanceWidgetDismissType? = null,
         titleStyle: AtAGlanceWidgetTitleStyle = AtAGlanceWidgetTitleStyle.BODY,
         titleMaxLines: Int = Int.MAX_VALUE,
         largeSubtitle: Boolean = false,
         pill: String? = null,
+        pillIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
         footer: String? = null,
         progress: Float? = null,
         trailing: List<AtAGlanceWidgetButton> = emptyList(),
@@ -226,14 +233,17 @@ internal class AtAGlanceWidgetRowLoader(
     ) = AtAGlanceWidgetRow(
         key = "$prefix-$key",
         icon = icon,
+        headline = headline,
+        headlineIcon = headlineIcon,
         title = title,
         subtitle = subtitle,
+        eta = eta,
         tap = AtAGlanceWidgetTap(AtAGlanceWidgetTapType.NOTIFICATION, key = key, packageName = packageName),
         dismiss = dismiss,
         titleStyle = titleStyle,
         titleMaxLines = titleMaxLines,
         largeSubtitle = largeSubtitle,
-        pill = pill?.let { AtAGlanceWidgetPill(it) },
+        pill = pill?.let { AtAGlanceWidgetPill(it, icon = pillIcon) },
         footer = footer,
         progress = progress,
         trailing = trailing,
@@ -508,34 +518,6 @@ internal class AtAGlanceWidgetRowLoader(
         return call.caller?.let { string(R.string.home_missed_call_from_app, it, appLabel) } ?: appLabel
     }
 
-    /**
-     * Every notification matching the widget's App notifications apps and keywords, or the app's when it
-     * has none of its own; the widget scrolls instead of folding them. The widget's toggle, not Home's, decides.
-     */
-    fun appNotificationRows(): List<AtAGlanceWidgetRow> {
-        if (!hasNotificationAccess || !items.isShown(GlanceItem.APP_NOTIFICATIONS)) return emptyList()
-        val filters =
-            appNotificationFilters
-                ?: (AppNotificationsSettings.config.value ?: AppNotificationsSettings.load(context)).filters
-        val otpKey = GlanceNotificationsStore.otps.value.firstOrNull()?.key
-        return GlanceNotificationsStore.appNotificationsMatching(filters)
-            .filter { it.key != otpKey }
-            .sortedByDescending { it.postTime }
-            .map { notification ->
-                val appLabel = appLabel(notification.packageName)
-                notificationRow(
-                    prefix = "app-notification",
-                    key = notification.key,
-                    packageName = notification.packageName,
-                    title = notification.title ?: notification.text ?: appLabel,
-                    subtitle = notification.text.takeIf { notification.title != null },
-                    dismiss = AtAGlanceWidgetDismissType.APP_NOTIFICATION,
-                    footer = "$appLabel • ${notificationAge(notification.postTime)}",
-                    dismissAtTop = true,
-                )
-            }
-    }
-
     /** Running progress and Live Updates first, then those that finished. */
     fun progressRows(): List<AtAGlanceWidgetRow> {
         if (!hasNotificationAccess || !items.isShown(GlanceItem.PROGRESS)) return emptyList()
@@ -544,17 +526,49 @@ internal class AtAGlanceWidgetRowLoader(
         val percentFormat = NumberFormat.getPercentInstance()
         return progress.map { notification ->
             val appLabel = appLabel(notification.packageName)
+            val navigation = notification.takeIf { it.isNavigation }?.title?.let(::parseNavigationInstruction)
             // A Live Update without a bar, such as a ride's "Driver 3 min away", shows its short text instead.
             val fraction =
                 notification.progress.toFloat().div(notification.progressMax).takeIf { notification.progressMax > 0 }
+            val headline = notification.shortCriticalText.takeIf { notification.isNavigation }
+            val arrivalText = (notification.subText ?: notification.text).takeIf { notification.isNavigation }
+            val eta = arrivalText?.let(::parseNavigationEta)
+            // Navigation leads with the turn beside the distance to it, as on home.
+            val maneuver =
+                navigation?.icon?.let { AtAGlanceWidgetIcon.Vector(it) } ?: AtAGlanceWidgetIcon.App(notification.packageName)
             notificationRow(
                 prefix = "progress",
                 key = notification.key,
                 packageName = notification.packageName,
-                title = notification.title ?: appLabel,
-                subtitle = notification.text ?: appLabel.takeIf { notification.title != null },
-                pill = fraction?.let { percentFormat.format(it.toDouble()) } ?: notification.shortCriticalText,
-                progress = fraction,
+                // Without a distance the turn keeps its tile before the text.
+                icon =
+                    if (headline != null) {
+                        null
+                    } else {
+                        navigation?.icon?.let { AtAGlanceWidgetIcon.Maneuver(it, notification.packageName) }
+                            ?: AtAGlanceWidgetIcon.App(notification.packageName)
+                    },
+                headline = headline,
+                headlineIcon = maneuver.takeIf { headline != null },
+                title = navigation?.action ?: notification.title ?: appLabel,
+                titleMaxLines = if (notification.isNavigation) 2 else Int.MAX_VALUE,
+                subtitle =
+                    if (notification.isNavigation) {
+                        listOfNotNull(navigation?.toward, arrivalText?.takeIf { eta == null }?.asEtaText())
+                            .joinToString(" · ")
+                            .ifEmpty { null }
+                    } else {
+                        notification.text ?: notification.subText
+                    } ?: appLabel.takeIf { notification.title != null },
+                eta = eta?.let { AtAGlanceWidgetEta(string(R.string.glance_navigation_eta), it.arrival, it.timeLeft) },
+                // Navigation's distance is the headline; its bar is the trip, not a percentage.
+                pill =
+                    if (notification.isNavigation) {
+                        null
+                    } else {
+                        fraction?.let { percentFormat.format(it.toDouble()) } ?: notification.shortCriticalText
+                    },
+                progress = fraction?.takeIf { it >= MIN_VISIBLE_PROGRESS && !notification.isNavigation },
             )
         } +
             finished.map { notification ->

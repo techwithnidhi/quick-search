@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import com.tk.quicksearch.search.appSettings.AppSettingResult
+import com.tk.quicksearch.search.appSettings.BooleanSettings
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.core.*
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.appShortcutRepository.shortcutDisplayName
@@ -18,13 +20,13 @@ import com.tk.quicksearch.search.models.NoteInfo
 import com.tk.quicksearch.search.models.ReminderInfo
 import com.tk.quicksearch.search.bookmarks.BookmarksSectionParams
 import com.tk.quicksearch.reminders.ReminderEditorRequests
+import com.tk.quicksearch.search.searchScreen.components.PermissionDisabledCard
 import com.tk.quicksearch.searchEngines.AliasParser
 import com.tk.quicksearch.searchEngines.defaultBrowserTarget
 import com.tk.quicksearch.searchEngines.getId
 import com.tk.quicksearch.search.searchScreen.dialogs.NicknameDialogState
 import com.tk.quicksearch.search.searchScreen.dialogs.TriggerDialogState
 import com.tk.quicksearch.search.searchScreen.searchScreenLayout.SectionRenderingState
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
 import java.util.Locale
 
 /** Helper function to build all the section parameters needed by SearchScreenContent */
@@ -57,6 +59,7 @@ internal fun buildSectionParams(
     onMovePinnedSetting: (DeviceSetting, Boolean) -> Unit,
     onExcludeSetting: (DeviceSetting) -> Unit,
     onAppShortcutClick: (StaticShortcut) -> Unit,
+    onUnavailableShortcutTrigger: ((com.tk.quicksearch.search.data.preferences.ResultTrigger) -> Boolean) -> Boolean,
     onPinAppShortcut: (StaticShortcut) -> Unit,
     onUnpinAppShortcut: (StaticShortcut) -> Unit,
     onMovePinnedAppShortcut: (StaticShortcut, Boolean) -> Unit,
@@ -73,6 +76,7 @@ internal fun buildSectionParams(
     onPinContact: (ContactInfo) -> Unit,
     onUnpinContact: (ContactInfo) -> Unit,
     onMovePinnedContact: (ContactInfo, Boolean) -> Unit,
+    onReorderPinnedContacts: (List<ContactInfo>) -> Unit,
     onExcludeContact: (ContactInfo) -> Unit,
     onCalendarEventClick: (CalendarEventInfo) -> Unit,
     onPinCalendarEvent: (CalendarEventInfo) -> Unit,
@@ -204,6 +208,7 @@ internal fun buildSectionParams(
                         message = message,
                         actionLabel = actionLabel,
                         onActionClick = onActionClick,
+                        showWallpaperBackground = state.showWallpaperBackground,
                     )
                 },
                 showWallpaperBackground = state.showWallpaperBackground,
@@ -218,7 +223,7 @@ internal fun buildSectionParams(
             onDisableAppShortcut, onDisableAllAppShortcutsForApp, onAppShortcutAppInfoClick,
             onEditCustomAppShortcut, onEditAppShortcutIcon, getAppShortcutNickname,
             onUpdateNicknameDialogState, onUpdateTriggerDialogState, getAppShortcutTrigger,
-            onUpdateExpandedSection, expandedSection,
+            onUnavailableShortcutTrigger, onUpdateExpandedSection, expandedSection,
         ) {
             AppShortcutsSectionParams(
                 shortcuts = state.appShortcutResults,
@@ -267,6 +272,7 @@ internal fun buildSectionParams(
                 onEditShortcutIcon = onEditAppShortcutIcon,
                 getShortcutNickname = getAppShortcutNickname,
                 getShortcutTrigger = getAppShortcutTrigger,
+                onUnavailableShortcutTrigger = onUnavailableShortcutTrigger,
                 showAllResults = false,
                 showExpandControls = derivedState.isSearching,
                 onExpandClick = {
@@ -369,7 +375,8 @@ internal fun buildSectionParams(
             state.secondaryContactButton, derivedState.pinnedContactIds, state.showContactActionHint,
             derivedState.isSearching, state.showWallpaperBackground, onContactClick, onShowContactMethods,
             onCallContact, onSmsContact, onContactMethodClick, onPinContact, onUnpinContact,
-            onMovePinnedContact, onExcludeContact, getPrimaryContactCardAction,
+            onMovePinnedContact, onReorderPinnedContacts, state.booleanSettings,
+            onExcludeContact, getPrimaryContactCardAction,
             getSecondaryContactCardAction, onPrimaryActionLongPress, onSecondaryActionLongPress,
             onCustomAction, onContactActionHintDismissed, onOpenAppSettings, getContactNickname,
             onUpdateNicknameDialogState, onUpdateTriggerDialogState, getContactTrigger,
@@ -398,6 +405,9 @@ internal fun buildSectionParams(
                     }
                 },
                 onMovePinned = onMovePinnedContact,
+                onReorderPinned = onReorderPinnedContacts,
+                compactPinnedGrid = state.isBooleanSettingEnabled(BooleanSettings.COMPACT_PINNED_CONTACTS.setting),
+                compactPinnedGridLabels = state.isBooleanSettingEnabled(BooleanSettings.COMPACT_PINNED_CONTACT_LABELS.setting),
                 onExclude = onExcludeContact,
                 onNicknameClick = { contact ->
                     onUpdateNicknameDialogState(
@@ -453,6 +463,7 @@ internal fun buildSectionParams(
                         message = message,
                         actionLabel = actionLabel,
                         onActionClick = onActionClick,
+                        showWallpaperBackground = state.showWallpaperBackground,
                     )
                 },
                 showWallpaperBackground = state.showWallpaperBackground,
@@ -465,6 +476,37 @@ internal fun buildSectionParams(
                 app.hasLaunchIntent && !suggestionExcludedKeys.contains(app.launchCountKey())
             }
         }
+    val allAppsDrawerApps =
+        remember(state.allApps, state.includeNonLaunchableAppsInSearch) {
+            state.allApps.filter { app -> state.includeNonLaunchableAppsInSearch || app.hasLaunchIntent }
+        }
+    // Kept out of appsParams so rebuilding it (any of its many keys changing) does not hand every
+    // app tile new callbacks, which recomposes the whole grid.
+    val onAppNicknameClick: (AppInfo) -> Unit =
+        remember(onUpdateNicknameDialogState, getAppNickname) {
+            { app ->
+                onUpdateNicknameDialogState(
+                    NicknameDialogState.App(
+                        app = app,
+                        currentNickname =
+                            getAppNickname(app.launchCountKey()),
+                        itemName = app.appName,
+                    ),
+                )
+            }
+        }
+    val onAppTriggerClick: (AppInfo) -> Unit =
+        remember(onUpdateTriggerDialogState, getAppTrigger) {
+            { app ->
+                onUpdateTriggerDialogState(
+                    TriggerDialogState.App(
+                        app = app,
+                        currentTrigger = getAppTrigger(app.launchCountKey()),
+                        itemName = app.appName,
+                    ),
+                )
+            }
+        }
     val appsParams =
         remember(
             derivedState.displayApps, derivedState.pinnedAndRecentApps, state.pinnedApps,
@@ -475,17 +517,18 @@ internal fun buildSectionParams(
             derivedState.visibleRowCount, state.phoneAppGridColumns, state.appIconSizeStep,
             state.selectedIconPackPackage, state.appIconShape, state.themedIconsEnabled, state.showAppLabels,
             state.oneHandedMode, state.isInitializing, state.startupPhase, state.showWallpaperBackground,
-            state.notificationDotsEnabled, state.showUpdateCard, state.isUpdateReadyToInstall,
+            state.notificationDotsEnabled, state.notificationCountsEnabled, state.showUpdateCard, state.isUpdateReadyToInstall,
             state.pinnedAppShortcutsInAppGrid, state.pinnedAppShortcuts, state.pinnedAppGridOrder,
             state.appFolders, isOverlayPresentation, onAppShortcutClick, onDisableAppShortcut, onAppClick,
             onOpenInSplitScreen, onAppInfoClick, onUninstallClick, onHideApp, onPinApp, onUnpinApp,
             onReorderPinnedApps, onReorderPinnedAppGrid, appFolderActions, onSuggestionTabSelected,
             onUpdateClick, onUpdateNotNowClick, getAppNickname, onUpdateNicknameDialogState,
-            onUpdateTriggerDialogState, getAppTrigger, allSuggestionApps, appShortcutParams,
+            onUpdateTriggerDialogState, getAppTrigger, allSuggestionApps, allAppsDrawerApps, appShortcutParams,
         ) {
             AppsSectionParams(
                 apps = derivedState.displayApps,
                 allApps = allSuggestionApps,
+                allAppsDrawerApps = allAppsDrawerApps,
                 pinnedAndRecentApps = derivedState.pinnedAndRecentApps,
                 pinnedApps = state.pinnedApps,
                 newOrUpdatedApps = derivedState.newOrUpdatedApps,
@@ -515,25 +558,8 @@ internal fun buildSectionParams(
                 onPinApp = onPinApp,
                 onUnpinApp = onUnpinApp,
                 onReorderPinnedApps = onReorderPinnedApps,
-                onNicknameClick = { app ->
-                    onUpdateNicknameDialogState(
-                        NicknameDialogState.App(
-                            app = app,
-                            currentNickname =
-                                getAppNickname(app.launchCountKey()),
-                            itemName = app.appName,
-                        ),
-                    )
-                },
-                onTriggerClick = { app ->
-                    onUpdateTriggerDialogState(
-                        TriggerDialogState.App(
-                            app = app,
-                            currentTrigger = getAppTrigger(app.launchCountKey()),
-                            itemName = app.appName,
-                        ),
-                    )
-                },
+                onNicknameClick = onAppNicknameClick,
+                onTriggerClick = onAppTriggerClick,
                 getAppNickname = getAppNickname,
                 getAppTrigger = getAppTrigger,
                 rowCount = derivedState.visibleRowCount,
@@ -549,6 +575,7 @@ internal fun buildSectionParams(
                 isOverlayPresentation = isOverlayPresentation,
                 showWallpaperBackground = state.showWallpaperBackground,
                 notificationDotsEnabled = state.notificationDotsEnabled,
+                notificationCountsEnabled = state.notificationCountsEnabled,
                 showUpdateCard = state.showUpdateCard && !derivedState.isSearching && !isOverlayPresentation,
                 isUpdateReadyToInstall = state.isUpdateReadyToInstall,
                 onUpdateClick = onUpdateClick,
@@ -634,6 +661,7 @@ internal fun buildSectionParams(
                         message = message,
                         actionLabel = actionLabel,
                         onActionClick = onActionClick,
+                        showWallpaperBackground = state.showWallpaperBackground,
                     )
                 },
                 showWallpaperBackground = state.showWallpaperBackground,

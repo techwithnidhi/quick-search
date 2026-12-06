@@ -1,5 +1,7 @@
 package com.tk.quicksearch.search.searchScreen.searchRoute
 
+import com.tk.quicksearch.search.data.preferences.HomeGesture
+import com.tk.quicksearch.search.data.preferences.SwipeDirection
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -8,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.runtime.Composable
+import com.tk.quicksearch.widgetsPanel.HomeWidgetEditGuard
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
@@ -23,7 +26,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalView
 import com.tk.quicksearch.R
+import com.tk.quicksearch.shared.util.hapticGestureThreshold
+import com.tk.quicksearch.shared.util.hapticGestureTriggered
 import com.tk.quicksearch.app.navigation.LocalPageSwipeController
 import com.tk.quicksearch.app.navigation.RootDestination
 import com.tk.quicksearch.app.navigation.detectPageSwipe
@@ -34,6 +40,7 @@ import com.tk.quicksearch.search.core.SearchViewModel
 import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.search.data.preferences.SwipeGestureAction
 import com.tk.quicksearch.search.data.preferences.HomeSwipeGestureAction
+import com.tk.quicksearch.search.data.preferences.resolveLauncherSwipeRightAction
 import com.tk.quicksearch.search.apps.AllAppsDrawerController
 import com.tk.quicksearch.search.apps.appLock.AppLockGate
 import com.tk.quicksearch.search.searchScreen.LockScreenAccessibilityService
@@ -62,6 +69,7 @@ internal data class RouteGestures(
     val handleHomeHorizontalSwipe: (HomeHorizontalSwipe) -> Unit,
     val swipeNavigationModifier: Modifier,
     val allAppsDrawer: AllAppsDrawerController,
+    val homeWidgetEditGuard: HomeWidgetEditGuard,
 )
 
 @Composable
@@ -73,6 +81,7 @@ internal fun rememberRouteGestures(
     onOpenWidgetsPanelFromSwipe: (() -> Unit)?,
     onOverlayDismissRequest: (() -> Unit)?,
     onCloseAppRequest: (() -> Unit)?,
+    allAppsDrawer: AllAppsDrawerController,
 ): RouteGestures {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -80,7 +89,6 @@ internal fun rememberRouteGestures(
         UserAppPreferences(context.applicationContext)
     }
     var isDefaultLauncher by remember { mutableStateOf(context.cachedDefaultHomeAppStatus()) }
-    val allAppsDrawer = remember { AllAppsDrawerController() }
     var pendingDeviceCredentialAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val deviceCredentialLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -127,43 +135,43 @@ internal fun rememberRouteGestures(
     var swipeActions by remember {
         mutableStateOf(
             listOf(
-                gesturePreferences.getSwipeRightAction(),
-                gesturePreferences.getSwipeLeftAction(),
-                gesturePreferences.getSwipeUpAction(),
-                gesturePreferences.getSwipeDownAction(),
+                gesturePreferences.actionFor(SwipeDirection.RIGHT),
+                gesturePreferences.actionFor(SwipeDirection.LEFT),
+                gesturePreferences.actionFor(SwipeDirection.UP),
+                gesturePreferences.actionFor(SwipeDirection.DOWN),
             ),
         )
     }
     var customSwipeActions by remember {
         mutableStateOf(
             listOf(
-                gesturePreferences.getSwipeRightCustomAction(),
-                gesturePreferences.getSwipeLeftCustomAction(),
-                gesturePreferences.getSwipeUpCustomAction(),
-                gesturePreferences.getSwipeDownCustomAction(),
+                gesturePreferences.customActionFor(SwipeDirection.RIGHT),
+                gesturePreferences.customActionFor(SwipeDirection.LEFT),
+                gesturePreferences.customActionFor(SwipeDirection.UP),
+                gesturePreferences.customActionFor(SwipeDirection.DOWN),
             ),
         )
     }
-    var swipeAliasTargets by remember { mutableStateOf(listOf(gesturePreferences.getSwipeRightAliasTarget(), gesturePreferences.getSwipeLeftAliasTarget(), gesturePreferences.getSwipeUpAliasTarget(), gesturePreferences.getSwipeDownAliasTarget())) }
+    var swipeAliasTargets by remember { mutableStateOf(listOf(gesturePreferences.aliasTargetFor(SwipeDirection.RIGHT), gesturePreferences.aliasTargetFor(SwipeDirection.LEFT), gesturePreferences.aliasTargetFor(SwipeDirection.UP), gesturePreferences.aliasTargetFor(SwipeDirection.DOWN))) }
     var homeSwipeUpAction by remember {
-        mutableStateOf(gesturePreferences.getHomeSwipeUpAction())
+        mutableStateOf(gesturePreferences.actionFor(HomeGesture.SWIPE_UP))
     }
     var homeSwipeDownAction by remember {
-        mutableStateOf(gesturePreferences.getHomeSwipeDownAction(isDefaultLauncher))
+        mutableStateOf(gesturePreferences.actionFor(HomeGesture.SWIPE_DOWN, isDefaultLauncher))
     }
     var homeDoubleTapAction by remember {
-        mutableStateOf(gesturePreferences.getHomeDoubleTapAction())
+        mutableStateOf(gesturePreferences.actionFor(HomeGesture.DOUBLE_TAP))
     }
     var homeCustomSwipeActions by remember {
         mutableStateOf(
             listOf(
-                gesturePreferences.getHomeSwipeUpCustomAction(),
-                gesturePreferences.getHomeSwipeDownCustomAction(),
-                gesturePreferences.getHomeDoubleTapCustomAction(),
+                gesturePreferences.customActionFor(HomeGesture.SWIPE_UP),
+                gesturePreferences.customActionFor(HomeGesture.SWIPE_DOWN),
+                gesturePreferences.customActionFor(HomeGesture.DOUBLE_TAP),
             ),
         )
     }
-    var homeAliasTargets by remember { mutableStateOf(listOf(gesturePreferences.getHomeSwipeUpAliasTarget(), gesturePreferences.getHomeSwipeDownAliasTarget(), gesturePreferences.getHomeDoubleTapAliasTarget())) }
+    var homeAliasTargets by remember { mutableStateOf(listOf(gesturePreferences.aliasTargetFor(HomeGesture.SWIPE_UP), gesturePreferences.aliasTargetFor(HomeGesture.SWIPE_DOWN), gesturePreferences.aliasTargetFor(HomeGesture.DOUBLE_TAP))) }
     var isLauncherSwipeRightEnabled by remember { mutableStateOf(gesturePreferences.isLauncherSwipeRightEnabled()) }
     var twoFingerSwipeUp by remember { mutableStateOf(gesturePreferences.twoFingerSwipeUpGesture()) }
     var twoFingerSwipeDown by remember { mutableStateOf(gesturePreferences.twoFingerSwipeDownGesture()) }
@@ -173,32 +181,35 @@ internal fun rememberRouteGestures(
                 com.tk.quicksearch.search.data.preferences.BasePreferences.PREFS_NAME,
                 Context.MODE_PRIVATE,
             )
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (!com.tk.quicksearch.search.data.preferences.GesturesPreferences.isRouteGestureKey(key)) {
+                return@OnSharedPreferenceChangeListener
+            }
             swipeActions =
                 listOf(
-                    gesturePreferences.getSwipeRightAction(),
-                    gesturePreferences.getSwipeLeftAction(),
-                    gesturePreferences.getSwipeUpAction(),
-                    gesturePreferences.getSwipeDownAction(),
+                    gesturePreferences.actionFor(SwipeDirection.RIGHT),
+                    gesturePreferences.actionFor(SwipeDirection.LEFT),
+                    gesturePreferences.actionFor(SwipeDirection.UP),
+                    gesturePreferences.actionFor(SwipeDirection.DOWN),
                 )
             customSwipeActions =
                 listOf(
-                    gesturePreferences.getSwipeRightCustomAction(),
-                    gesturePreferences.getSwipeLeftCustomAction(),
-                    gesturePreferences.getSwipeUpCustomAction(),
-                    gesturePreferences.getSwipeDownCustomAction(),
+                    gesturePreferences.customActionFor(SwipeDirection.RIGHT),
+                    gesturePreferences.customActionFor(SwipeDirection.LEFT),
+                    gesturePreferences.customActionFor(SwipeDirection.UP),
+                    gesturePreferences.customActionFor(SwipeDirection.DOWN),
                 )
-            swipeAliasTargets = listOf(gesturePreferences.getSwipeRightAliasTarget(), gesturePreferences.getSwipeLeftAliasTarget(), gesturePreferences.getSwipeUpAliasTarget(), gesturePreferences.getSwipeDownAliasTarget())
-            homeSwipeUpAction = gesturePreferences.getHomeSwipeUpAction()
-            homeSwipeDownAction = gesturePreferences.getHomeSwipeDownAction(isDefaultLauncher)
-            homeDoubleTapAction = gesturePreferences.getHomeDoubleTapAction()
+            swipeAliasTargets = listOf(gesturePreferences.aliasTargetFor(SwipeDirection.RIGHT), gesturePreferences.aliasTargetFor(SwipeDirection.LEFT), gesturePreferences.aliasTargetFor(SwipeDirection.UP), gesturePreferences.aliasTargetFor(SwipeDirection.DOWN))
+            homeSwipeUpAction = gesturePreferences.actionFor(HomeGesture.SWIPE_UP)
+            homeSwipeDownAction = gesturePreferences.actionFor(HomeGesture.SWIPE_DOWN, isDefaultLauncher)
+            homeDoubleTapAction = gesturePreferences.actionFor(HomeGesture.DOUBLE_TAP)
             homeCustomSwipeActions =
                 listOf(
-                    gesturePreferences.getHomeSwipeUpCustomAction(),
-                    gesturePreferences.getHomeSwipeDownCustomAction(),
-                    gesturePreferences.getHomeDoubleTapCustomAction(),
+                    gesturePreferences.customActionFor(HomeGesture.SWIPE_UP),
+                    gesturePreferences.customActionFor(HomeGesture.SWIPE_DOWN),
+                    gesturePreferences.customActionFor(HomeGesture.DOUBLE_TAP),
                 )
-            homeAliasTargets = listOf(gesturePreferences.getHomeSwipeUpAliasTarget(), gesturePreferences.getHomeSwipeDownAliasTarget(), gesturePreferences.getHomeDoubleTapAliasTarget())
+            homeAliasTargets = listOf(gesturePreferences.aliasTargetFor(HomeGesture.SWIPE_UP), gesturePreferences.aliasTargetFor(HomeGesture.SWIPE_DOWN), gesturePreferences.aliasTargetFor(HomeGesture.DOUBLE_TAP))
             isLauncherSwipeRightEnabled = gesturePreferences.isLauncherSwipeRightEnabled()
             twoFingerSwipeUp = gesturePreferences.twoFingerSwipeUpGesture()
             twoFingerSwipeDown = gesturePreferences.twoFingerSwipeDownGesture()
@@ -210,51 +221,64 @@ internal fun rememberRouteGestures(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 isDefaultLauncher = context.isDefaultHomeApp()
-                homeSwipeDownAction = gesturePreferences.getHomeSwipeDownAction(isDefaultLauncher)
-                val isLockScreenAvailable = LockScreenAccessibilityService.isEnabled(context)
+                homeSwipeDownAction = gesturePreferences.actionFor(HomeGesture.SWIPE_DOWN, isDefaultLauncher)
+                // Clear the lock action only when the user turned the service off. A service that is
+                // on but not running yet (or stopped by Android) must not wipe the user's choice.
+                // Check the saved action first so the accessibility lookups only run when it matters.
                 if (
-                    !isLockScreenAvailable &&
-                    gesturePreferences.getHomeDoubleTapAction() == HomeSwipeGestureAction.LOCK_SCREEN
+                    gesturePreferences.actionFor(HomeGesture.DOUBLE_TAP) == HomeSwipeGestureAction.LOCK_SCREEN &&
+                    !LockScreenAccessibilityService.isEnabled(context) &&
+                    !LockScreenAccessibilityService.isTurnedOnInSettings(context)
                 ) {
-                    gesturePreferences.setHomeDoubleTapAction(HomeSwipeGestureAction.NONE)
+                    gesturePreferences.setActionFor(HomeGesture.DOUBLE_TAP, HomeSwipeGestureAction.NONE)
                 }
-                homeDoubleTapAction = gesturePreferences.getHomeDoubleTapAction()
+                homeDoubleTapAction = gesturePreferences.actionFor(HomeGesture.DOUBLE_TAP)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val view = LocalView.current
     val closeQuickSearch: () -> Unit = {
         if (!isDefaultLauncher) {
             if (isOverlayPresentation) onOverlayDismissRequest?.invoke() else onCloseAppRequest?.invoke()
         }
     }
+    // As the default launcher, swipe right also has its own off switch and never closes Quick Search.
+    val rightSwipeAction: () -> SwipeGestureAction = {
+        if (isDefaultLauncher) {
+            resolveLauncherSwipeRightAction(isLauncherSwipeRightEnabled, swipeActions[0])
+        } else {
+            swipeActions[0]
+        }
+    }
     val handleHomeHorizontalSwipe: (HomeHorizontalSwipe) -> Unit = { swipe ->
         when (swipe) {
             HomeHorizontalSwipe.RIGHT -> {
-                if (isDefaultLauncher) {
-                    when {
-                        !isLauncherSwipeRightEnabled -> Unit
-                        swipeActions[0] == SwipeGestureAction.ALL_APPS -> allAppsDrawer.open()
-                        else -> onOpenWidgetsPanelFromSwipe?.invoke()
+                val action = rightSwipeAction()
+                // Widgets panel and Settings slide in under the finger and already tick at the threshold.
+                if (action.triggersHapticOnHorizontalSwipe(swipeAliasTargets[0], customSwipeActions[0])) {
+                    hapticGestureTriggered(view)
+                }
+                when (action) {
+                    SwipeGestureAction.CLOSE_QUICK_SEARCH -> closeQuickSearch()
+                    SwipeGestureAction.WIDGETS_PANEL -> onOpenWidgetsPanelFromSwipe?.invoke()
+                    SwipeGestureAction.ALL_APPS -> allAppsDrawer.open()
+                    SwipeGestureAction.CUSTOM -> {
+                        com.tk.quicksearch.widgets.customButtonsWidget.CustomWidgetButtonAction
+                            .fromJson(customSwipeActions[0])
+                            ?.let { action -> com.tk.quicksearch.widgets.customButtonsWidget.WidgetActionActivity.launch(context, action) }
                     }
-                } else {
-                    when (swipeActions[0]) {
-                        SwipeGestureAction.CLOSE_QUICK_SEARCH -> closeQuickSearch()
-                        SwipeGestureAction.WIDGETS_PANEL -> onOpenWidgetsPanelFromSwipe?.invoke()
-                        SwipeGestureAction.ALL_APPS -> allAppsDrawer.open()
-                        SwipeGestureAction.CUSTOM -> {
-                            com.tk.quicksearch.widgets.customButtonsWidget.CustomWidgetButtonAction
-                                .fromJson(customSwipeActions[0])
-                                ?.let { action -> com.tk.quicksearch.widgets.customButtonsWidget.WidgetActionActivity.launch(context, action) }
-                        }
-                        SwipeGestureAction.SEARCH_ENGINE -> swipeAliasTargets[0]?.let(viewModel::activateGestureSearchTarget)
-                        SwipeGestureAction.TOOL -> swipeAliasTargets[0]?.let(viewModel::activateGestureTool)
-                        else -> Unit
-                    }
+                    SwipeGestureAction.SEARCH_ENGINE -> swipeAliasTargets[0]?.let(viewModel::activateGestureSearchTarget)
+                    SwipeGestureAction.TOOL -> swipeAliasTargets[0]?.let(viewModel::activateGestureTool)
+                    else -> Unit
                 }
             }
             HomeHorizontalSwipe.LEFT -> {
+                // Widgets panel and Settings slide in under the finger and already tick at the threshold.
+                if (swipeActions[1].triggersHapticOnHorizontalSwipe(swipeAliasTargets[1], customSwipeActions[1])) {
+                    hapticGestureTriggered(view)
+                }
                 when (swipeActions[1]) {
                     SwipeGestureAction.CLOSE_QUICK_SEARCH -> closeQuickSearch()
                     SwipeGestureAction.SETTINGS -> onSettingsClick()
@@ -276,6 +300,7 @@ internal fun rememberRouteGestures(
             gesture.customActionJson,
             gesture.aliasTarget,
             context,
+            view,
             { action, targetId ->
                 if (action == HomeSwipeGestureAction.SEARCH_ENGINE) {
                     viewModel.activateGestureSearchTarget(targetId)
@@ -287,38 +312,41 @@ internal fun rememberRouteGestures(
             allAppsDrawer::open,
         )
     }
+    val homeWidgetEditGuard = remember { HomeWidgetEditGuard() }
     val twoFingerSwipeModifier =
         Modifier.twoFingerVerticalSwipe(
             enabled =
                 uiState.query.isBlank() &&
                     (twoFingerSwipeUp.action != HomeSwipeGestureAction.NONE ||
                         twoFingerSwipeDown.action != HomeSwipeGestureAction.NONE),
-            onSwipeUp = { performTwoFingerSwipe(twoFingerSwipeUp) },
-            onSwipeDown = { performTwoFingerSwipe(twoFingerSwipeDown) },
+            onSwipeUp = { if (!homeWidgetEditGuard.blocksHomeGestures) performTwoFingerSwipe(twoFingerSwipeUp) },
+            onSwipeDown = { if (!homeWidgetEditGuard.blocksHomeGestures) performTwoFingerSwipe(twoFingerSwipeDown) },
         )
     val pageSwipeController = LocalPageSwipeController.current
     val latestHomeSwipe by rememberUpdatedState(handleHomeHorizontalSwipe)
+    val hasQuery by rememberUpdatedState(uiState.query.isNotBlank())
+    // No page or two-finger swipes while a Home widget is in edit mode. Checked when the gesture
+    // runs rather than by swapping modifiers, so entering edit mode never disturbs the touch that
+    // long-pressed the widget and is now dragging it.
     val swipeNavigationModifier =
-        twoFingerSwipeModifier.pointerInput(isDefaultLauncher, isLauncherSwipeRightEnabled, swipeActions, customSwipeActions, uiState.query, pageSwipeController) {
+        twoFingerSwipeModifier.pointerInput(isDefaultLauncher, isLauncherSwipeRightEnabled, swipeActions, customSwipeActions, pageSwipeController) {
             detectPageSwipe(
                 controller = pageSwipeController,
                 thresholdPx = SWIPE_NAVIGATION_THRESHOLD_PX,
                 targetFor = { direction ->
                     when {
-                        direction > 0 && isDefaultLauncher ->
-                            RootDestination.WidgetsPanel.takeIf {
-                                isLauncherSwipeRightEnabled && swipeActions[0] != SwipeGestureAction.ALL_APPS
-                            }
+                        homeWidgetEditGuard.blocksHomeGestures || hasQuery -> null
                         direction > 0 ->
-                            RootDestination.WidgetsPanel.takeIf { swipeActions[0] == SwipeGestureAction.WIDGETS_PANEL }
+                            RootDestination.WidgetsPanel.takeIf { rightSwipeAction() == SwipeGestureAction.WIDGETS_PANEL }
                         else -> RootDestination.Settings.takeIf { swipeActions[1] == SwipeGestureAction.SETTINGS }
                     }
                 },
                 onSwipe = { direction ->
-                    latestHomeSwipe(
+                    if (!homeWidgetEditGuard.blocksHomeGestures && !hasQuery) latestHomeSwipe(
                         if (direction > 0) HomeHorizontalSwipe.RIGHT else HomeHorizontalSwipe.LEFT,
                     )
                 },
+                onThresholdCrossed = { hapticGestureThreshold(view, it) },
             )
         }
     val shouldAutoCloseSearchSurface =
@@ -369,6 +397,7 @@ internal fun rememberRouteGestures(
         handleHomeHorizontalSwipe = handleHomeHorizontalSwipe,
         swipeNavigationModifier = swipeNavigationModifier,
         allAppsDrawer = allAppsDrawer,
+        homeWidgetEditGuard = homeWidgetEditGuard,
     )
 }
 
@@ -380,14 +409,29 @@ internal data class TwoFingerSwipeGesture(
 
 private fun UserAppPreferences.twoFingerSwipeUpGesture() =
     TwoFingerSwipeGesture(
-        getHomeTwoFingerSwipeUpAction(),
-        getHomeTwoFingerSwipeUpCustomAction(),
-        getHomeTwoFingerSwipeUpAliasTarget(),
+        actionFor(HomeGesture.TWO_FINGER_SWIPE_UP),
+        customActionFor(HomeGesture.TWO_FINGER_SWIPE_UP),
+        aliasTargetFor(HomeGesture.TWO_FINGER_SWIPE_UP),
     )
 
 private fun UserAppPreferences.twoFingerSwipeDownGesture() =
     TwoFingerSwipeGesture(
-        getHomeTwoFingerSwipeDownAction(),
-        getHomeTwoFingerSwipeDownCustomAction(),
-        getHomeTwoFingerSwipeDownAliasTarget(),
+        actionFor(HomeGesture.TWO_FINGER_SWIPE_DOWN),
+        customActionFor(HomeGesture.TWO_FINGER_SWIPE_DOWN),
+        aliasTargetFor(HomeGesture.TWO_FINGER_SWIPE_DOWN),
     )
+
+private fun SwipeGestureAction.triggersHapticOnHorizontalSwipe(
+    aliasTarget: String?,
+    customActionJson: String?,
+): Boolean =
+    when (this) {
+        SwipeGestureAction.CLOSE_QUICK_SEARCH,
+        SwipeGestureAction.ALL_APPS,
+        -> true
+        SwipeGestureAction.CUSTOM -> customActionJson != null
+        SwipeGestureAction.SEARCH_ENGINE,
+        SwipeGestureAction.TOOL,
+        -> aliasTarget != null
+        else -> false
+    }

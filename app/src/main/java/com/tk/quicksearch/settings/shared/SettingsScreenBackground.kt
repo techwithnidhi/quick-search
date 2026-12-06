@@ -1,5 +1,7 @@
 package com.tk.quicksearch.settings.shared
 
+import com.tk.quicksearch.onboarding.welcomeBackgroundFade
+import com.tk.quicksearch.onboarding.welcomePagePush
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
@@ -13,8 +15,8 @@ import androidx.compose.ui.graphics.luminance
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.searchScreen.SearchScreenBackground
-import com.tk.quicksearch.search.searchScreen.isAmoledSurfaceTheme
-import com.tk.quicksearch.search.searchScreen.resolveSearchColorTheme
+import com.tk.quicksearch.shared.ui.theme.isAmoledSurfaceTheme
+import com.tk.quicksearch.shared.ui.theme.resolveSearchColorTheme
 import com.tk.quicksearch.shared.ui.theme.LocalAmoledThemeActive
 import com.tk.quicksearch.shared.ui.theme.LocalSearchColorTheme
 import com.tk.quicksearch.shared.ui.theme.ThemeModeFallbackBackgroundAlpha
@@ -59,13 +61,14 @@ fun SettingsScreenBackground(
                     appTheme = appTheme,
                     overlayThemeIntensity = overlayThemeIntensity,
                     amoledThemeEnabled = amoledThemeEnabled,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().welcomeBackgroundFade(),
                 )
                 if (useSystemWallpaperBackdrop) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
+                                .welcomeBackgroundFade()
                                 .background(
                                     com.tk.quicksearch.shared.ui.theme.AppColors.WallpaperOverlayTint.copy(
                                         alpha = wallpaperBackgroundAlpha.coerceIn(0f, 1f),
@@ -74,7 +77,9 @@ fun SettingsScreenBackground(
                     )
                 }
             }
-            content()
+            Box(modifier = Modifier.fillMaxSize().welcomePagePush(), propagateMinConstraints = true) {
+                content()
+            }
         }
     }
 }
@@ -99,7 +104,14 @@ fun ProvideSettingsColors(
             backgroundSource = backgroundSource,
         )
     val searchColorTheme =
-        remember(appTheme, overlayThemeIntensity, isDarkMode, deviceThemeEnabled, amoledThemeEnabled, backgroundSource) {
+        remember(
+            appTheme,
+            overlayThemeIntensity,
+            isDarkMode,
+            deviceThemeEnabled,
+            amoledThemeEnabled,
+            backgroundSource,
+        ) {
             if (deviceThemeEnabled) {
                 null
             } else {

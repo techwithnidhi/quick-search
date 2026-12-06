@@ -2,23 +2,16 @@ package com.tk.quicksearch.widgetsPanel
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.RemoteViews
-import androidx.compose.animation.AnimatedVisibility
+import android.util.LruCache
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,73 +19,140 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.tk.quicksearch.shared.ui.components.AppLoadingIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import com.tk.quicksearch.shared.ui.components.AppPickerDrawer
+import com.tk.quicksearch.shared.ui.components.AppPickerDrawerSearch
+import com.tk.quicksearch.shared.ui.components.AppPickerDrawerMessage
+import com.tk.quicksearch.shared.ui.components.SegmentedTile
+import com.tk.quicksearch.shared.ui.components.SegmentedTileRow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.drawable.toBitmap
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.utils.UserHandleUtils
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
-import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.theme.AppColors
+import com.tk.quicksearch.shared.ui.theme.AppMotion
+import com.tk.quicksearch.shared.ui.components.TonalIconBadge
+import com.tk.quicksearch.shared.ui.components.AppButton
+import com.tk.quicksearch.shared.ui.theme.AppShapes
+
+private val WidgetPickerStageHeight = 176.dp
+
+/** Same accent tint as the drawer's search field, so tiles follow the app's accent and theme. */
+@Composable
+private fun widgetPickerTileColor() = AppColors.DrawerTileBackground
 
 private const val WIDGET_PREVIEW_FALLBACK_SIZE_PX = 96
 private const val MAX_WIDGET_PREVIEW_DIMENSION_PX = 1024
 private const val MAX_WIDGET_PREVIEW_PIXELS = 1_048_576
+private val WidgetPickerIconSize = 56.dp
 private val WIDGET_PANEL_GRID_ROW_HEIGHT_DP = 80f
 private val WIDGET_PANEL_GRID_GAP_DP = 8f
-private val WidgetPickerHeight = 720.dp
-private const val WIDGET_PICKER_EXPAND_DURATION_MS = 220
 
 private data class WidgetPickerApp(
     val packageName: String,
     val profileId: Int,
     val appLabel: String,
-    val icon: Drawable?,
-    val widgets: List<AppWidgetProviderInfo>,
+    val icon: ImageBitmap?,
+    val widgets: List<WidgetPickerProvider>,
 ) {
     val key: String = "$packageName:$profileId"
 }
+
+private class WidgetPickerSearch(
+    val apps: List<WidgetPickerApp>,
+    /** Apps listed only because some of their widgets' names match; they show just those widgets. */
+    val widgetMatchKeys: Set<String>,
+)
+
+/** Keeps apps whose name matches [query] whole, and narrows the rest to the widgets whose names do. */
+private fun filterWidgetPickerApps(
+    apps: List<WidgetPickerApp>,
+    query: String,
+): WidgetPickerSearch {
+    val normalizedQuery = query.trim().lowercase()
+    if (normalizedQuery.isBlank()) return WidgetPickerSearch(apps, emptySet())
+    val widgetMatchKeys = mutableSetOf<String>()
+    val filtered =
+        apps.mapNotNull { app ->
+            if (app.appLabel.lowercase().contains(normalizedQuery)) return@mapNotNull app
+            val matches = app.widgets.filter { it.label.lowercase().contains(normalizedQuery) }
+            if (matches.isEmpty()) return@mapNotNull null
+            widgetMatchKeys += app.key
+            app.copy(widgets = matches)
+        }
+    return WidgetPickerSearch(filtered, widgetMatchKeys)
+}
+
+/** A provider with its label, resolved once while the list loads rather than on every draw. */
+private data class WidgetPickerProvider(
+    val info: AppWidgetProviderInfo,
+    val label: String,
+)
+
+/** A row's preview, loaded and scaled to the row off the main thread. */
+private data class WidgetPickerPreview(
+    val image: ImageBitmap?,
+    val icon: ImageBitmap?,
+) {
+    val byteCount: Int
+        get() = (image?.let { it.width * it.height * 4 } ?: 0) + (icon?.let { it.width * it.height * 4 } ?: 0)
+}
+
+/**
+ * Previews decoded while the picker is open, bounded by bytes, so scrolling back through an app
+ * with hundreds of widgets doesn't decode each preview again. Lives only as long as the sheet.
+ */
+private class WidgetPickerPreviewCache {
+    private val cache =
+        object : LruCache<String, WidgetPickerPreview>(MAX_CACHED_PREVIEW_BYTES) {
+            override fun sizeOf(key: String, value: WidgetPickerPreview): Int = value.byteCount.coerceAtLeast(1)
+        }
+
+    fun get(key: String): WidgetPickerPreview? = cache.get(key)
+
+    fun put(key: String, preview: WidgetPickerPreview) {
+        cache.put(key, preview)
+    }
+
+    fun clear() = cache.evictAll()
+}
+
+private const val MAX_CACHED_PREVIEW_BYTES = 24 * 1024 * 1024
 
 @Composable
 internal fun WidgetPickerSheet(
@@ -101,14 +161,19 @@ internal fun WidgetPickerSheet(
     onDismiss: () -> Unit,
     onAddQuickNote: () -> Unit,
     onSelectWidget: (AppWidgetProviderInfo) -> Unit,
+    /** When set, the picker adds to a widget stack and lists only widgets that fit its size. */
+    stackFit: WidgetStackFit? = null,
 ) {
     val context = LocalContext.current
     val packageManager = context.packageManager
-    var query by rememberSaveable { mutableStateOf("") }
-    val apps by produceState<List<WidgetPickerApp>?>(initialValue = null, appWidgetManager, packageManager) {
+    val density = LocalDensity.current
+    val appIconSizePx = with(density) { DesignTokens.Spacing40.roundToPx() }
+    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val apps by produceState<List<WidgetPickerApp>?>(initialValue = null, appWidgetManager, packageManager, stackFit) {
         value =
-            withContext(Dispatchers.Default) {
+            withContext(Dispatchers.IO) {
                 appWidgetManager.installedProviders
+                    .filter { provider -> stackFit == null || stackFit.fits(provider, density) }
                     .groupBy { it.provider.packageName to UserHandleUtils.getIdentifier(it.profile) }
                     .map { (appKey, providers) ->
                         val (packageName, profileId) = appKey
@@ -131,166 +196,125 @@ internal fun WidgetPickerSheet(
                                     ?.let { icon ->
                                         runCatching { packageManager.getUserBadgedIcon(icon, profile) }
                                             .getOrDefault(icon)
-                                    },
+                                    }
+                                    // Kept as a bitmap at its drawn size, not the full drawable.
+                                    ?.let { icon -> rasterize(icon, appIconSizePx, appIconSizePx) },
                             widgets =
-                                providers.sortedBy {
-                                    it.loadLabel(packageManager).orEmpty().lowercase()
-                                },
+                                providers
+                                    .map { provider ->
+                                        WidgetPickerProvider(
+                                            info = provider,
+                                            label =
+                                                runCatching { provider.loadLabel(packageManager) }
+                                                    .getOrNull()
+                                                    .orEmpty(),
+                                        )
+                                    }.sortedBy { it.label.lowercase() },
                         )
                     }
                     .sortedBy { it.appLabel.lowercase() }
             }
     }
-    val filteredApps =
-        remember(apps, query) {
-            val loadedApps = apps.orEmpty()
-            val normalizedQuery = query.trim().lowercase()
-            if (normalizedQuery.isBlank()) {
-                loadedApps
-            } else {
-                loadedApps.filter { app -> app.appLabel.lowercase().contains(normalizedQuery) }
-            }
-        }
+    val search = remember(apps, query.text) { filterWidgetPickerApps(apps.orEmpty(), query.text) }
+    val filteredApps = search.apps
     var expandedApps by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val blockSheetDragFromListScroll =
-        remember {
-            object : NestedScrollConnection {
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset = if (available.y < 0f) available else Offset.Zero
-
-                override suspend fun onPostFling(
-                    consumed: Velocity,
-                    available: Velocity,
-                ): Velocity = if (available.y < 0f) available else Velocity.Zero
-            }
-        }
-
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f)),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = onDismiss),
-        )
-
-        Surface(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
-            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            color = AppColors.getDialogContainerColor(),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(WidgetPickerHeight)
-                        .padding(top = DesignTokens.SpacingMedium)
-                        .padding(horizontal = DesignTokens.ContentHorizontalPadding)
-                        .padding(bottom = DesignTokens.SpacingLarge),
-                verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .size(width = 32.dp, height = 4.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                shape = CircleShape,
-                            ),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+    val previewCache = remember { WidgetPickerPreviewCache() }
+    DisposableEffect(previewCache) { onDispose { previewCache.clear() } }
+    AppPickerDrawer(
+        title = stringResource(if (stackFit != null) R.string.widget_add_to_stack else R.string.widgets_picker_title),
+        onDismiss = onDismiss,
+        search = AppPickerDrawerSearch(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.common_search),
+        ),
+        header =
+            if (stackFit != null) {
+                {
                     Text(
-                        text = stringResource(R.string.widgets_picker_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
+                        text = stringResource(R.string.widget_stack_picker_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            imageVector = MaterialSymbols.Close,
-                            contentDescription = stringResource(R.string.common_close),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-                if (apps == null) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 280.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.widgets_picker_loading),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            } else {
+                null
+            },
+    ) {
+        if (apps == null) {
+            WidgetPickerLoading()
+        } else {
+            // An app's widgets are their own lazy items, so expanding an app with hundreds of
+            // widgets only composes (and loads previews for) the rows on screen.
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                if (showQuickNote) {
+                    item(key = "quick_note", contentType = "quick_note") { QuickNotePickerRow(onClick = onAddQuickNote) }
+                }
+                filteredApps.forEachIndexed { appIndex, app ->
+                    // Apps found by a widget name open on their matches; a tap still collapses them.
+                    val isExpanded = (app.key in expandedApps) != (app.key in search.widgetMatchKeys)
+                    item(key = "app:${app.key}", contentType = "app") {
+                        WidgetPickerAppHeader(
+                            app = app,
+                            isExpanded = isExpanded,
+                            onToggleExpanded = {
+                                expandedApps = if (app.key in expandedApps) expandedApps - app.key else expandedApps + app.key
+                            },
+                            modifier =
+                                Modifier
+                                    .animateItem()
+                                    .padding(top = if (appIndex > 0 || showQuickNote) DesignTokens.SpacingMedium else 0.dp),
                         )
                     }
-                } else {
-                    WidgetPickerSearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    LazyColumn(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .nestedScroll(blockSheetDragFromListScroll),
-                        verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
-                    ) {
-                        if (showQuickNote) {
-                            item(key = "quick_note") {
-                                QuickNotePickerRow(onClick = onAddQuickNote)
-                            }
-                        }
-                        items(filteredApps, key = { it.key }) { app ->
-                            WidgetPickerAppGroup(
-                                app = app,
-                                isExpanded = expandedApps.contains(app.key),
-                                onToggleExpanded = {
-                                    expandedApps =
-                                        if (expandedApps.contains(app.key)) {
-                                            expandedApps - app.key
-                                        } else {
-                                            expandedApps + app.key
-                                        }
-                                },
-                                packageManager = packageManager,
-                                onSelectWidget = onSelectWidget,
-                            )
-                        }
-                        if (filteredApps.isEmpty()) {
-                            item {
-                                Text(
-                                    text = stringResource(R.string.widgets_picker_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(DesignTokens.SpacingLarge),
+                    if (isExpanded) {
+                        itemsIndexed(
+                            app.widgets,
+                            key = { _, widget -> "widget:${app.key}:${widget.info.provider.flattenToShortString()}" },
+                            contentType = { _, _ -> "widget" },
+                        ) { index, widget ->
+                            SegmentedTile(
+                                index = index + 1,
+                                count = app.widgets.size + 1,
+                                onClick = { onSelectWidget(widget.info) },
+                                containerColor = widgetPickerTileColor(),
+                                modifier = Modifier.animateItem().padding(top = DesignTokens.SegmentedListGap),
+                            ) {
+                                WidgetPickerRow(
+                                    pickerProvider = widget,
+                                    previewCache = previewCache,
+                                    onClick = { onSelectWidget(widget.info) },
                                 )
                             }
                         }
                     }
                 }
+                if (filteredApps.isEmpty() && !showQuickNote) {
+                    item {
+                        AppPickerDrawerMessage(
+                            text =
+                                stringResource(
+                                    if (stackFit != null && query.text.isBlank()) {
+                                        R.string.widget_stack_picker_empty
+                                    } else {
+                                        R.string.widgets_picker_empty
+                                    },
+                                ),
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/** Fills the drawer's list area so the indicator sits in its center. */
+@Composable
+private fun WidgetPickerLoading() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        AppLoadingIndicator()
     }
 }
 
@@ -299,197 +323,111 @@ private fun QuickNotePickerRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = DesignTokens.ExtraLargeCardShape,
-        color = AppColors.getSettingsCardContainerColor(),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onClick)
-                    .padding(DesignTokens.SpacingLarge),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.EditNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(DesignTokens.LargeIconSize),
-            )
-            Text(
-                text = stringResource(R.string.notes_quick_note_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
-@Composable
-private fun WidgetPickerSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
+    SegmentedTile(
+        index = 0,
+        count = 1,
         modifier = modifier,
-        shape = DesignTokens.ShapeXXLarge,
-        color = AppColors.getSettingsCardContainerColor(),
+        onClick = onClick,
+        containerColor = widgetPickerTileColor(),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = DesignTokens.SpacingLarge,
-                        vertical = DesignTokens.SpacingMedium,
-                    ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                textStyle =
-                    MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                decorationBox = { inner ->
-                    if (query.isBlank()) {
-                        Text(
-                            text = stringResource(R.string.common_search),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    inner()
-                },
-            )
-        }
+        SegmentedTileRow(
+            title = stringResource(R.string.notes_quick_note_title),
+            leading = { TonalIconBadge(icon = MaterialSymbols.EditNote) },
+            trailing = {
+                Icon(imageVector = MaterialSymbols.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            },
+        )
     }
 }
 
 @Composable
-private fun WidgetPickerAppGroup(
+private fun WidgetPickerAppHeader(
     app: WidgetPickerApp,
     isExpanded: Boolean,
     onToggleExpanded: () -> Unit,
-    packageManager: PackageManager,
-    onSelectWidget: (AppWidgetProviderInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(WIDGET_PICKER_EXPAND_DURATION_MS),
+        animationSpec = AppMotion.defaultSpatial(),
         label = "widgetPickerChevronRotation",
     )
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = DesignTokens.ExtraLargeCardShape,
-        color = AppColors.getSettingsCardContainerColor(),
+    SegmentedTile(
+        index = 0,
+        count = if (isExpanded) app.widgets.size + 1 else 1,
+        onClick = onToggleExpanded,
+        containerColor = widgetPickerTileColor(),
+        modifier = modifier,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onToggleExpanded)
-                        .padding(DesignTokens.SpacingLarge),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
-            ) {
-                DrawableImage(
-                    drawable = app.icon,
+        SegmentedTileRow(
+            title = app.appLabel,
+            description = stringResource(R.string.widgets_picker_widget_count, app.widgets.size),
+            leading = {
+                BitmapImage(
+                    bitmap = app.icon,
                     contentDescription = null,
-                    modifier =
-                        Modifier
-                            .size(DesignTokens.LargeIconSize)
-                            .clip(CircleShape),
+                    modifier = Modifier.size(DesignTokens.Spacing40).clip(AppShapes.full),
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = app.appLabel,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.widgets_picker_widget_count,
-                                app.widgets.size,
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            },
+            trailing = {
                 Icon(
                     imageVector = MaterialSymbols.ExpandMore,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.rotate(chevronRotation),
                 )
-            }
-
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter =
-                    expandVertically(animationSpec = tween(WIDGET_PICKER_EXPAND_DURATION_MS)) +
-                        fadeIn(animationSpec = tween(WIDGET_PICKER_EXPAND_DURATION_MS)),
-                exit =
-                    shrinkVertically(animationSpec = tween(WIDGET_PICKER_EXPAND_DURATION_MS)) +
-                        fadeOut(animationSpec = tween(WIDGET_PICKER_EXPAND_DURATION_MS)),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    app.widgets.forEachIndexed { index, provider ->
-                        if (index > 0) {
-                            HorizontalDivider(color = AppColors.SettingsDivider)
-                        }
-                        WidgetPickerRow(
-                            provider = provider,
-                            packageManager = packageManager,
-                            onClick = { onSelectWidget(provider) },
-                        )
-                    }
-                }
-            }
-        }
+            },
+        )
     }
 }
 
 @Composable
 private fun WidgetPickerRow(
-    provider: AppWidgetProviderInfo,
-    packageManager: PackageManager,
+    pickerProvider: WidgetPickerProvider,
+    previewCache: WidgetPickerPreviewCache,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val provider = pickerProvider.info
     val context = LocalContext.current
     val density = LocalDensity.current
     val densityDpi = context.resources.displayMetrics.densityDpi
-    val previewImage = remember(provider) {
-        runCatching { provider.loadPreviewImage(context, densityDpi) }.getOrNull()
-            ?: runCatching { provider.loadPreviewImage(context, android.util.DisplayMetrics.DENSITY_DEVICE_STABLE) }
-                .getOrNull()
-            ?: runCatching { provider.loadPreviewImage(context, android.util.DisplayMetrics.DENSITY_DEFAULT) }
-                .getOrNull()
+    // Previews are decoded and scaled to the stage off the main thread; the stage keeps its fixed
+    // height while one loads, so rows do not shift.
+    val stageWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val stageHeightPx = with(density) { WidgetPickerStageHeight.roundToPx() }
+    val iconSizePx = with(density) { WidgetPickerIconSize.roundToPx() }
+    val previewKey =
+        remember(provider, stageWidthPx, stageHeightPx, iconSizePx) {
+            "${provider.provider.flattenToShortString()}:${UserHandleUtils.getIdentifier(provider.profile)}:" +
+                "$stageWidthPx:$stageHeightPx:$iconSizePx"
+        }
+    val preview by produceState(previewCache.get(previewKey), previewKey) {
+        if (value != null) return@produceState
+        value =
+            withContext(Dispatchers.IO) {
+                val previewImage =
+                    runCatching { provider.loadPreviewImage(context, densityDpi) }.getOrNull()
+                        ?: runCatching {
+                            provider.loadPreviewImage(context, android.util.DisplayMetrics.DENSITY_DEVICE_STABLE)
+                        }.getOrNull()
+                        ?: runCatching {
+                            provider.loadPreviewImage(context, android.util.DisplayMetrics.DENSITY_DEFAULT)
+                        }.getOrNull()
+                WidgetPickerPreview(
+                    image = previewImage?.let { rasterize(it, stageWidthPx, stageHeightPx) },
+                    icon =
+                        runCatching { provider.loadIcon(context, densityDpi) }
+                            .getOrNull()
+                            ?.let { rasterize(it, iconSizePx, iconSizePx) },
+                ).also { previewCache.put(previewKey, it) }
+            }
     }
     val previewLayoutRes = remember(provider) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) provider.previewLayout else 0
     }
-    val widgetIcon = remember(provider) {
-        runCatching { provider.loadIcon(context, densityDpi) }.getOrNull()
-    }
+    val previewImage = preview?.image
+    val widgetIcon = preview?.icon
     val minWidth = with(density) { provider.minWidth.toDp() }
     val minHeight = with(density) { provider.minHeight.toDp() }
     val initialGridSize =
@@ -512,78 +450,78 @@ private fun WidgetPickerRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(DesignTokens.SpacingLarge),
+                .padding(DesignTokens.SpacingSmall),
         verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 92.dp),
-            shape = DesignTokens.ShapeMedium,
-            color = Color.Transparent,
+        Box(
+            modifier = Modifier.fillMaxWidth().height(WidgetPickerStageHeight),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                when {
-                    previewImage != null -> {
-                        DrawableImage(
-                            drawable = previewImage,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().padding(DesignTokens.SpacingSmall),
-                        )
-                    }
-                    previewLayoutRes != 0 -> {
-                        WidgetRemoteViewsPreview(
-                            packageName = provider.provider.packageName,
-                            layoutRes = previewLayoutRes,
-                            fallbackIcon = widgetIcon,
-                            modifier = Modifier.fillMaxSize().padding(DesignTokens.SpacingSmall),
-                        )
-                    }
-                    widgetIcon != null -> {
-                        DrawableImage(
-                            drawable = widgetIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(56.dp),
-                        )
-                    }
-                    else -> {
-                        Text(
-                            text = stringResource(R.string.widgets_picker_preview_unavailable),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(DesignTokens.SpacingSmall),
-                        )
-                    }
+            when {
+                preview == null -> Unit
+                previewImage != null -> {
+                    BitmapImage(
+                        bitmap = previewImage,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().padding(DesignTokens.SpacingLarge),
+                    )
+                }
+                previewLayoutRes != 0 -> {
+                    WidgetRemoteViewsPreview(
+                        packageName = provider.provider.packageName,
+                        layoutRes = previewLayoutRes,
+                        fallbackIcon = widgetIcon,
+                        modifier = Modifier.fillMaxSize().padding(DesignTokens.SpacingLarge),
+                    )
+                }
+                widgetIcon != null -> {
+                    BitmapImage(
+                        bitmap = widgetIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(WidgetPickerIconSize),
+                    )
+                }
+                else -> {
+                    Text(
+                        text = stringResource(R.string.widgets_picker_preview_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(DesignTokens.SpacingSmall),
+                    )
                 }
             }
         }
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = provider.loadLabel(packageManager).orEmpty(),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-            Text(
-                text =
-                    stringResource(
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = DesignTokens.SpacingSmall, bottom = DesignTokens.SpacingXSmall),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingMedium),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingXSmall),
+            ) {
+                Text(
+                    text = pickerProvider.label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(
                         R.string.widgets_picker_widget_grid_size,
                         initialGridSize.first,
                         initialGridSize.second,
                     ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                AssistChip(
-                    onClick = onClick,
-                    label = { Text(stringResource(R.string.common_action_add)) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            AppButton(onClick = onClick, icon = MaterialSymbols.Add) {
+                Text(text = stringResource(R.string.common_action_add))
             }
         }
     }
@@ -593,7 +531,7 @@ private fun WidgetPickerRow(
 private fun WidgetRemoteViewsPreview(
     packageName: String,
     layoutRes: Int,
-    fallbackIcon: Drawable?,
+    fallbackIcon: ImageBitmap?,
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
@@ -622,7 +560,7 @@ private fun WidgetRemoteViewsPreview(
             } else if (fallbackIcon != null) {
                 val iconView =
                     ImageView(ctx).apply {
-                        setImageDrawable(fallbackIcon)
+                        setImageBitmap(fallbackIcon.asAndroidBitmap())
                         scaleType = ImageView.ScaleType.FIT_CENTER
                     }
                 container.addView(
@@ -639,53 +577,50 @@ private fun WidgetRemoteViewsPreview(
 }
 
 @Composable
-private fun DrawableImage(
-    drawable: Drawable?,
+private fun BitmapImage(
+    bitmap: ImageBitmap?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
 ) {
-    if (drawable == null) {
-        Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-        )
-        return
-    }
-    val bitmap =
-        remember(drawable) {
-            val sourceWidth =
-                drawable.intrinsicWidth
-                    .takeIf { it > 0 }
-                    ?: WIDGET_PREVIEW_FALLBACK_SIZE_PX
-            val sourceHeight =
-                drawable.intrinsicHeight
-                    .takeIf { it > 0 }
-                    ?: WIDGET_PREVIEW_FALLBACK_SIZE_PX
-            val scale =
-                minOf(
-                    1f,
-                    MAX_WIDGET_PREVIEW_DIMENSION_PX.toFloat() / sourceWidth,
-                    MAX_WIDGET_PREVIEW_DIMENSION_PX.toFloat() / sourceHeight,
-                    kotlin.math.sqrt(
-                        MAX_WIDGET_PREVIEW_PIXELS.toFloat() /
-                            (sourceWidth.toFloat() * sourceHeight.toFloat()),
-                    ).coerceAtMost(1f),
-                )
-            val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
-            val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
-            runCatching {
-                drawable.toBitmap(width = width, height = height).asImageBitmap()
-            }.getOrNull()
-        }
     if (bitmap == null) {
         Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier = modifier.background(AppColors.AccentTintFaint),
         )
     } else {
+        val painter = remember(bitmap) { BitmapPainter(bitmap) }
         Image(
-            painter = BitmapPainter(bitmap),
+            painter = painter,
             contentDescription = contentDescription,
             modifier = modifier,
             contentScale = ContentScale.Fit,
         )
     }
+}
+
+/**
+ * Draws [drawable] into a bitmap no larger than it is shown ([maxWidthPx] by [maxHeightPx]), and
+ * never past the overall preview limits, so the picker holds pixels it draws rather than full-size
+ * previews. Returns null if the drawable cannot be drawn.
+ */
+internal fun rasterize(
+    drawable: Drawable,
+    maxWidthPx: Int,
+    maxHeightPx: Int,
+): ImageBitmap? {
+    val sourceWidth = drawable.intrinsicWidth.takeIf { it > 0 } ?: WIDGET_PREVIEW_FALLBACK_SIZE_PX
+    val sourceHeight = drawable.intrinsicHeight.takeIf { it > 0 } ?: WIDGET_PREVIEW_FALLBACK_SIZE_PX
+    val maxWidth = maxWidthPx.coerceIn(1, MAX_WIDGET_PREVIEW_DIMENSION_PX).toFloat()
+    val maxHeight = maxHeightPx.coerceIn(1, MAX_WIDGET_PREVIEW_DIMENSION_PX).toFloat()
+    val scale =
+        minOf(
+            1f,
+            maxWidth / sourceWidth,
+            maxHeight / sourceHeight,
+            kotlin.math.sqrt(
+                MAX_WIDGET_PREVIEW_PIXELS.toFloat() / (sourceWidth.toFloat() * sourceHeight.toFloat()),
+            ).coerceAtMost(1f),
+        )
+    val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+    val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+    return runCatching { drawable.toBitmap(width = width, height = height).asImageBitmap() }.getOrNull()
 }

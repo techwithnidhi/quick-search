@@ -13,7 +13,7 @@ import com.tk.quicksearch.search.data.ContactRepository
 import com.tk.quicksearch.search.data.FileSearchRepository
 import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.search.apps.invalidateAppIconCache
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +32,6 @@ internal class SearchStaticDataDelegate(
     private val calendarRepository: CalendarRepository,
     private val handlersProvider: () -> SearchHandlerContainer,
     private val resultsStateProvider: () -> SearchResultsState,
-    private val isAppShortcutsLoadInFlight: AtomicBoolean,
     private val hasCalendarPermission: () -> Boolean,
     private val updateUiState: ((SearchUiState) -> SearchUiState) -> Unit,
     private val updateResultsState: ((SearchResultsState) -> SearchResultsState) -> Unit,
@@ -69,44 +68,57 @@ internal class SearchStaticDataDelegate(
         }
     }
 
+    private val appShortcutsLoadLock = Any()
+    private var appShortcutsLoadJob: Job? = null
+
+    private fun appShortcutsLoad(): Job =
+        synchronized(appShortcutsLoadLock) {
+            appShortcutsLoadJob?.takeUnless { it.isCompleted } ?: scope.launch(
+                Dispatchers.IO,
+                start = CoroutineStart.LAZY,
+            ) {
+                val loadedCached = appShortcutSearchHandler.loadCachedShortcutsOnly()
+                if (loadedCached) {
+                    refreshAppShortcutsStateFromBackground()
+                    StartupTrace.mark("QS.Home.ShortcutsCacheAvailable")
+                }
+
+                val loadedFresh = appShortcutSearchHandler.refreshShortcutsFromSystem()
+                if (loadedFresh || !loadedCached) {
+                    refreshAppShortcutsStateFromBackground()
+                }
+                StartupTrace.mark("QS.Startup.ShortcutsRefreshComplete")
+            }.also { appShortcutsLoadJob = it }
+        }.also { it.start() }
+
     fun loadAppShortcuts() {
-        if (!isAppShortcutsLoadInFlight.compareAndSet(false, true)) return
-        scope.launch(Dispatchers.IO) {
-            loadAppShortcutsNow()
-        }
+        appShortcutsLoad()
+    }
+
+    /**
+     * A shortcut trigger outlives its shortcut, e.g. a dynamic shortcut that is only listed while
+     * Quick Search is the default launcher. Toasts when [matches] hits such a trigger; waits for the
+     * system refresh so a shortcut that is still loading isn't reported missing.
+     */
+    fun showUnavailableShortcutTrigger(
+        matches: (com.tk.quicksearch.search.data.preferences.ResultTrigger) -> Boolean,
+    ): Boolean {
+        val availableKeys = appShortcutSearchHandler.refreshedShortcutKeysOrNull() ?: return false
+        val hasMatch =
+            userPreferences.getAllAppShortcutTriggers().any { (key, trigger) ->
+                key !in availableKeys && matches(trigger)
+            }
+        if (hasMatch) showToastRes(R.string.error_shortcut_unavailable)
+        return hasMatch
     }
 
     suspend fun loadAppShortcutsForStartup() {
-        if (!isAppShortcutsLoadInFlight.compareAndSet(false, true)) return
-        loadAppShortcutsNow()
-    }
-
-    private suspend fun loadAppShortcutsNow() {
-        try {
-            val loadedCached = appShortcutSearchHandler.loadCachedShortcutsOnly()
-            if (loadedCached) {
-                withContext(Dispatchers.Main) { refreshAppShortcutsState() }
-                StartupTrace.mark("QS.Home.ShortcutsCacheAvailable")
-            }
-
-            val loadedFresh = appShortcutSearchHandler.refreshShortcutsFromSystem()
-            if (loadedFresh || !loadedCached) {
-                withContext(Dispatchers.Main) { refreshAppShortcutsState() }
-            }
-            StartupTrace.mark("QS.Startup.ShortcutsRefreshComplete")
-        } finally {
-            isAppShortcutsLoadInFlight.set(false)
-        }
+        appShortcutsLoad().join()
     }
 
     /** Refreshes shortcuts from the system and suspends until the fresh result is in UI state. */
     suspend fun refreshAppShortcutsAndAwait() {
-        if (isAppShortcutsLoadInFlight.compareAndSet(false, true)) {
-            // Run in the ViewModel scope so leaving the screen doesn't cancel the refresh.
-            scope.launch(Dispatchers.IO) { loadAppShortcutsNow() }.join()
-        } else {
-            while (isAppShortcutsLoadInFlight.get()) delay(APP_SHORTCUTS_LOAD_POLL_MS)
-        }
+        appShortcutsLoad().join()
     }
 
     fun refreshSettingsState(updateResults: Boolean = true) {
@@ -127,50 +139,61 @@ internal class SearchStaticDataDelegate(
         }
     }
 
-    private fun applyAppShortcutIconOverrides(
-        shortcuts: List<StaticShortcut>,
-        overrides: Map<String, String>,
-    ): List<StaticShortcut> {
-        if (overrides.isEmpty()) return shortcuts
-        return shortcuts.map { shortcut ->
-            val key = shortcutKey(shortcut)
-            val overrideIcon = overrides[key] ?: return@map shortcut
-            if (isUserCreatedShortcut(shortcut)) shortcut else shortcut.copy(iconBase64 = overrideIcon)
-        }
-    }
+    private class AppShortcutsStateSnapshot(
+        val query: String,
+        val updateResults: Boolean,
+        val disabledIds: Set<String>,
+        val all: List<StaticShortcut>,
+        val pinned: List<StaticShortcut>,
+        val excluded: List<StaticShortcut>,
+        val results: List<StaticShortcut>,
+    )
 
-    fun refreshAppShortcutsState(updateResults: Boolean = true) {
+    /** Safe off the main thread; the handler already applies icon overrides to every list. */
+    private fun computeAppShortcutsState(updateResults: Boolean): AppShortcutsStateSnapshot {
         val query = if (updateResults) resultsStateProvider().query else ""
-        val disabledShortcutIds = userPreferences.getDisabledAppShortcutIds()
-        val iconOverrides = userPreferences.getAllAppShortcutIconOverrides()
         val currentState =
             appShortcutSearchHandler.getShortcutsState(
                 query = query,
                 isSectionEnabled = SearchSection.APP_SHORTCUTS !in sectionManager.disabledSections,
             )
+        return AppShortcutsStateSnapshot(
+            query = query,
+            updateResults = updateResults,
+            disabledIds = userPreferences.getDisabledAppShortcutIds(),
+            all = appShortcutSearchHandler.getAvailableShortcuts(),
+            pinned = currentState.pinned,
+            excluded = currentState.excluded,
+            results = currentState.results,
+        )
+    }
 
-        val pinned = applyAppShortcutIconOverrides(currentState.pinned, iconOverrides)
-        val excluded = applyAppShortcutIconOverrides(currentState.excluded, iconOverrides)
-        val allShortcuts =
-            applyAppShortcutIconOverrides(
-                appShortcutSearchHandler.getAvailableShortcuts(),
-                iconOverrides,
-            )
-
+    private fun publishAppShortcutsState(snapshot: AppShortcutsStateSnapshot) {
+        // A snapshot computed in the background may be for a query the user has since changed;
+        // keep the newer results in that case.
+        val updateResults =
+            snapshot.updateResults && snapshot.query == resultsStateProvider().query
+        // A query typed before the shortcuts loaded missed them; let later keystrokes search them.
+        secondarySearchOrchestrator.forgetNoResults(SearchSection.APP_SHORTCUTS)
         updateUiState { state ->
             state.copy(
-                allAppShortcuts = allShortcuts,
-                disabledAppShortcutIds = disabledShortcutIds,
-                pinnedAppShortcuts = pinned,
-                excludedAppShortcuts = excluded,
-                appShortcutResults =
-                    if (updateResults) {
-                        applyAppShortcutIconOverrides(currentState.results, iconOverrides)
-                    } else {
-                        state.appShortcutResults
-                    },
+                allAppShortcuts = snapshot.all,
+                disabledAppShortcutIds = snapshot.disabledIds,
+                pinnedAppShortcuts = snapshot.pinned,
+                excludedAppShortcuts = snapshot.excluded,
+                appShortcutResults = if (updateResults) snapshot.results else state.appShortcutResults,
             )
         }
+    }
+
+    fun refreshAppShortcutsState(updateResults: Boolean = true) {
+        publishAppShortcutsState(computeAppShortcutsState(updateResults))
+    }
+
+    /** Builds the shortcut state on the calling (background) thread and publishes it on Main. */
+    private suspend fun refreshAppShortcutsStateFromBackground() {
+        val snapshot = computeAppShortcutsState(updateResults = true)
+        withContext(Dispatchers.Main) { publishAppShortcutsState(snapshot) }
     }
 
     fun refreshUsageAccess() {
@@ -246,7 +269,7 @@ internal class SearchStaticDataDelegate(
         val pinned =
             calendarRepository.getEventsByIds(pinnedIds)
                 .sortedByPinnedOrder(userPreferences.getPinnedCalendarEventOrder()) { it.eventId }
-        val excluded = calendarRepository.getEventsByIds(excludedIds)
+        val excluded = if (pinningHandler.excludedItemsRequested) calendarRepository.getEventsByIds(excludedIds) else null
         val todayEvents = if (userPreferences.getShowTodayEvents()) userPreferences.getTodayGlanceEvents(calendarRepository) else null
         val today = todayEvents?.visible.orEmpty()
         scheduleTodayEventsReload(todayEvents?.nextVisibleAtMillis)
@@ -254,11 +277,30 @@ internal class SearchStaticDataDelegate(
         updateResultsState {
             it.copy(
                 pinnedCalendarEvents = pinned,
-                excludedCalendarEvents = excluded,
+                excludedCalendarEvents = excluded ?: it.excludedCalendarEvents,
                 todayCalendarEvents = today,
             )
         }
         StartupTrace.mark("QS.Home.CalendarAvailable")
+    }
+
+    /**
+     * Excluded contacts, files and events appear only in Settings, so they load when it opens
+     * instead of at startup. [onlyIfNotLoaded] skips the reload once they have been loaded.
+     */
+    fun loadExcludedItemsForSettings(onlyIfNotLoaded: Boolean) {
+        if (onlyIfNotLoaded && pinningHandler.excludedItemsRequested) return
+        pinningHandler.excludedItemsRequested = true
+        pinningHandler.loadExcludedContactsAndFiles()
+        scope.launch(Dispatchers.IO) {
+            val excluded =
+                if (hasCalendarPermission()) {
+                    calendarRepository.getEventsByIds(userPreferences.getExcludedCalendarEventIds())
+                } else {
+                    emptyList()
+                }
+            updateResultsState { it.copy(excludedCalendarEvents = excluded) }
+        }
     }
 
     /** Reloads when an all-day event reaches its morning start. */
@@ -529,7 +571,8 @@ internal class SearchStaticDataDelegate(
         calendarManager.clearAllExcludedItems()
         appShortcutManager.clearAllExcludedShortcuts()
         pinningHandler.loadExcludedContactsAndFiles()
-        loadPinnedAndExcludedCalendarEvents()
+        // Reloading queries the calendar provider; keep it off the settings screen's main thread.
+        scope.launch(Dispatchers.IO) { loadPinnedAndExcludedCalendarEvents() }
         refreshSettingsState(updateResults = false)
         refreshAppShortcutsState(updateResults = false)
     }
@@ -543,5 +586,3 @@ private fun <T, K> List<T>.sortedByPinnedOrder(
     val orderIndex = order.withIndex().associate { it.value to it.index }
     return sortedBy { orderIndex[keySelector(it)] ?: Int.MAX_VALUE }
 }
-
-private const val APP_SHORTCUTS_LOAD_POLL_MS = 50L

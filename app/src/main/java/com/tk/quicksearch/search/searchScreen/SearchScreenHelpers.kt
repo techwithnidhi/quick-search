@@ -1,9 +1,12 @@
 package com.tk.quicksearch.search.searchScreen
 
+import com.tk.quicksearch.searchEngines.AliasValidator.splitAliasCodes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
 import com.tk.quicksearch.search.appSettings.AppSettingResult
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
 import com.tk.quicksearch.search.core.*
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
@@ -24,7 +27,7 @@ import com.tk.quicksearch.searchEngines.getId
 import com.tk.quicksearch.search.searchScreen.dialogs.NicknameDialogState
 import com.tk.quicksearch.search.searchScreen.dialogs.TriggerDialogState
 import com.tk.quicksearch.search.searchScreen.searchScreenLayout.SectionRenderingState
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
+import com.tk.quicksearch.shared.util.isLikelyWebUrl
 import java.util.Locale
 
 sealed interface PredictedSubmitTarget {
@@ -96,12 +99,7 @@ internal fun resolvePredictedSubmitTarget(
         return PredictedSubmitTarget.Calendar(firstCalendarEvent.eventId)
     }
 
-    val firstNote =
-        if (FeatureFlags.isSearchSectionEnabled(SearchSection.NOTES)) {
-            renderingState.noteResults.firstOrNull()
-        } else {
-            null
-        }
+    val firstNote = renderingState.noteResults.firstOrNull()
     if (firstNote != null) {
         return PredictedSubmitTarget.Note(firstNote.noteId)
     }
@@ -151,7 +149,7 @@ private fun AppsSectionParams.activeHomeSuggestionTab(): AppSuggestionTabType? {
                 add(AppSuggestionTabType.NEW_UPDATED)
             }
             val hasPinnedGridItems =
-                pinnedApps.isNotEmpty() || pinnedGridAppShortcuts.isNotEmpty() || appFolders.isNotEmpty()
+                pinnedApps.isNotEmpty() || pinnedGridAppShortcuts.isNotEmpty() || appFolders.any { !it.inWidgetsPanel }
             if (hasPinnedGridItems && AppSuggestionTabType.PINNED in enabledSuggestionTabs) {
                 add(AppSuggestionTabType.PINNED)
             }
@@ -181,10 +179,7 @@ internal fun detectSuffixSearchTargetAlias(
         val targetId = target.getId()
         if (shortcutEnabled[targetId] != true) return@forEach
 
-        val aliasCode = shortcutCodes[targetId].orEmpty().trim()
-        if (aliasCode.isEmpty()) return@forEach
-
-        aliases[aliasCode.lowercase(Locale.getDefault())] = target
+        splitAliasCodes(shortcutCodes[targetId].orEmpty()).forEach { aliases[it] = target }
     }
     if (aliases.isEmpty()) return null
 
@@ -282,6 +277,8 @@ data class AppShortcutsSectionParams(
     val onEditShortcutIcon: (StaticShortcut) -> Unit,
     val getShortcutNickname: (String) -> String?,
     val getShortcutTrigger: (String) -> com.tk.quicksearch.search.data.preferences.ResultTrigger?,
+    /** Called with a trigger matcher when no loaded item matched; true when it handled the query. */
+    val onUnavailableShortcutTrigger: ((com.tk.quicksearch.search.data.preferences.ResultTrigger) -> Boolean) -> Boolean = { false },
     val showAllResults: Boolean,
     val showExpandControls: Boolean,
     val onExpandClick: () -> Unit,
@@ -306,6 +303,12 @@ data class ContactsSectionParams(
     val onContactMethodClick: (ContactInfo, com.tk.quicksearch.search.models.ContactMethod) -> Unit,
     val onTogglePin: (ContactInfo) -> Unit,
     val onMovePinned: (ContactInfo, Boolean) -> Unit = { _, _ -> },
+    /** Saves the order of the Home pinned contacts grid after a drag. */
+    val onReorderPinned: (List<ContactInfo>) -> Unit = {},
+    /** Shows Home pinned contacts as a grid of tiles instead of full rows. */
+    val compactPinnedGrid: Boolean = true,
+    /** Shows names under the tiles of the Home pinned contacts grid. */
+    val compactPinnedGridLabels: Boolean = true,
     val onExclude: (ContactInfo) -> Unit,
     val onNicknameClick: (ContactInfo) -> Unit,
     val onTriggerClick: (ContactInfo) -> Unit,
@@ -341,6 +344,8 @@ data class ContactsSectionParams(
 data class AppsSectionParams(
     val apps: List<AppInfo>,
     val allApps: List<AppInfo>,
+    /** Every app for the All Apps drawer: hidden ones too, plus non-launchable ones when enabled. */
+    val allAppsDrawerApps: List<AppInfo>,
     val pinnedAndRecentApps: List<AppInfo>,
     val pinnedApps: List<AppInfo>,
     val newOrUpdatedApps: List<AppInfo>,
@@ -384,6 +389,7 @@ data class AppsSectionParams(
     val suppressTopResultIndicator: Boolean = false,
     val showWallpaperBackground: Boolean = false,
     val notificationDotsEnabled: Boolean = false,
+    val notificationCountsEnabled: Boolean = false,
     val showUpdateCard: Boolean = false,
     val isUpdateReadyToInstall: Boolean = false,
     val onUpdateClick: () -> Unit = {},
@@ -473,10 +479,11 @@ data class RemindersSectionParams(
  * True when every character could belong to a calculator expression: digits, whitespace, or one of
  * the operators the number keyboard offers. Deliberately stricter than "contains no letters" so
  * punctuation that only shows up in non-arithmetic queries (a time's colon, a URL's slash-slash)
- * does not offer the number keyboard.
+ * does not offer the number keyboard. The query must contain a digit, so symbols alone such as a
+ * lone comma do not offer it either.
  */
 internal fun String.isCalculatorStyleQuery(): Boolean =
-        isNotEmpty() && all { it.isDigit() || it.isWhitespace() || it in CALCULATOR_QUERY_CHARS }
+        any { it.isDigit() } && all { it.isDigit() || it.isWhitespace() || it in CALCULATOR_QUERY_CHARS }
 
 internal const val CALCULATOR_QUERY_CHARS = "+-*/×÷()[].,%^"
 

@@ -1,5 +1,7 @@
 package com.tk.quicksearch.tools.dateCalculator
 
+import com.tk.quicksearch.shared.time.EnglishRelativeTimeStrings
+import com.tk.quicksearch.shared.time.RelativeTimeUnit
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -31,6 +33,11 @@ object DateCalculatorUtils {
     private val yearPattern = Regex("\\b(\\d{4})\\b")
     private val dayPattern = Regex("\\b(\\d{1,2})\\b")
 
+    private val dateUnitPattern = Regex("""(\d+)\s*(years?|months?|weeks?|days?)""")
+    private val absoluteTimePattern = Regex("""^(\d{1,2})(?::(\d{2}))?(\s*[ap]m|[ap])?$""")
+    private val relativeTimeUnitPattern = Regex("""(\d+)\s*(hours?|hrs?|h|minutes?|mins?|seconds?|secs?)""")
+    private val timeOffsetUnitPattern = Regex("""(\d+)\s*(hours?|hrs?|h|minutes?|mins?)""")
+
     /**
      * Parses a relative date expression and returns the resulting [LocalDate] relative to today.
      *
@@ -53,7 +60,7 @@ object DateCalculatorUtils {
             else -> lower
         }
 
-        val unitPattern = Regex("""(\d+)\s*(years?|months?|weeks?|days?)""")
+        val unitPattern = dateUnitPattern
         var years = 0
         var months = 0
         var weeks = 0
@@ -111,7 +118,7 @@ object DateCalculatorUtils {
 
             val baseDate = parseDateQuery(datePart) ?: continue
 
-            val unitPattern = Regex("""(\d+)\s*(years?|months?|weeks?|days?)""")
+            val unitPattern = dateUnitPattern
             var years = 0; var months = 0; var weeks = 0; var days = 0
             var remaining = unitsPart
             for (match in unitPattern.findAll(unitsPart)) {
@@ -158,13 +165,21 @@ object DateCalculatorUtils {
     fun diffLabel(date1: LocalDate, date2: LocalDate): String {
         val (start, end) = if (!date1.isAfter(date2)) date1 to date2 else date2 to date1
         val period = Period.between(start, end)
-        val parts = buildList {
-            if (period.years > 0) add("${period.years} ${if (period.years == 1) "year" else "years"}")
-            if (period.months > 0) add("${period.months} ${if (period.months == 1) "month" else "months"}")
-            if (period.days > 0) add("${period.days} ${if (period.days == 1) "day" else "days"}")
-        }
-        return if (parts.isEmpty()) "0 days" else parts.joinToString(" ")
+        return durationLabel(
+            period.years to RelativeTimeUnit.Year,
+            period.months to RelativeTimeUnit.Month,
+            period.days to RelativeTimeUnit.Day,
+        )
     }
+
+    /**
+     * An exact duration in the shared relative-time wording: every non-zero part, largest first
+     * ("1 year 2 months 3 days"), or zero of the last unit ("0 days") when all are zero.
+     */
+    private fun durationLabel(vararg parts: Pair<Int, RelativeTimeUnit>): String =
+        parts.filter { it.first > 0 }
+            .ifEmpty { listOf(0 to parts.last().second) }
+            .joinToString(" ") { (value, unit) -> EnglishRelativeTimeStrings.unit(value, unit) }
 
     // -------------------------------------------------------------------------
     // Time helpers
@@ -180,18 +195,18 @@ object DateCalculatorUtils {
      */
     fun parseTimeString(s: String): LocalTime? {
         val lower = s.trim().lowercase(Locale.US)
-        val match = Regex("""^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$""").matchEntire(lower) ?: return null
+        val match = absoluteTimePattern.matchEntire(lower) ?: return null
         var hour = match.groupValues[1].toIntOrNull() ?: return null
         val minute = match.groupValues[2].let { if (it.isEmpty()) 0 else it.toIntOrNull() ?: return null }
-        val ampm = match.groupValues[3].takeIf { it.isNotEmpty() }
+        val ampm = match.groupValues[3].trim().firstOrNull()
 
         // Require am/pm for bare-hour (no colon) to avoid matching plain integers
         if (match.groupValues[2].isEmpty() && ampm == null) return null
 
         if (ampm != null) {
             hour = when {
-                ampm == "am" && hour == 12 -> 0
-                ampm == "pm" && hour != 12 -> hour + 12
+                ampm == 'a' && hour == 12 -> 0
+                ampm == 'p' && hour != 12 -> hour + 12
                 else -> hour
             }
         }
@@ -229,15 +244,11 @@ object DateCalculatorUtils {
     }
 
     /** Formats an absolute minute count as "X hours Y minutes" with no prefix/suffix. */
-    private fun timeDurationLabel(absMinutes: Long): String {
-        val hours = absMinutes / 60
-        val mins = absMinutes % 60
-        val parts = buildList {
-            if (hours > 0) add("$hours ${if (hours == 1L) "hour" else "hours"}")
-            if (mins > 0) add("$mins ${if (mins == 1L) "minute" else "minutes"}")
-        }
-        return if (parts.isEmpty()) "0 minutes" else parts.joinToString(" ")
-    }
+    private fun timeDurationLabel(absMinutes: Long): String =
+        durationLabel(
+            (absMinutes / 60).toInt() to RelativeTimeUnit.Hour,
+            (absMinutes % 60).toInt() to RelativeTimeUnit.Minute,
+        )
 
     /**
      * Builds a human-readable relative time label from a signed minute offset.
@@ -270,7 +281,7 @@ object DateCalculatorUtils {
             else -> lower
         }
 
-        val unitPattern = Regex("""(\d+)\s*(hours?|hrs?|h|minutes?|mins?|seconds?|secs?)""")
+        val unitPattern = relativeTimeUnitPattern
         var hours = 0L
         var minutes = 0L
         var seconds = 0L
@@ -307,37 +318,40 @@ object DateCalculatorUtils {
     }
 
     /**
-     * Parses an absolute time reference like "5am", "5:00 AM", "14:30" and returns both
-     * the past occurrence and the next future occurrence as a pair (past, future).
+     * Parses an absolute time reference like "5am", "5:00 AM", "14:30" into a countdown to the
+     * next occurrence plus a note about the most recent past one, returned as (next, last).
      *
-     * e.g. "1pm" at 10:55 PM → past: "9 hours 55 minutes ago" / "today", future: "in 14 hours 5 minutes" / "tomorrow"
-     * e.g. "1pm" at  9:00 AM → past: "20 hours ago" / "yesterday", future: "in 4 hours" / "today"
+     * e.g. "10am" at 10:45 AM → next: "23h 15m" / "Next 10:00 AM · tomorrow",
+     *      last: "Last was 45 min ago"
      *
      * Returns null if the query is not a standalone time expression.
      */
     fun parseAbsoluteTimeQuery(query: String): Pair<TimeResult, TimeResult>? {
         val time = parseTimeString(query.trim()) ?: return null
-        val now = LocalDateTime.now(ZoneId.systemDefault())
-        val nowTime = now.toLocalTime()
+        val nowTime = LocalDateTime.now(ZoneId.systemDefault()).toLocalTime()
         // Signed diff: positive = time is still ahead today, negative = time already passed today
         val diffMinutes = java.time.Duration.between(nowTime, time).toMinutes()
+        val isNextToday = diffMinutes >= 0
+        val minutesUntil = if (isNextToday) diffMinutes else 24 * 60 + diffMinutes
+        val minutesSince = if (isNextToday) 24 * 60 - diffMinutes else -diffMinutes
+        val day = if (isNextToday) "today" else "tomorrow"
+        val next = TimeResult(
+            label = compactDurationLabel(minutesUntil, minuteSuffix = "m"),
+            contextLabel = "Next ${formatTime12Hr(time)} · $day",
+        )
+        val last = TimeResult(label = "Last was ${compactDurationLabel(minutesSince, minuteSuffix = " min")} ago")
+        return next to last
+    }
 
-        val past: TimeResult
-        val future: TimeResult
-        if (diffMinutes >= 0) {
-            // Time is still in the future today
-            val minutesUntil = diffMinutes
-            val minutesSince = 24 * 60 - diffMinutes
-            future = TimeResult(label = "${timeDurationLabel(minutesUntil)} later", contextLabel = "today", isAbsolute = false)
-            past = TimeResult(label = "${timeDurationLabel(minutesSince)} ago", contextLabel = "yesterday", isAbsolute = false)
-        } else {
-            // Time already passed today
-            val minutesSince = -diffMinutes
-            val minutesUntil = 24 * 60 - minutesSince
-            past = TimeResult(label = "${timeDurationLabel(minutesSince)} ago", contextLabel = "today", isAbsolute = false)
-            future = TimeResult(label = "${timeDurationLabel(minutesUntil)} later", contextLabel = "tomorrow", isAbsolute = false)
+    /** "23h 15m", "2h", or minutes alone ("45m" / "45 min") when under an hour. */
+    private fun compactDurationLabel(absMinutes: Long, minuteSuffix: String): String {
+        val hours = absMinutes / 60
+        val minutes = absMinutes % 60
+        return when {
+            hours == 0L -> "$minutes$minuteSuffix"
+            minutes == 0L -> "${hours}h"
+            else -> "${hours}h ${minutes}m"
         }
-        return past to future
     }
 
     /**
@@ -356,7 +370,7 @@ object DateCalculatorUtils {
             val timePart = query.substring(idx + sep.length).trim()
             val baseTime = parseTimeString(timePart) ?: continue
 
-            val unitPattern = Regex("""(\d+)\s*(hours?|hrs?|h|minutes?|mins?)""")
+            val unitPattern = timeOffsetUnitPattern
             var hours = 0L
             var minutes = 0L
             var remaining = unitsPart
@@ -399,14 +413,7 @@ object DateCalculatorUtils {
                     rawMinutes < 0 -> rawMinutes + (24 * 60)
                     else -> rawMinutes
                 }
-        val hours = totalMinutes / 60
-        val mins = totalMinutes % 60
-        val parts = buildList {
-            if (hours > 0) add("$hours ${if (hours == 1L) "hour" else "hours"}")
-            if (mins > 0) add("$mins ${if (mins == 1L) "minute" else "minutes"}")
-        }
-        val label = if (parts.isEmpty()) "0 minutes" else parts.joinToString(" ")
-        return TimeResult(label = label, isAbsolute = false)
+        return TimeResult(label = timeDurationLabel(totalMinutes), isAbsolute = false)
     }
 
     /**

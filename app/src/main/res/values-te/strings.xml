@@ -12,7 +12,6 @@
     <!-- ============================================================================
          App &amp; Search Entry
          ============================================================================ -->
-    <string name="app_name">Quick Search</string>
     <string name="direct_answer_contact_name">AI సమాధానం</string>
     <string name="direct_search_enter_query">దయచేసి శోధించడానికి ఒక ప్రశ్నను నమోదు చేయండి.</string>
     <string name="direct_search_ask_follow_up">తదుపరి ప్రశ్న అడగండి</string>
@@ -25,14 +24,11 @@
     <string name="quick_search_help_intro">Quick Search ఫీచర్‌లు, సెట్టింగ్‌ల గురించి సమాధానాలు పొందడానికి @help తర్వాత మీ ప్రశ్నను టైప్ చేయండి.</string>
     <string name="gemini_web_search_quota_fallback_tip">Gemini వెబ్ శోధన కోటా పూర్తయింది, కాబట్టి ఈ సమాధానం వెబ్ శోధన లేకుండా రూపొందించబడింది.</string>
     <string name="direct_search_powered_by">ద్వారా అందించబడింది</string>
-    <string name="empty_state_subtitle">సూచనలను చూడటానికి యాప్‌ను ప్రారంభించండి లేదా మీ శోధనను సవరించండి.</string>
-    <string name="empty_state_title">చూపించడానికి ఏమీ లేదు (ఇంకా)</string>
     <string name="error_action_not_available">చర్య అందుబాటులో లేదు</string>
     <string name="error_gemini_empty_response">Gemini నుండి ఖాళీ ప్రతిస్పందన వచ్చింది</string>
     <string name="error_gemini_load_models_failed">Gemini మోడళ్లను లోడ్ చేయడం సాధ్యపడలేదు</string>
     <string name="error_gemini_request_failed">అభ్యర్థన విఫలమైంది (%1$d)</string>
     <string name="error_unknown">తెలియని లోపం</string>
-    <string name="gemini_model_flash_latest">Gemini Flash (తాజాది)</string>
     <string name="keyboard_switch_back">సాధారణ కీబోర్డ్</string>
     <string name="keyboard_switch_to_number">నంబర్ కీబోర్డ్</string>
     <string name="no_results_found">ఫలితాలు ఏవీ కనుగొనబడలేదు. వెబ్‌లో శోధించడానికి దిగువన ఉన్న శోధన ఇంజిన్‌ను నొక్కండి.</string>
@@ -78,14 +74,16 @@
     <string name="action_add_trigger">ట్రిగ్గర్ జోడించు</string>
     <string name="action_app_info">యాప్ సమాచారం</string>
     <string name="action_open_in_google_play">Google Play లో తెరవండి</string>
-    <string name="action_manage_all_apps">అన్ని యాప్‌లను నిర్వహించండి</string>
     <string name="action_app_shortcuts_settings">యాప్ షార్ట్‌కట్ సెట్టింగ్‌లు</string>
     <string name="action_files_settings">ఫైల్ సెట్టింగ్‌లు</string>
+    <string name="action_at_a_glance_settings">ఒక్క చూపులో సెట్టింగ్‌లు</string>
+    <string name="glance_navigation_eta">చేరిక</string>
     <string name="action_contacts_settings">కాంటాక్ట్ సెట్టింగ్‌లు</string>
     <string name="action_lock_app">లాక్ చేయండి</string>
     <string name="action_unlock_app">అన్‌లాక్ చేయండి</string>
     <string name="app_lock_prompt_lock">%1$sను లాక్ చేయండి</string>
     <string name="app_lock_prompt_unlock">%1$sను అన్‌లాక్ చేయండి</string>
+    <string name="app_lock_unlock_device_credential">పరికర ఆధారాలతో అన్‌లాక్ చేయండి</string>
     <string name="app_lock_unavailable">ఈ యాప్‌ను అన్‌లాక్ చేయడానికి Quick Searchను తెరవండి</string>
     <string name="action_change_icon">ఐకాన్ మార్చు</string>
     <string name="icon_picker_search">చిహ్నాలను శోధించండి</string>
@@ -114,11 +112,17 @@
     <string name="action_open_folder">ఫోల్డర్ తెరువు</string>
     <string name="action_open_keyboard">కీబోర్డ్ తెరువు</string>
     <string name="action_open_settings">సెట్టింగ్‌లను తెరువు</string>
+    <string name="keyboard_shortcut_open_top_result">అగ్ర ఫలితాన్ని తెరవండి లేదా వెతకండి</string>
+    <string name="keyboard_shortcut_previous_result">మునుపటి ఫలితాన్ని ఎంచుకోండి</string>
+    <string name="keyboard_shortcut_next_result">తదుపరి ఫలితాన్ని ఎంచుకోండి</string>
     <string name="settings_gestures_title">హావభావాలు</string>
     <string name="settings_gestures_desc">స్వైప్ చర్యలను అనుకూలీకరించండి</string>
     <string name="settings_gesture_swipe_right">కుడికి స్వైప్ చేయండి</string>
     <string name="settings_gesture_widget_panel">విడ్జెట్ ప్యానెల్</string>
     <string name="widget_pinned_to_home">హోమ్‌కు జోడించబడింది</string>
+    <string name="widget_move_to_panel">విడ్జెట్ ప్యానెల్‌కు తరలించు</string>
+    <string name="folder_move_to_home_screen">హోమ్ స్క్రీన్‌కు తరలించు</string>
+    <string name="widget_moved_to_panel">విడ్జెట్ ప్యానెల్‌కు తరలించబడింది</string>
     <string name="settings_gesture_swipe_left">ఎడమకు స్వైప్ చేయండి</string>
     <string name="settings_gesture_swipe_up">పైకి స్వైప్ చేయండి</string>
     <string name="settings_gesture_swipe_down">క్రిందికి స్వైప్ చేయండి</string>
@@ -131,9 +135,7 @@
     <string name="overlay_pinned_glance_empty">చూపించడానికి ఏమీ లేదు</string>
     <string name="settings_gesture_play_pause_media">మీడియా పాజ్/ప్లే</string>
     <string name="settings_notch_gestures_title">నాచ్ హావభావాలు</string>
-    <string name="settings_notch_gestures_desc">ఏ యాప్‌లోనైనా నాచ్ లేదా కెమెరా కటౌట్‌ను నొక్కండి</string>
     <string name="settings_home_gestures_title">హోమ్ హావభావాలు</string>
-    <string name="settings_home_gestures_desc">హోమ్ స్క్రీన్‌లో ఎక్కడైనా స్వైప్ చేయండి లేదా ట్యాప్ చేయండి</string>
     <string name="settings_notch_accessibility_needed">యాక్సెసిబిలిటీ అనుమతి అవసరం</string>
     <string name="settings_notch_single_tap_search_title">నాచ్ ఒకసారి నొక్కడం</string>
     <string name="settings_notch_double_tap_search_title">నాచ్ రెండుసార్లు నొక్కడం</string>
@@ -148,14 +150,17 @@
     <string name="settings_gesture_view_all_apps">అన్ని యాప్‌లను చూడండి</string>
     <string name="settings_gesture_lock_screen">స్క్రీన్ లాక్ చేయండి</string>
     <string name="settings_gesture_lock_screen_requires_accessibility">యాక్సెసిబిలిటీ అనుమతి అవసరం</string>
-    <string name="accessibility_lock_screen_service_label">Quick Search</string>
-    <string name="accessibility_lock_screen_service_description">హోమ్ స్క్రీన్‌పై డబుల్-ట్యాప్ సంజ్ఞతో స్క్రీన్‌ను లాక్ చేయడానికి, నాచ్ నొక్కడాలకు స్పందించడానికి, ఏ యాప్‌లోనైనా అంచు నుండి స్వైప్ లేదా ఫ్లోటింగ్ బటన్‌తో తెరవడానికి మరియు Quick Search బయట తెరిచిన యాప్‌లకు SpeedBump చూపడానికి Quick Searchను అనుమతిస్తుంది. ఇది ఏ యాప్ తెరిచి ఉందో మాత్రమే చూస్తుంది, స్క్రీన్ కంటెంట్‌ను చదవదు.</string>
+    <string name="accessibility_lock_screen_service_description">హోమ్ స్క్రీన్‌పై డబుల్-ట్యాప్ సంజ్ఞతో స్క్రీన్‌ను లాక్ చేయడానికి, నాచ్ నొక్కడాలకు స్పందించడానికి, ఏ యాప్‌లోనైనా అంచు నుండి స్వైప్ లేదా ఫ్లోటింగ్ బటన్‌తో తెరవడానికి మరియు Quick Search బయట తెరిచిన యాప్‌లకు SpeedBump చూపడానికి లేదా అన్‌లాక్ చేయమని అడగడానికి Quick Searchను అనుమతిస్తుంది. ఇది ఏ యాప్ తెరిచి ఉందో మాత్రమే చూస్తుంది, స్క్రీన్ కంటెంట్‌ను చదవదు.</string>
+    <string name="accessibility_service_stopped_hint">Android, Quick Search యాక్సెసిబిలిటీ సేవను ఆపివేసింది. యాక్సెసిబిలిటీ సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేసి మళ్లీ ఆన్ చేయండి.</string>
 <string name="accessibility_permission_disclaimer_title">యాక్సెసిబిలిటీ అనుమతి నిరాకరణ</string>
-    <string name="accessibility_lock_screen_disclosure_message">Quick Search యాక్సెసిబిలిటీని వీటి కోసం ఉపయోగిస్తుంది:\n\n• స్క్రీన్‌ను లాక్ చేయడానికి డబుల్-ట్యాప్ సంజ్ఞను ప్రారంభించడానికి.\n• ఎడ్జ్ స్వైప్ సంజ్ఞలతో Quick Searchని తెరవడానికి.\n• ఫ్లోటింగ్ బటన్‌తో Quick Searchని తెరవడానికి.\n• నాచ్‌ను నొక్కినప్పుడు చర్యలను అమలు చేయడానికి.\n• SpeedBump ఉన్న యాప్‌ను Quick Search బయట తెరిచినప్పుడు SpeedBump చూపడానికి. దీని కోసం ఏ యాప్ తెరిచి ఉందో మాత్రమే చూస్తుంది.\n\nఇది మీ స్క్రీన్ కంటెంట్‌ను లేదా ఇతర వ్యక్తిగత డేటాను చదవదు, సేకరించదు, నిల్వ చేయదు లేదా పంచుకోదు.</string>
+    <string name="accessibility_lock_screen_disclosure_message">Quick Search యాక్సెసిబిలిటీని వీటి కోసం ఉపయోగిస్తుంది:\n\n• స్క్రీన్‌ను లాక్ చేయడానికి డబుల్-ట్యాప్ సంజ్ఞను ప్రారంభించడానికి.\n• ఎడ్జ్ స్వైప్ సంజ్ఞలతో Quick Searchని తెరవడానికి.\n• ఫ్లోటింగ్ బటన్‌తో Quick Searchని తెరవడానికి.\n• నాచ్‌ను నొక్కినప్పుడు చర్యలను అమలు చేయడానికి.\n• SpeedBump లేదా యాప్ లాక్ ఉన్న యాప్‌ను Quick Search బయట తెరిచినప్పుడు SpeedBump చూపడానికి లేదా అన్‌లాక్ చేయమని అడగడానికి. దీని కోసం ఏ యాప్ తెరిచి ఉందో మాత్రమే చూస్తుంది.\n\nఇది మీ స్క్రీన్ కంటెంట్‌ను లేదా ఇతర వ్యక్తిగత డేటాను చదవదు, సేకరించదు, నిల్వ చేయదు లేదా పంచుకోదు.</string>
     <string name="settings_gesture_none">ఏదీ లేదు</string>
     <string name="settings_gesture_custom">అనుకూలమైనవి (యాప్‌లు, ఫైల్‌లు మొదలైనవి)</string>
     <string name="settings_keyboard_gestures_title">కీబోర్డ్ హావభావాలు</string>
     <string name="settings_keyboard_gestures_desc">హోమ్ స్క్రీన్‌లో స్క్రోల్ చేయగల కంటెంట్ లేనప్పుడు మాత్రమే పని చేస్తుంది</string>
+    <string name="settings_home_gestures_card_desc">స్వైప్‌లు, డబుల్ ట్యాప్, రెండు వేళ్ల స్వైప్‌లు మొదలైనవి</string>
+    <string name="settings_notch_gestures_card_desc">సింగిల్ ట్యాప్, డబుల్ ట్యాప్, లాంగ్ ప్రెస్ మొదలైనవి</string>
+    <string name="settings_keyboard_gestures_card_desc">కీబోర్డ్ తెరవడం, కీబోర్డ్ మూసివేయడం మొదలైనవి</string>
     <string name="action_pin_app">పిన్ చేయి</string>
     <string name="action_pin_to_notifications">నోటిఫికేషన్‌లకు పిన్ చేయి</string>
     <string name="action_unpin_from_notifications">నోటిఫికేషన్‌ల నుండి అన్‌పిన్ చేయి</string>
@@ -228,6 +233,7 @@
     <string name="dialog_done">పూర్తయింది</string>
     <string name="dialog_edit_alias_error_prefix">ఈ అలియాస్ ఇప్పటికే ఉపయోగంలో ఉంది.</string>
     <string name="dialog_edit_alias_error_trigger_conflict">ఈ అలియాస్ ఇప్పటికే ఉన్న ఒక ట్రిగ్గర్‌తో సరిపోలుతోంది.</string>
+    <string name="dialog_alias_multiple_hint">అనేక అలియాస్‌లను కామాలతో వేరు చేయండి</string>
     <string name="dialog_edit_alias_for_search_type_title">\"%1$s\" కోసం అలియాస్ సవరించండి</string>
     <string name="dialog_edit_alias_title">అలియాస్ సవరించండి</string>
     <string name="dialog_edit_amazon_domain_error">చెల్లని డొమైన్</string>
@@ -235,6 +241,8 @@
     <string name="dialog_edit_amazon_domain_message">మీ దేశం కోసం Amazon డొమైన్‌ను నవీకరించండి.</string>
     <string name="dialog_edit_amazon_domain_title">Amazon డొమైన్‌ను సవరించండి</string>
     <string name="dialog_gemini_model_picker_title">మోడల్‌ను ఎంచుకోండి</string>
+    <string name="ai_search_multi_model_action">బహుళ మోడల్‌లతో శోధించండి</string>
+    <string name="ai_search_multi_model_search">శోధించు</string>
     <string name="dialog_nickname_message">\"%1$s\" కోసం ఒకటి లేదా అంతకంటే ఎక్కువ మారుపేర్లను కామాలతో వేరు చేసి నమోదు చేయండి. వాటిలో దేనితోనైనా మీరు శోధించవచ్చు.</string>
     <string name="dialog_ok">కొనసాగించు</string>
     <string name="dialog_okay">సరే</string>
@@ -246,7 +254,7 @@
     <string name="dialog_trigger_error_alias_conflict">ఈ ట్రిగ్గర్ ఇప్పటికే ఉన్న ఒక అలియాస్‌తో సరిపోలుతోంది.</string>
     <string name="dialog_trigger_error_taken">ఈ ట్రిగ్గర్ ఇప్పటికే ఉపయోగంలో ఉంది.</string>
     <string name="dialog_trigger_hint">ట్రిగ్గర్ పదం</string>
-    <string name="dialog_trigger_message">\"%1$s\" కోసం ఒకే ఒక పదంతో కూడిన ట్రిగ్గర్‌ను నమోదు చేయండి.</string>
+    <string name="dialog_trigger_message">\"%1$s\" కోసం ఒకే ఒక పదంతో కూడిన ట్రిగ్గర్‌ను నమోదు చేయండి. అనేక ట్రిగ్గర్‌లను కామాలతో వేరు చేయండి.</string>
     <string name="exclude_marker"> నుండి దాచబడింది </string>
     <string name="permission_action_manage_android">Android సెట్టింగ్స్‌లో నిర్వహించండి</string>
     <string name="permission_settings_dialog_message">ఈ చర్యకు %1$s అనుమతి అవసరం. దీనిని మంజూరు చేయడానికి మీరు సిస్టమ్ సెట్టింగ్స్‌కు తీసుకువెళ్లబడతారు.</string>
@@ -264,8 +272,12 @@
     <string name="desc_navigate_back">వెనుకకు వెళ్ళు</string>
     <string name="desc_navigate_forward">ముందుకు వెళ్ళు</string>
     <string name="desc_open_settings">Quick Search సెట్టింగ్‌లను తెరువు</string>
+    <string name="desc_open_device_settings">పరికర సెట్టింగ్‌లను తెరవండి</string>
+    <string name="desc_show_options">ఎంపికలను చూపించు</string>
     <string name="desc_selected">ఎంచుకోబడింది</string>
     <string name="desc_voice_search_icon">వాయిస్ శోధనను ప్రారంభించు</string>
+    <string name="desc_voice_search_stop">వినడం ఆపు</string>
+    <string name="voice_search_listening">వింటోంది…</string>
 
     <!-- ============================================================================
          Search Result Sections &amp; Ranking
@@ -275,11 +287,13 @@
     <string name="app_suggestions_tab_recent">ఇటీవలివి</string>
     <string name="app_suggestions_tabs_dialog_message">హోమ్ స్క్రీన్‌పై ఏ యాప్ సూచన ట్యాబ్‌లు కనిపించాలో ఎంచుకోండి.</string>
     <string name="app_suggestions_tabs_dialog_title">యాప్ సూచన ట్యాబ్‌లు</string>
-    <string name="app_suggestions_enabled_tabs_picker_hint">ట్యాబ్‌లను ఎంచుకోండి</string>
-    <string name="app_suggestions_tab_required_toast">కనీసం ఒక యాప్ సూచన ట్యాబ్‌నైనా ప్రారంభించి ఉంచండి</string>
     <string name="app_suggestions_toggle_desc">హోమ్ స్క్రీన్‌పై సూచించిన యాప్‌లను చూపించు లేదా దాచు</string>
     <string name="app_suggestions_toggle_title">యాప్ సూచనలు</string>
     <string name="show_all_apps_button_toggle_desc">యాప్ సూచనల క్రింద \"అన్ని యాప్‌లు\" బటన్‌ను చూపించు</string>
+    <string name="all_apps_show_button_checkbox">యాప్ సూచనల క్రింద బటన్‌ను చూపించు</string>
+    <string name="full_app_names_toggle_title">యాప్ పూర్తి పేర్లను చూపించు</string>
+    <string name="full_app_names_toggle_desc">యాప్ ఫలితాల్లో పొడవైన యాప్ పేర్లను కత్తిరించకుండా తదుపరి పంక్తికి చూపించు</string>
+    <string name="full_app_names_checkbox_label">పూర్తి పేర్లు చూపించు</string>
     <string name="app_suggestions_usage_access_link">వినియోగ ప్రాప్యత అనుమతి</string>
     <string name="app_suggestions_usage_access_tip">మరింత తగిన సూచనలను చూడటానికి వినియోగ ప్రాప్యత అనుమతిని మంజూరు చేయండి</string>
     <string name="clear_query_toggle_desc">యాప్ ప్రారంభమైనప్పుడు మునుపటి శోధనను స్వయంచాలకంగా క్లియర్ చేయి</string>
@@ -288,6 +302,7 @@
     <string name="open_keyboard_toggle_desc">యాప్ ప్రారంభమైనప్పుడు కీబోర్డ్‌ను స్వయంచాలకంగా తెరువు</string>
     <string name="open_keyboard_toggle_title">లాంచ్ అయినప్పుడు కీబోర్డ్ తెరువు</string>
     <string name="recent_queries_toggle_desc">విస్తరించడానికి ముందు చూపే అంశాల సంఖ్య</string>
+    <string name="recent_queries_toggle_off_desc">శోధన బార్ ఖాళీగా ఉన్నప్పుడు ఇటీవలి శోధనలను చూపు</string>
     <string name="fuzzy_search_toggle_title">ఫజీ శోధన</string>
     <string name="fuzzy_search_toggle_desc">మీ శోధనలో టైపింగ్ పొరపాటు ఉన్నా ఫలితాలను కనుగొనండి.</string>
     <string name="secondary_ranking_title">శోధన ఫలితాల ర్యాంకింగ్</string>
@@ -322,16 +337,15 @@
     <string name="section_media">మీడియా నియంత్రణలు</string>
     <string name="section_settings">పరికర సెట్టింగ్‌లు</string>
     <string name="search_section_menu_title">ఇందులో వెతకండి</string>
-    <string name="top_match_title">టాప్ మ్యాచ్</string>
-    <string name="top_matches_count_label">మ్యాచ్‌ల సంఖ్య</string>
+    <string name="top_matches_count_label">ఫలితాల సంఖ్య</string>
     <string name="top_matches_priority_desc">టాప్ మ్యాచ్‌లలో ప్రాధాన్యతను మార్చండి మరియు అంశాలను నిలిపివేయండి</string>
-    <string name="top_matches_priority_dialog_info">ప్రాధాన్యతను మార్చడానికి నొక్కి పట్టి లాగండి మరియు నిర్దిష్ట ఫలిత రకాలను ప్రారంభించడానికి లేదా నిలిపివేయడానికి టోగుల్‌ను ఉపయోగించండి.</string>
+    <string name="top_matches_priority_dialog_info">క్రమం మార్చడానికి నొక్కి పట్టి లాగండి. ఫలిత రకాలను ఆన్ లేదా ఆఫ్ చేయండి.</string>
     <string name="top_matches_priority_title">టాప్ మ్యాచ్‌లను నిర్వహించండి</string>
     <string name="top_matches_title">టాప్ మ్యాచ్‌లు</string>
     <string name="top_matches_toggle_desc">అన్ని రకాలలో అత్యుత్తమంగా సరిపోలిన ఫలితాలను ఒకే జాబితాలో చూపించు.</string>
     <string name="top_result_indicator_toggle_desc">కీబోర్డ్‌తో తెరవగల అగ్ర ఫలితాన్ని హైలైట్ చేయి.</string>
     <string name="top_result_indicator_toggle_title">అగ్ర ఫలిత సూచిక</string>
-    <string name="open_top_result_using_keyboard_toggle_title">కీబోర్డ్‌తో అగ్ర ఫలితాన్ని తెరవండి</string>
+    <string name="open_top_result_using_keyboard_toggle_title">ఎంటర్‌తో అగ్ర ఫలితం తెరుచుకుంటుంది</string>
     <string name="open_top_result_using_keyboard_toggle_desc">కీబోర్డ్ Enter/Done కీ అగ్ర ఫలితాన్ని తెరుస్తుంది</string>
     <string name="include_non_launchable_apps_toggle_title">ప్రారంభించలేని యాప్‌లు</string>
     <string name="include_non_launchable_apps_toggle_desc">సెర్చ్ ఫలితాలలో లాంచ్ యాక్టివిటీ లేని యాప్‌లను చేర్చండి.</string>
@@ -340,9 +354,16 @@
     <string name="notification_dots_toggle_title">నోటిఫికేషన్ డాట్‌లు</string>
     <string name="notification_dots_toggle_desc">నోటిఫికేషన్‌లు ఉన్న యాప్‌లపై నోటిఫికేషన్ డాట్‌లను చూపించు</string>
     <string name="desc_notification_dot">నోటిఫికేషన్‌లు ఉన్నాయి</string>
-    <string name="show_in_recents_toggle_title">ఇటీవలివాటిలో చూపించు</string>
+    <string name="notification_dots_style_dots">చుక్కలు</string>
+    <string name="notification_dots_style_count">సంఖ్య</string>
+    <plurals name="desc_notification_count">
+        <item quantity="one">%d నోటిఫికేషన్</item>
+        <item quantity="other">%d నోటిఫికేషన్‌లు</item>
+    </plurals>
+    <string name="show_in_recents_toggle_title">ఇటీవలి యాప్‌లలో చూపించు</string>
     <string name="show_in_recents_toggle_desc">మీ పరికరంలోని ఇటీవలి యాప్‌లలో Quick Searchను చూపించు</string>
     <string name="web_search_suggestions_title">వెబ్ సూచనలు</string>
+    <string name="web_search_suggestions_desc">టైప్ చేస్తున్నప్పుడు శోధనలను సూచించు</string>
 
     <!-- ============================================================================
          Apps
@@ -360,32 +381,27 @@
     <string name="error_uninstall_app">%1$sను అన్‌ఇన్‌స్టాల్ చేయడం సాధ్యపడలేదు</string>
     <string name="error_uninstall_self">మీరు ఇక్కడి నుండి Quick Searchని అన్‌ఇన్‌స్టాల్ చేయలేరు.</string>
     <string name="failed_to_refresh_apps">యాప్‌లను రీఫ్రెష్ చేయడం విఫలమైంది</string>
-    <string name="settings_app_apk_size_format">APK పరిమాణం: %1$.2f Mb</string>
-    <string name="settings_app_columns_4">4</string>
-    <string name="settings_app_columns_5">5</string>
     <string name="settings_app_columns_title">వరుసకు యాప్‌ల సంఖ్య</string>
     <string name="settings_app_result_rows_title">యాప్ ఫలితాల వరుసలు</string>
-    <string name="settings_app_icon_size_percent">%1$d%%</string>
     <string name="settings_app_icon_size_title">యాప్ ఐకాన్ పరిమాణం</string>
     <string name="settings_app_info_install_date">ఇన్‌స్టాల్ చేసిన తేదీ</string>
     <string name="settings_app_info_last_update">చివరిగా నవీకరించబడింది</string>
     <string name="settings_app_info_minimum_sdk">కనిష్ట SDK</string>
     <string name="settings_app_info_not_available">అందుబాటులో లేదు</string>
-    <string name="settings_app_info_package_name">ప్యాకేజీ పేరు</string>
     <string name="settings_app_info_target_sdk">లక్ష్య SDK</string>
     <string name="settings_app_info_version">వెర్షన్</string>
+    <string name="settings_app_info_package_name">ప్యాకేజీ పేరు</string>
     <string name="settings_app_info_version_code">వెర్షన్ కోడ్</string>
-    <string name="settings_app_sort_api_level">API స్థాయి</string>
     <string name="settings_app_sort_apk_size">APK పరిమాణం</string>
     <string name="settings_app_sort_ascending">ఆరోహణ క్రమం</string>
     <string name="settings_app_sort_by_format">దీని ప్రకారం అమర్చు: %1$s</string>
+    <string name="settings_app_sort_by_label">దీని ప్రకారం అమర్చు</string>
     <string name="settings_app_sort_descending">అవరోహణ క్రమం</string>
-    <string name="settings_app_sort_least_used">అత్యంత తక్కువగా ఉపయోగించినవి</string>
     <string name="settings_app_sort_name">పేరు</string>
+    <string name="settings_app_sort_usage">వినియోగం</string>
     <string name="settings_app_uninstall_selected_format">అన్‌ఇన్‌స్టాల్ చేయి (%1$d)</string>
-    <string name="settings_apps_empty">యాప్‌లు ఏవీ కనుగొనబడలేదు.</string>
+    <string name="all_apps_select_to_uninstall">అన్‌ఇన్‌స్టాల్ చేయడానికి యాప్‌లను ఎంచుకోండి</string>
     <string name="settings_manage_apps_desc">మీ యాప్‌లను నిర్వహించండి</string>
-    <string name="settings_manage_apps_title">యాప్‌లను నిర్వహించండి</string>
     <string name="settings_refresh_apps_disabled">యాప్ శోధన నిలిపివేయబడింది, యాప్‌ల డేటాను రీఫ్రెష్ చేయడం సాధ్యపడదు</string>
     <string name="settings_refresh_apps_title">యాప్‌లను రీఫ్రెష్ చేయి</string>
     <string name="usage_permission_subtitle">మీరు మీ ఇటీవల ఉపయోగించిన యాప్‌లను సూచనలలో చూడాలనుకుంటే, వినియోగ ప్రాప్యత అనుమతిని మంజూరు చేయండి.</string>
@@ -398,6 +414,7 @@
     <string name="error_shortcut_creation_failed">షార్ట్‌కట్‌ని సృష్టించడం విఫలమైంది</string>
     <string name="error_shortcut_disabled">షార్ట్‌కట్ నిలిపివేయబడింది.</string>
     <string name="error_shortcut_launch_failed">షార్ట్‌కట్‌ని ప్రారంభించడం విఫలమైంది: %1$s.</string>
+    <string name="error_shortcut_unavailable">Quick Search షార్ట్‌కట్‌ను యాక్సెస్ చేయలేకపోతోంది</string>
     <string name="error_shortcut_no_activity_resolves">ఇంటెంట్‌ను పరిష్కరించే యాక్టివిటీ ఏదీ లేదు.</string>
     <string name="error_shortcut_requires_permission">షార్ట్‌కట్‌కు అనుమతి అవసరం: %1$s.</string>
     <string name="error_shortcuts_not_supported">ఈ పరికరంలో హోమ్ స్క్రీన్‌కు షార్ట్‌కట్‌లను జోడించడానికి మద్దతు లేదు</string>
@@ -429,7 +446,6 @@
     <string name="settings_app_shortcuts_description_with_enabled_count">షార్ట్‌కట్‌లను చూడటానికి ఏదైనా యాప్‌పై నొక్కండి. కస్టమ్ షార్ట్‌కట్‌లను ప్రారంభించండి, నిలిపివేయండి లేదా జోడించండి.\n\n%1$s షార్ట్‌కట్‌లు · %2$s ప్రారంభించబడ్డాయి</string>
     <string name="settings_app_shortcuts_edit_dialog_title">షార్ట్‌కట్‌ని సవరించండి</string>
     <string name="settings_app_shortcuts_empty">యాప్ షార్ట్‌కట్‌లు ఏవీ కనుగొనబడలేదు.</string>
-    <string name="settings_app_shortcuts_loading">షార్ట్‌కట్‌లు లోడ్ అవుతున్నాయి…</string>
     <string name="settings_app_shortcuts_disable_all">అన్ని షార్ట్‌కట్‌లను నిలిపివేయండి</string>
     <string name="settings_app_shortcuts_card_all_disabled">అన్ని షార్ట్‌కట్‌లు నిలిపివేయబడ్డాయి</string>
     <string name="settings_app_shortcuts_expand_all">అన్నింటినీ విస్తరించు</string>
@@ -441,7 +457,6 @@
     <string name="settings_app_shortcuts_shortcut_name_label">షార్ట్‌కట్ పేరు</string>
     <string name="settings_app_shortcuts_update_failed">షార్ట్‌కట్‌ని నవీకరించడం సాధ్యపడలేదు.</string>
     <string name="settings_app_shortcuts_update_success">షార్ట్‌కట్ నవీకరించబడింది.</string>
-    <string name="settings_app_shortcuts_url_label">URL</string>
     <string name="shortcut_song_search_label">పాటల శోధన</string>
     <string name="shortcut_watch_later_label">తర్వాత చూడండి</string>
 
@@ -451,17 +466,12 @@
     <string name="contact_method_call_label">కాల్</string>
     <string name="contact_method_email_label">ఈమెయిల్</string>
     <string name="contact_method_fallback_label">ఇతర</string>
-    <string name="contact_method_google_meet_label">Google Meet</string>
     <string name="contact_method_message_label">సందేశం</string>
-    <string name="contact_method_signal_message_label">Signal</string>
     <string name="contact_method_signal_video_call_label">Signal వీడియో కాల్</string>
     <string name="contact_method_signal_voice_call_label">Signal వాయిస్ కాల్</string>
-    <string name="contact_method_telegram_message_label">Telegram</string>
     <string name="contact_method_telegram_video_call_label">Telegram వీడియో కాల్</string>
     <string name="contact_method_telegram_voice_call_label">Telegram వాయిస్ కాల్</string>
     <string name="contact_method_view_in_contacts_label">పరిచయాల యాప్‌లో చూడండి</string>
-    <string name="contact_method_whatsapp_message_label">WhatsApp</string>
-    <string name="contact_method_whatsapp_business_label">WhatsApp Business</string>
     <string name="contact_method_whatsapp_video_call_label">WhatsApp వీడియో కాల్</string>
     <string name="contact_method_whatsapp_voice_call_label">WhatsApp వాయిస్ కాల్</string>
     <string name="contact_button_sms">SMS</string>
@@ -480,10 +490,7 @@
     <string name="contacts_action_hint_message">చిట్కా: వ్యక్తిగత పరిచయాల కోసం అనుకూలీకరించడానికి ఇక్కడ ఏదైనా చర్యను నొక్కి పట్టుకోండి.</string>
     <string name="contacts_action_next_number">తదుపరి ఫోన్ నంబర్</string>
     <string name="contacts_action_previous_number">మునుపటి ఫోన్ నంబర్</string>
-    <string name="contacts_action_signal">Signal పరిచయం</string>
     <string name="contacts_action_sms">పరిచయానికి సందేశం పంపు</string>
-    <string name="contacts_action_telegram">Telegram పరిచయం</string>
-    <string name="contacts_action_whatsapp">WhatsApp పరిచయం</string>
     <string name="contacts_no_methods_available">పరిచయ పద్ధతులు ఏవీ అందుబాటులో లేవు</string>
     <string name="contacts_refreshed_successfully">పరిచయాలు విజయవంతంగా రీఫ్రెష్ చేయబడ్డాయి</string>
     <string name="contacts_section_permission_subtitle">పరిచయాల శోధనను నిర్వహించడానికి పరిచయాల అనుమతి అవసరం</string>
@@ -502,14 +509,13 @@
     <string name="error_telegram_chat_failed">Telegram చాట్‌ను తెరవడం విఫలమైంది</string>
     <string name="error_telegram_not_installed">Telegram ఇన్‌స్టాల్ చేయబడలేదు</string>
     <string name="error_whatsapp_call_failed">WhatsApp కాల్ విఫలమైంది. దయచేసి WhatsApp ఇన్‌స్టాల్ చేయబడిందని నిర్ధారించుకోండి.</string>
+    <string name="error_whatsapp_call_unavailable_opened_chat">WhatsApp ఈ కాంటాక్ట్‌కు నేరుగా కాల్ చేయలేదు. బదులుగా చాట్ తెరవబడింది.</string>
     <string name="error_whatsapp_chat_failed">WhatsApp చాట్‌ను తెరవడం విఫలమైంది</string>
     <string name="error_whatsapp_not_installed">WhatsApp ఇన్‌స్టాల్ చేయబడలేదు</string>
     <string name="error_whatsapp_video_call_failed">WhatsApp వీడియో కాల్‌ను తెరవడం విఫలమైంది</string>
     <string name="error_whatsapp_video_call_missing_data">WhatsApp వీడియో కాల్ చేయలేము - పరిచయాల డేటా లేదు</string>
     <string name="error_whatsapp_video_call_unavailable">వీడియో కాల్స్ కోసం WhatsApp అందుబాటులో లేదు</string>
     <string name="settings_call_permission_title">ఫోన్</string>
-    <string name="permissions_background_usage_title">బ్యాక్‌గ్రౌండ్ వినియోగాన్ని అనుమతించు</string>
-    <string name="permissions_background_usage_desc">వేగవంతమైన యాప్ ప్రారంభం కోసం బ్యాక్‌గ్రౌండ్ వినియోగాన్ని అనుమతించండి.</string>
     <string name="settings_calls_texts_title">కాల్స్ &amp; టెక్స్ట్‌లు</string>
     <string name="settings_contact_first_button_title">మొదటి బటన్</string>
     <string name="settings_contact_second_button_title">రెండవ బటన్</string>
@@ -528,6 +534,12 @@
     <string name="file_extension_label">.%s ఫైళ్లు</string>
     <string name="file_info_modified">చివరిగా సవరించబడింది</string>
     <string name="file_info_path">పాత్</string>
+    <string name="action_folder_info">ఫోల్డర్ సమాచారం</string>
+    <string name="file_info_contents">విషయాలు</string>
+    <plurals name="file_info_item_count">
+        <item quantity="one">%d అంశం</item>
+        <item quantity="other">%d అంశాలు</item>
+    </plurals>
     <string name="file_path_sd_card">SD కార్డ్</string>
     <string name="file_info_size">పరిమాణం</string>
     <string name="file_info_type">రకం</string>
@@ -560,13 +572,8 @@
     <!-- ============================================================================
          Calendar
          ============================================================================ -->
-    <string name="app_settings_create_calendar_event_desc">కొత్త ఈవెంట్‌ను సృష్టించి మరియు జోడించండి</string>
-    <string name="app_settings_create_calendar_event_title">కొత్త క్యాలెండర్ ఈవెంట్</string>
     <string name="calendar_create_event_name_hint">ఈవెంట్ పేరు</string>
     <string name="calendar_create_event_select_date">తేదీని ఎంచుకోండి</string>
-    <string name="calendar_create_event_sync_notice">ఈ ఈవెంట్ మీ పరికర క్యాలెండర్‌కు సమకాలీకరించబడదు</string>
-    <string name="calendar_create_event_title">కొత్త ఈవెంట్</string>
-    <string name="calendar_edit_event_title">ఈవెంట్‌ను సవరించు</string>
     <string name="calendar_relative_ago_format">%1$s క్రితం</string>
     <plurals name="calendar_relative_days">
         <item quantity="one">%d రోజు</item>
@@ -577,7 +584,6 @@
         <item quantity="other">%d గంటలు</item>
     </plurals>
     <string name="calendar_relative_in_format">%1$s లో</string>
-    <string name="calendar_relative_in_minutes">%1$d నిమిషాల్లో</string>
     <plurals name="calendar_relative_minutes">
         <item quantity="one">%d నిమిషం</item>
         <item quantity="other">%d నిమిషాలు</item>
@@ -619,9 +625,12 @@
     <string name="error_open_calendar_event">క్యాలెండర్ ఈవెంట్‌ను తెరవడం సాధ్యపడలేదు</string>
     <string name="settings_calendar_events_empty">క్యాలెండర్ ఈవెంట్‌లు ఏవీ అందుబాటులో లేవు.</string>
     <string name="settings_calendar_include_past_events_desc">శోధన ఫలితాలలో గత ఈవెంట్‌లను చేర్చండి.</string>
+    <string name="settings_calendar_show_hidden_events">దాచిన అంశాలను చూపించు</string>
+    <string name="settings_calendar_hide_hidden_events">దాచిన అంశాలను దాచు</string>
     <string name="settings_calendar_include_past_events_title">గత ఈవెంట్‌లు</string>
     <string name="settings_calendar_permission_title">క్యాలెండర్</string>
-    <string name="settings_calendar_default_title">ఈవెంట్‌లను ఇందులో తెరవండి...</string>
+    <string name="settings_calendar_default_title">ఈవెంట్‌లను దీనితో తెరవండి</string>
+    <string name="settings_calendar_options_title">ఎంపికలు</string>
     <string name="settings_calendar_view_all_events_desc">అన్ని ఈవెంట్‌లను చూడండి</string>
 
     <!-- ============================================================================
@@ -644,7 +653,6 @@
     <string name="notes_editor_notification_note_title">నోటిఫికేషన్ గమనిక</string>
     <string name="notes_empty_note_subtext">ఖాళీ గమనిక</string>
     <string name="notes_quick_note_title">త్వరిత గమనిక</string>
-    <string name="notes_quick_note_toggle_desc">స్వైప్ నావిగేషన్ నుండి త్వరిత గమనికను తెరువు</string>
     <string name="notes_title_hint">శీర్షిక</string>
     <string name="notes_untitled">శీర్షిక లేనిది</string>
     <string name="settings_notes_view_all_desc">అన్ని గమనికలను చూడండి</string>
@@ -681,7 +689,6 @@
     <string name="settings_shortcut_location">లొకేషన్</string>
     <string name="settings_shortcut_mobile_data">మొబైల్ డేటా</string>
     <string name="settings_shortcut_network">నెట్‌వర్క్ &amp; ఇంటర్నెట్</string>
-    <string name="settings_shortcut_nfc">NFC</string>
     <string name="settings_shortcut_notification_listener">నోటిఫికేషన్ యాక్సెస్</string>
     <string name="settings_shortcut_notification_history">నోటిఫికేషన్ చరిత్ర</string>
     <string name="notification_history_permission_desc">నోటిఫికేషన్‌లను ఇక్కడ సేకరించడానికి నోటిఫికేషన్ యాక్సెస్‌ను అనుమతించండి. యాక్సెస్ ఇచ్చిన తర్వాత వచ్చిన నోటిఫికేషన్‌లు మాత్రమే ఈ జాబితాలో కనిపిస్తాయి.</string>
@@ -699,7 +706,6 @@
     <string name="settings_shortcut_storage">స్టోరేజ్</string>
     <string name="settings_shortcut_usage_access">వినియోగ ప్రాప్యత</string>
     <string name="settings_shortcut_voice_input">డిజిటల్ అసిస్టెంట్</string>
-    <string name="settings_shortcut_vpn">VPN</string>
     <string name="settings_shortcut_wifi">Wi\u2011Fi</string>
     <string name="settings_unable_to_open_settings">సెట్టింగ్‌లను తెరవడం సాధ్యపడలేదు</string>
 
@@ -714,8 +720,6 @@
     <string name="settings_features_export_failed">ఫీచర్ డాక్యుమెంటేషన్‌ను సేవ్ చేయడం సాధ్యపడలేదు.</string>
     <string name="settings_features_saved_to_downloads">డౌన్‌లోడ్‌లలో సేవ్ చేయబడింది</string>
     <string name="settings_features_sections_title">విషయాలు</string>
-    <string name="settings_search_description_change_app_theme">యాప్ థీమ్‌ను మార్చండి</string>
-    <string name="settings_search_description_change_font_size">యాప్ ఫాంట్ పరిమాణాన్ని మార్చండి</string>
     <string name="settings_search_description_change_icon_pack">ఐకాన్ ప్యాక్‌ను మార్చండి</string>
     <string name="settings_search_description_change_layout">యాప్ లేఅవుట్ ఎంపికలను మార్చండి</string>
     <string name="settings_search_description_change_wallpaper">వాల్‌పేపర్ రూపాన్ని మార్చండి</string>
@@ -728,23 +732,45 @@
     <string name="customize_search_engines">శోధన ఇంజిన్‌లను అనుకూలీకరించండి</string>
     <string name="settings_app_theme_aurora">అరోరా</string>
     <string name="settings_app_theme_forest">ఫారెస్ట్</string>
-    <string name="settings_app_theme_monochrome">మోనో</string>
+    <string name="settings_app_theme_monochrome">డిఫాల్ట్</string>
+    <string name="settings_app_theme_colorful">రంగురంగుల</string>
     <string name="settings_app_theme_sunset">సన్‌సెట్</string>
+    <string name="settings_app_theme_custom_dialog_title">రంగును ఎంచుకోండి</string>
+    <string name="settings_app_theme_amber">కాషాయం</string>
+    <string name="settings_app_theme_teal">నీలి ఆకుపచ్చ</string>
+    <string name="settings_app_theme_lavender">లావెండర్</string>
+    <string name="settings_app_theme_indigo">నీలిమందు</string>
+    <string name="settings_app_theme_slate">స్లేట్</string>
+    <string name="settings_app_theme_rose">గులాబీ</string>
+    <string name="settings_app_theme_mocha">మోకా</string>
     <string name="settings_app_theme_title">థీమ్</string>
     <string name="settings_appearance_desc">వాల్‌పేపర్, శోధన ఇంజిన్ శైలులు, వన్-హ్యాండెడ్ మోడ్ మొదలైనవి.</string>
     <string name="settings_appearance_title">రూపకల్పన</string>
     <string name="settings_assistant_voice_mode_desc">డిజిటల్ అసిస్టెంట్‌గా ప్రారంభించినప్పుడు వాయిస్ టైపింగ్‌ను ప్రారంభించండి</string>
     <string name="settings_assistant_voice_mode_title">అసిస్టెంట్ వాయిస్ మోడ్</string>
-    <string name="settings_beta_features_disabled">బీటా ఫీచర్లు నిలిపివేయబడ్డాయి</string>
-    <string name="settings_beta_features_enabled">కొత్త బీటా ఫీచర్లు ప్రారంభించబడ్డాయి</string>
-    <string name="settings_beta_features_unavailable">కొత్త ఫీచర్లు ఏవీ అందుబాటులో లేవు</string>
     <string name="settings_beta_tag">బీటా</string>
     <string name="settings_bottom_searchbar_desc">శోధన పట్టీని స్క్రీన్ దిగువన ఉంచండి</string>
     <string name="settings_bottom_searchbar_title">దిగువ శోధన పట్టీ</string>
     <string name="settings_compact_layout_title">కాంపాక్ట్ లేఅవుట్</string>
+    <string name="settings_layout_card_title">లేఅవుట్</string>
+    <string name="settings_font_card_desc">ఫాంట్ పరిమాణం, సిస్టమ్ ఫాంట్, టెక్స్ట్ రంగు మొదలైనవి</string>
+    <string name="settings_theme_card_desc">డార్క్ మోడ్, యాక్సెంట్ రంగు, Material You మొదలైనవి</string>
+    <string name="settings_background_card_desc">వాల్‌పేపర్, అనుకూల చిత్రం, బ్లర్ మొదలైనవి</string>
+    <string name="settings_background_overlay_unavailable">ఓవర్‌లే మోడ్ ఎల్లప్పుడూ మీ థీమ్‌నే బ్యాక్‌గ్రౌండ్‌గా ఉపయోగిస్తుంది</string>
+    <string name="settings_search_bar_card_desc">రంగులు, అంచు, మూలలు మొదలైనవి</string>
+    <string name="settings_result_cards_card_desc">మూలల వక్రత, పారదర్శకత, బ్లర్ మొదలైనవి</string>
+    <string name="settings_layout_card_desc">సెర్చ్ ఇంజిన్ శైలి, కాంపాక్ట్ లేఅవుట్ మొదలైనవి</string>
+    <string name="settings_pinned_items_card_title">పిన్ చేసిన అంశాలు</string>
+    <string name="settings_pinned_items_card_desc">విభాగాలను కలపడం, విభాగాల క్రమం మొదలైనవి</string>
+    <string name="settings_apps_card_desc">ఐకాన్ పరిమాణం, నిలువు వరుసలు, ఐకాన్ ప్యాక్ మొదలైనవి</string>
+    <string name="settings_search_options_card_desc">యాప్ సూచనలు, సెర్చ్ చరిత్ర మొదలైనవి</string>
+    <string name="settings_more_options_apps_card_desc">నోటిఫికేషన్ చుక్కలు, యాప్ లాక్ మొదలైనవి</string>
+    <string name="settings_more_options_search_card_desc">సెర్చ్ సూచనలు, కీబోర్డ్ తెరవడం మొదలైనవి</string>
+    <string name="settings_search_engine_options_card_desc">శోధన ఫలితాలు ఎక్కడ తెరవాలో ఎంచుకోండి</string>
+    <string name="settings_calendar_options_card_desc">ఈవెంట్‌లను దేనితో తెరవాలి, గత ఈవెంట్‌లు మొదలైనవి</string>
     <string name="settings_compact_layout_desc">స్క్రీన్‌లో ఎక్కువ కంటెంట్ సరిపోయేలా హోమ్ మరియు శోధనలో కార్డ్‌లు లేని లేఅవుట్</string>
     <string name="settings_cache_cleared_toast">కాష్ క్లియర్ చేయబడింది. యాప్ ఇండెక్స్ పునర్నిర్మించబడుతోంది\u2026</string>
-    <string name="settings_circular_app_icons_desc">యాప్ ఐకాన్‌లను గుండ్రంగా మార్చండి</string>
+    <string name="settings_circular_app_icons_desc">యాప్ ఐకాన్‌ల మూలల వక్రతను మార్చండి</string>
     <string name="settings_circular_app_icons_title">గుండ్రటి యాప్ ఐకాన్‌లు</string>
     <string name="settings_compact_rows_one_row">ఒక వరుస</string>
     <string name="settings_compact_rows_two_rows">రెండు వరుసలు</string>
@@ -753,11 +779,10 @@
     <string name="settings_default_assistant_title">డిఫాల్ట్ అసిస్టెంట్</string>
     <string name="settings_default_launcher_desc">ఈ యాప్‌ను మీ డిఫాల్ట్ హోమ్ యాప్‌గా సెట్ చేయండి.</string>
     <string name="settings_default_launcher_title">డిఫాల్ట్ లాంచర్</string>
-    <string name="settings_amoled_theme_desc">Mono థీమ్ కోసం నిజమైన నలుపు నేపథ్యం ఉపయోగించండి</string>
+    <string name="settings_amoled_theme_desc">డార్క్ మోడ్‌లో నిజమైన నలుపు నేపథ్యం ఉపయోగించండి</string>
     <string name="settings_amoled_theme_title">AMOLED థీమ్</string>
     <string name="settings_device_theme_blocked_toast">Material You థీమ్ సక్రియంగా ఉన్నప్పుడు నిలిపివేయబడుతుంది</string>
     <string name="settings_device_theme_desc">మీ పరికరం యొక్క డైనమిక్ రంగుల ప్యాలెట్‌ను యాప్ థీమ్‌గా ఉపయోగించండి</string>
-    <string name="settings_device_theme_title">Material You</string>
     <string name="settings_edit_label">సవరించు</string>
     <string name="settings_font_size_big">పెద్దది</string>
     <string name="settings_font_size_extra_small">చాలా చిన్నది</string>
@@ -765,6 +790,7 @@
     <string name="settings_font_size_medium">మధ్యస్థం</string>
     <string name="settings_font_size_small">చిన్నది</string>
     <string name="settings_font_size_title">ఫాంట్ పరిమాణం</string>
+    <string name="settings_font_card_title">ఫాంట్</string>
     <string name="settings_home_screen_widget_confirm_message">మీరు మీ హోమ్ స్క్రీన్‌కు Quick Search విడ్జెట్‌ను జోడించబోతున్నారు. అనేక అనుకూలీకరణ ఎంపికలను కలిగి ఉన్న విడ్జెట్ సెట్టింగ్‌ల పేజీని తెరవడానికి విడ్జెట్‌పై నొక్కి పట్టుకోండి.</string>
     <string name="settings_home_screen_widget_desc">మీ హోమ్ స్క్రీన్‌కు Quick Search విడ్జెట్‌ను జోడించండి.</string>
     <string name="settings_home_screen_widget_title">హోమ్ స్క్రీన్ విడ్జెట్</string>
@@ -772,6 +798,9 @@
     <string name="settings_icon_off_desc">ఎడమవైపుకు స్వైప్ చేయడం ద్వారా లేదా శోధించడం ద్వారా ఎప్పుడైనా సెట్టింగ్‌లను యాక్సెస్ చేయండి.</string>
     <string name="settings_mic_icon_title">మైక్ ఐకాన్</string>
     <string name="settings_mic_icon_desc">శోధన పట్టీ నుండి వాయిస్ శోధనను ప్రారంభించండి.</string>
+    <string name="settings_search_bar_buttons_title">శోధన బార్ బటన్‌లు</string>
+    <string name="settings_search_bar_buttons_desc">శోధన బార్‌లో ఏ బటన్‌లు కనిపించాలో ఎంచుకోండి.</string>
+    <string name="settings_search_bar_icon_mic">మైక్</string>
     <string name="settings_icon_required_by_gesture_desc">ఈ చిహ్నాన్ని నిలిపివేయడానికి \"సెట్టింగులను తెరవండి\" కి ఎడమకు స్వైప్ హావాభావాన్ని సెట్ చేయండి.</string>
     <string name="settings_icon_pack_empty">ఐకాన్ ప్యాక్‌లు ఏవీ కనుగొనబడలేదు.</string>
     <string name="settings_icon_pack_description_no_packs">యాప్ చిహ్నాల కోసం ఒక ఐకాన్ ప్యాక్‌ను సెట్ చేయండి.</string>
@@ -806,20 +835,30 @@
     <string name="settings_app_language_desc">ప్రస్తుత: %1$s</string>
     <string name="settings_app_language_picker_title">యాప్ భాషను ఎంచుకోండి</string>
     <string name="settings_app_language_system_default">సిస్టమ్ డిఫాల్ట్</string>
+    <string name="settings_app_language_voice_search_english">వాయిస్ సెర్చ్‌కు ఇంగ్లీష్ ఉపయోగించండి</string>
     <string name="settings_launcher_icon_reset_default">డిఫాల్ట్‌కి రీసెట్ చేయి</string>
     <string name="settings_launcher_icon_title">యాప్ ఐకాన్ మార్చు</string>
     <string name="settings_search_bar_style_title">సెర్చ్ బార్</string>
+    <string name="settings_result_card_style_title">హోమ్ మరియు ఫలితాల కార్డ్‌లు</string>
+    <string name="settings_result_card_blur_desc">కార్డ్‌ల వెనుక వాల్‌పేపర్‌ను బ్లర్ చేయండి.</string>
     <string name="settings_search_bar_background_color_label">నేపథ్య రంగు</string>
     <string name="settings_search_bar_color_accent">యాక్సెంట్</string>
     <string name="settings_layout_option_bottom_desc">సులభంగా యాక్సెస్ చేయడానికి అత్యంత సంబంధిత అంశాలు దిగువన కనిపిస్తాయి</string>
     <string name="settings_layout_option_bottom_title">వన్-హ్యాండెడ్ మోడ్</string>
-    <string name="settings_unified_pinned_items_title">ఏకీకృత పిన్ చేసిన అంశాలు</string>
+    <string name="settings_unified_pinned_items_title">పిన్ చేసిన విభాగాలను కలపండి</string>
     <string name="settings_unified_pinned_items_desc">పిన్ చేసిన అంశాలను హోమ్ స్క్రీన్‌లో ఒకే ఏకీకృత జాబితాగా చూపించు.</string>
     <string name="settings_show_status_bar_title">స్టేటస్ బార్ చూపించు</string>
     <string name="settings_show_status_bar_desc">స్క్రీన్ పైభాగంలో Android స్టేటస్ బార్‌ను చూపించు.</string>
+    <string name="settings_search_chrome_blur_title">బ్లర్ నేపథ్యం</string>
+    <string name="settings_search_chrome_blur_desc">సెర్చ్ బార్ వెనుక ఉన్నదాన్ని బ్లర్ చేయండి.</string>
     <string name="settings_pinned_sections_order_title">పిన్ చేసిన విభాగాల క్రమం</string>
     <string name="settings_pinned_sections_order_desc">హోమ్‌లో పిన్ చేసిన విభాగాల క్రమాన్ని మార్చండి</string>
     <string name="settings_pinned_sections_order_dialog_info">హోమ్‌లో పిన్ చేసిన విభాగాల క్రమాన్ని మార్చడానికి నొక్కి పట్టుకుని లాగండి.</string>
+    <string name="settings_compact_pinned_contacts_title">కాంపాక్ట్ పిన్ చేసిన పరిచయాలు</string>
+    <string name="settings_compact_pinned_contacts_desc">పిన్ చేసిన పరిచయాలను గ్రిడ్ వీక్షణలో చూపించు</string>
+    <string name="settings_compact_pinned_contact_labels_title">పిన్ చేసిన పరిచయాల లేబుల్‌లు</string>
+    <string name="settings_compact_pinned_contact_labels_desc">కాంపాక్ట్ పిన్ చేసిన పరిచయాల గ్రిడ్‌లో పరిచయాల కింద పేర్లను చూపించు</string>
+    <string name="settings_compact_pinned_contact_labels_checkbox_label">లేబుల్‌లను చూపించు</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_title">యాప్ గ్రిడ్‌లో పిన్ చేసిన యాప్ షార్ట్‌కట్‌లు</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_desc">పిన్ చేసిన యాప్ షార్ట్‌కట్‌లను యాప్‌లతో పాటు యాప్ గ్రిడ్‌లో చూపించు.</string>
     <string name="settings_more_options_desc">ఇతర అనుకూలీకరణ ఎంపికలు</string>
@@ -846,10 +885,8 @@
     <string name="settings_refresh_contacts_title">పరిచయాలను రీఫ్రెష్ చేయి</string>
     <string name="settings_refresh_data_note">డేటా స్వయంచాలకంగా రీఫ్రెష్ చేయబడుతుంది. మాన్యువల్‌గా రీఫ్రెష్ చేయడానికి ఈ బటన్‌లను ఉపయోగించండి.</string>
     <string name="settings_refresh_data_title">డేటాను రీఫ్రెష్ చేయి</string>
-    <string name="settings_refresh_icon_packs">ఐకాన్ ప్యాక్‌లను రీఫ్రెష్ చేయి</string>
-    <string name="settings_refreshing_icon_packs">ఐకాన్ ప్యాక్‌ల జాబితాను రీఫ్రెష్ చేస్తోంది</string>
     <string name="settings_scroll_to_top">పైకి స్క్రోల్ చేయి</string>
-    <string name="settings_search_hints_desc">శోధన సూచనలను ప్రారంభించండి/నిలిపివేయండి</string>
+    <string name="settings_search_hints_desc">శోధన బార్‌లో మారుతున్న శోధన ఉదాహరణలను చూపించు</string>
     <string name="settings_search_hints_title">శోధన సూచనలు</string>
     <string name="settings_search_results_desc">ఫలితాల రకాలు, వెబ్ సూచనలు మరియు శోధన చరిత్రను నిర్వహించండి</string>
     <string name="settings_search_results_title">శోధన ఫలితాలు</string>
@@ -859,8 +896,6 @@
     <string name="settings_themed_icons_desc">మీ థీమ్‌కు సరిపోయేలా యాప్ ఐకాన్‌లను రంగుతో నింపండి (Tint)</string>
     <string name="settings_themed_icons_title">థీమ్ యాప్ ఐకాన్‌లు</string>
     <string name="settings_tools_desc">క్యాలిక్యులేటర్, యూనిట్ కన్వర్టర్, డిక్షనరీ మరియు మరిన్ని</string>
-    <string name="settings_tools_gemini_api_desc">API కీని జోడించడం ద్వారా మరిన్ని సాధనాలు (Tools) అందుబాటులోకి వస్తాయి.</string>
-    <string name="settings_tools_gemini_api_title">AI ప్రొవైడర్‌ను కాన్ఫిగర్ చేయండి</string>
     <string name="settings_tools_info_examples_header">శోధన పట్టీలో మీరు అడగగలిగే వాటికి కొన్ని ఉదాహరణలు ఇక్కడ ఉన్నాయి</string>
     <string name="settings_tools_title">సాధనాలు</string>
     <string name="settings_at_a_glance_title">ఒక్క చూపులో</string>
@@ -868,7 +903,6 @@
     <string name="custom_info_edit_title">వివరాలను సవరించండి</string>
     <string name="custom_info_prompt">ప్రాంప్ట్</string>
     <string name="custom_info_set_date_time">తేదీ మరియు సమయం సెట్ చేయండి</string>
-    <string name="custom_info_desc">మీరు ఎంచుకున్న సమయాల్లో హోమ్‌లో మీ ప్రాంప్ట్‌లకు AI సమాధానాలు</string>
     <string name="settings_ai_api_key_required_message">ఈ ఫీచర్‌కు AI ప్రొవైడర్ API కీ అవసరం.</string>
     <string name="settings_ai_api_key_required_title">API కీ అవసరం</string>
     <string name="settings_ai_api_key_setup_action">కీని సెటప్ చేయండి</string>
@@ -877,7 +911,7 @@
     <string name="custom_info_send_notification">నోటిఫికేషన్ పంపండి</string>
     <string name="custom_info_preview">ప్రివ్యూ</string>
     <string name="custom_info_saved">సేవ్ చేయబడింది</string>
-    <string name="custom_info_delete_confirm_title">%1$sను తొలగించాలా?</string>
+    <string name="dialog_delete_item_title">%1$sను తొలగించాలా?</string>
     <string name="custom_info_delete_confirm_message">ఈ అనుకూల సమాచారం మరియు దాని షెడ్యూల్ శాశ్వతంగా తొలగించబడతాయి.</string>
     <string name="settings_at_a_glance_desc">సరైన సమయంలో మీ హోమ్ స్క్రీన్‌లో కనిపించే ఉపయోగకరమైన సమాచారం</string>
     <string name="settings_at_a_glance_alarms_title">అలారాలు</string>
@@ -924,6 +958,10 @@
     <string name="app_notifications_want_all">నాకు అన్ని నోటిఫికేషన్‌లు కావాలి</string>
     <string name="app_notifications_add_keyword">“%1$s” జోడించండి</string>
     <string name="app_notifications_recent_matches">ఇటీవలి సరిపోలికలు</string>
+    <string name="app_notification_reply_hint">ప్రత్యుత్తరం</string>
+    <string name="app_notification_send_reply">ప్రత్యుత్తరం పంపండి</string>
+    <string name="app_notification_reply_sent">ప్రత్యుత్తరం పంపబడింది</string>
+    <string name="app_notification_unavailable">ఈ నోటిఫికేషన్ ఇక అందుబాటులో లేదు</string>
     <plurals name="app_notifications_age_minutes">
         <item quantity="one">%d నిమి</item>
         <item quantity="other">%d నిమి</item>
@@ -946,13 +984,13 @@
     <string name="settings_use_system_font_desc">మీ పరికర ఫాంట్ శైలిని అనుసరించండి</string>
     <string name="settings_use_system_font_title">సిస్టమ్ ఫాంట్‌ను ఉపయోగించండి</string>
     <string name="settings_accent_color_from_wallpaper">వాల్‌పేపర్</string>
-    <string name="settings_accent_color_none">ఏదీ కాదు</string>
     <string name="settings_accent_color_picker_title">యాక్సెంట్ రంగు</string>
     <string name="settings_accent_color_wallpaper_required_toast">ముందుగా వాల్‌పేపర్ నేపథ్యాన్ని సెటప్ చేయండి</string>
+    <string name="settings_accent_color_default_theme_required_toast">ముందుగా డిఫాల్ట్ థీమ్‌కు మారండి</string>
     <string name="settings_wallpaper_accent_desc">వాల్‌పేపర్ నుండి యాక్సెంట్ రంగును పొందండి లేదా అనుకూల రంగును ఎంచుకోండి</string>
     <string name="settings_wallpaper_accent_title">యాక్సెంట్ రంగు</string>
     <string name="settings_wallpaper_blur_label">బ్లర్</string>
-    <string name="settings_wallpaper_card_title">వాల్‌పేపర్ బ్యాక్‌గ్రౌండ్</string>
+    <string name="settings_wallpaper_card_title">హోమ్ నేపథ్యం</string>
     <string name="settings_wallpaper_transparency_label">పారదర్శకత</string>
 
     <!-- ============================================================================
@@ -967,14 +1005,8 @@
     <string name="settings_add_search_engine_error_multiple_placeholders">{{query}}ని ఒకసారి మాత్రమే ఉపయోగించండి.</string>
     <string name="settings_add_search_engine_error_placeholder">URLలో తప్పనిసరిగా {{query}} ఉండాలి</string>
     <string name="settings_add_search_engine_error_required">దయచేసి URL టెంప్లేట్‌ను నమోదు చేయండి.</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_meta">Meta AI</string>
-    <string name="settings_ai_provider_opencode">OpenCode</string>
-    <string name="settings_ai_provider_openai">OpenAI</string>
     <string name="settings_alias_label">అలియాస్ (Alias):</string>
-    <string name="settings_amazon_domain_default">amazon.com</string>
     <string name="settings_amazon_domain_label">డొమైన్:</string>
-    <string name="settings_api_key_saved_last4">****%1$sతో ముగిసే సేవ్ చేయబడిన కీ</string>
     <string name="settings_api_key_setup_desc">సంబంధిత AI ప్రొవైడర్ నుండి మోడల్‌లను యాక్సెస్ చేయడానికి API కీలను కాన్ఫిగర్ చేయండి.</string>
     <string name="settings_api_key_setup_nav_desc">ప్రొవైడర్ API కీలను జోడించండి లేదా తీసివేయండి</string>
     <string name="settings_configure_api_key_title">API కీని కాన్ఫిగర్ చేయండి</string>
@@ -983,7 +1015,6 @@
     <string name="custom_provider_models_load_failed">ఈ ప్రొవైడర్ నుండి మోడల్‌లను లోడ్ చేయడం సాధ్యం కాలేదు: %1$s</string>
     <string name="settings_custom_provider_advanced_payload_desc">ఈ ప్రొవైడర్ ద్వారా పంపబడే ప్రతి అభ్యర్థనలో విలీనం చేయబడుతుంది.</string>
     <string name="settings_custom_provider_advanced_payload_error">దయచేసి చెల్లుబాటు అయ్యే JSON ఆబ్జెక్ట్‌ను నమోదు చేయండి.</string>
-    <string name="settings_custom_provider_advanced_payload_hint" translatable="false">Example: { \"tools\": [{ \"type\": \"openrouter:web_search\" }] }</string>
     <string name="settings_custom_provider_advanced_payload_title">అధునాతన అభ్యర్థన పేలోడ్</string>
     <string name="settings_free_api_key_tip_description">Gemini API కీని ఉచితంగా పొందడానికి దశలు.</string>
     <string name="settings_open_free_api_key_guide">ఉచిత API కీ మార్గదర్శిని తెరువు</string>
@@ -991,14 +1022,14 @@
     <string name="settings_direct_search_how_to">ఉచిత API కీని పొందండి</string>
     <string name="settings_direct_search_model_label">మోడల్</string>
     <string name="settings_select_model">మోడల్‌ను ఎంచుకోండి</string>
-    <string name="settings_ai_model_with_provider">%1$s · %2$s</string>
     <string name="ai_error_selected_model_unavailable">ఎంచుకున్న మోడల్ అందుబాటులో లేదు. సెట్టింగ్‌లలో మరొక మోడల్‌ను ఎంచుకోండి.</string>
-    <string name="settings_loading_models">మోడల్‌లు లోడ్ అవుతున్నాయి…</string>
     <string name="settings_direct_search_personal_context">వ్యక్తిగత సందర్భం (Personal Context)</string>
     <string name="settings_direct_search_personal_context_hint">సమాధానాలను రూపొందించేటప్పుడు AI ఉపయోగించాలనుకునే ఏదైనా సందర్భాన్ని జోడించండి.</string>
     <string name="settings_direct_search_personal_context_unsupported">ఈ మోడల్‌కు వ్యక్తిగత సందర్భం (Personal Context) అందుబాటులో లేదు.</string>
     <string name="settings_direct_search_setup_nav_desc">AI-ఆధారిత శోధనను ప్రారంభించడానికి API కీని జోడించండి</string>
     <string name="settings_direct_search_setup_nav_title">AI శోధన</string>
+    <string name="settings_ai_search_setup_title">AI శోధనను సెటప్ చేయండి</string>
+    <string name="settings_ai_search_setup_desc">యాప్ నుండి బయటకు వెళ్లకుండా AI సమాధానాలు పొందడానికి API కీని జోడించండి</string>
     <string name="settings_direct_search_thinking_label">ఆలోచించడం (Thinking)</string>
     <string name="settings_edit_search_engine_dialog_title">శోధన ఇంజిన్‌ను సవరించండి</string>
     <string name="settings_gemini_api_config_desc">AI-ఆధారిత శోధన మరియు సాధనాల కోసం మీ AI ప్రొవైడర్‌ను కాన్ఫిగర్ చేయండి</string>
@@ -1006,11 +1037,17 @@
     <string name="settings_gemini_api_key_paste_hint">కీని అతికించడానికి నొక్కండి</string>
     <string name="settings_gemini_api_key_reset">కీని రీసెట్ చేయి</string>
     <string name="settings_gemini_api_key_saving">సేవ్ చేస్తోంది...</string>
-    <string name="settings_gemini_guide_url" translatable="false">https://medium.com/@tejakarlapudi.apps/setting-up-gemini-api-key-in-quick-search-25ee92aa4311</string>
     <string name="settings_model_picker_search_hint">మోడల్‌లను శోధించండి</string>
     <string name="settings_model_picker_more_models_hint">తాజా మోడళ్లు చూపబడుతున్నాయి. ఇతరవాటి కోసం వెతకండి.</string>
-    <string name="settings_search_engine_alias_suffix_desc">ప్రశ్న ముగింపులో మీరు అలియాస్‌ను జోడించినప్పుడు శోధన ఇంజిన్‌ను ట్రిగ్గర్ చేస్తుంది. అలియాస్‌లు ఎల్లప్పుడూ ప్రారంభంలో పనిచేస్తాయి.</string>
+    <string name="settings_search_engine_alias_suffix_desc">మీ ప్రశ్న ముగింపులో అలియాస్‌లను టైప్ చేసినప్పుడు కూడా వాటిని ట్రిగ్గర్ చేయండి</string>
+    <string name="settings_alias_suffix_space_required">అలియాస్ తర్వాత స్పేస్ అవసరం</string>
+    <string name="dialog_alias_info_search_type_start_or_end">%1$s శోధనను ప్రారంభించడానికి మీ ప్రశ్న ప్రారంభంలో లేదా ముగింపులో ఈ అలియాస్ టైప్ చేయండి.</string>
+    <string name="dialog_alias_info_tool_start_or_end">%1$s మోడ్‌లోకి ప్రవేశించడానికి మీ ప్రశ్న ప్రారంభంలో లేదా ముగింపులో ఈ అలియాస్ టైప్ చేయండి.</string>
     <string name="settings_search_engine_alias_suffix_title">ప్రశ్న తర్వాత అలియాస్</string>
+    <string name="settings_search_engine_options_title">శోధన ఇంజిన్ ఎంపికలు</string>
+    <string name="settings_search_options_title">శోధన ఎంపికలు</string>
+    <string name="settings_open_search_results_in_title">శోధన ఫలితాలను దీనిలో తెరవండి</string>
+    <string name="settings_search_results_in_app_browser_toggle">శోధన ఫలితాలను ఇన్-యాప్ బ్రౌజర్‌లో తెరవండి</string>
     <string name="settings_search_engine_browser_default">డిఫాల్ట్ బ్రౌజర్</string>
     <string name="settings_search_engine_browser_label">ఇందులో తెరువు</string>
     <string name="settings_search_engine_display_compact_desc">కీబోర్డ్ పైన ఎల్లప్పుడూ క్షితిజ సమాంతర (Horizontal) జాబితాగా కనిపిస్తుంది</string>
@@ -1024,8 +1061,6 @@
     <!-- ============================================================================
          Settings - Backup, Feedback &amp; About
          ============================================================================ -->
-    <string name="release_notes_action_all_features">అన్ని ఫీచర్లు</string>
-    <string name="release_notes_action_more">పాత వెర్షన్‌లను చూడండి</string>
     <string name="release_notes_previous_versions">మునుపటి వెర్షన్‌లు</string>
     <string name="release_notes_previous_versions_unavailable">మునుపటి వెర్షన్‌లను లోడ్ చేయలేకపోయాము</string>
     <string name="release_notes_action_got_it">అర్థమైంది</string>
@@ -1045,7 +1080,17 @@
     <string name="settings_backup_export_option_pinned_items_title">పిన్ చేసిన అంశాలు</string>
     <string name="settings_backup_export_option_api_keys">API కీలు</string>
     <string name="settings_backup_export_selection_title">డేటాను ఎగుమతి చేయి</string>
-    <string name="settings_backup_export_success">సెట్టింగ్‌లు విజయవంతంగా ఎగుమతి చేయబడ్డాయి.</string>
+    <string name="auto_backup_schedule_title">ఆటో-బ్యాకప్ షెడ్యూల్ చేయండి</string>
+    <string name="auto_backup_title">ఆటో-బ్యాకప్</string>
+    <string name="auto_backup_schedule_desc">డేటాను ఎగుమతి చేయి‌లో ఎంచుకున్న అంశాలను మీరు ఎంచుకున్న ఫోల్డర్‌కు బ్యాకప్ చేస్తుంది.</string>
+    <string name="auto_backup_frequency_every_3_days">ప్రతి 3 రోజులకు</string>
+    <string name="auto_backup_choose_folder">ఫోల్డర్ ఎంచుకోండి</string>
+    <string name="auto_backup_folder_title">బ్యాకప్ ఫోల్డర్</string>
+    <string name="auto_backup_kept_backups_title">ఉంచాల్సిన బ్యాకప్‌లు</string>
+    <string name="auto_backup_status_last_backup">చివరి బ్యాకప్ %1$s</string>
+    <string name="auto_backup_status_pending">మొదటి బ్యాకప్ పెండింగ్‌లో ఉంది</string>
+    <string name="auto_backup_status_failed">చివరి బ్యాకప్ విఫలమైంది</string>
+    <string name="auto_backup_folder_failed">ఆ ఫోల్డర్‌ను ఉపయోగించలేకపోయాము. వేరొకటి ఎంచుకోండి.</string>
     <string name="settings_backup_import_button">దిగుమతి చేయి</string>
     <string name="settings_backup_import_failed">సెట్టింగ్‌లను దిగుమతి చేయడం సాధ్యపడలేదు.</string>
     <string name="settings_backup_import_success">సెట్టింగ్‌లు విజయవంతంగా దిగుమతి చేయబడ్డాయి.</string>
@@ -1053,9 +1098,8 @@
     <string name="settings_backup_import_warning_title">సెట్టింగ్‌లను దిగుమతి చేయాలా?</string>
     <string name="settings_backup_restore_desc">మీ యాప్ సెట్టింగ్‌లను ఎగుమతి లేదా దిగుమతి చేసుకోండి</string>
     <string name="settings_backup_restore_title">బ్యాకప్ &amp; పునరుద్ధరణ</string>
-    <string name="settings_feedback_developer_desc">%1$s ద్వారా రూపొందించబడింది</string>
     <string name="settings_feedback_developer_name">తేజ కర్లపూడి</string>
-    <string name="settings_feedback_developer_title">%1$s v%2$s</string>
+    <string name="settings_feedback_developer_made_by">రూపొందించినవారు</string>
     <string name="settings_feedback_github_desc">GitHub లో ఈ ప్రాజెక్ట్ యొక్క సోర్స్ కోడ్‌ను వీక్షించండి</string>
     <string name="settings_feedback_github_title">డెవలప్‌మెంట్</string>
     <string name="settings_feedback_rate_desc">ఈ యాప్ మీకు ఉపయోగకరంగా అనిపిస్తే 5 స్టార్ రేటింగ్ ఇవ్వండి 🙏</string>
@@ -1063,7 +1107,6 @@
     <string name="settings_feedback_send_desc">లోపాలను నివేదించండి లేదా ఫీచర్లను అభ్యర్థించండి</string>
     <string name="settings_feedback_send_title">ఫీడ్‌బ్యాక్ పంపండి</string>
     <string name="settings_open_source_licenses_load_failed">లైసెన్స్‌లను లోడ్ చేయడం సాధ్యపడలేదు.</string>
-    <string name="settings_open_source_licenses_loading">లైసెన్స్‌లను లోడ్ చేస్తోంది…</string>
     <string name="settings_open_source_licenses_tap_to_view">లైసెన్స్ వచనాన్ని చూడటానికి నొక్కండి</string>
     <string name="settings_open_source_licenses_title">ఓపెన్ సోర్స్ లైసెన్స్‌లు</string>
 
@@ -1101,7 +1144,6 @@
     <string name="date_calculator_category_time_ranges">సమయ పరిధులు</string>
     <string name="date_calculator_info_title">తేదీ &amp; సమయ క్యాలిక్యులేటర్</string>
     <string name="date_calculator_invalid_date">చెల్లని లేదా గుర్తించబడని తేదీ లేదా సమయం</string>
-    <string name="date_calculator_toggle_action_desc">తేదీ &amp; సమయ క్యాలిక్యులేటర్‌ను ఆన్ లేదా ఆఫ్ చేయండి</string>
     <string name="date_calculator_toggle_desc">ఉపయోగించే ఉదాహరణలు</string>
     <string name="dictionary_example_label">ఉదాహరణ: %1$s</string>
     <string name="dictionary_definition_not_found">“%1$s” కు నిర్వచనం కనుగొనబడలేదు</string>
@@ -1111,17 +1153,15 @@
     <string name="dictionary_toggle_desc">ఉదాహరణ: define serendipity</string>
     <string name="dictionary_toggle_title">డిక్షనరీ</string>
     <string name="weather_toggle_title">వాతావరణం</string>
-    <string name="weather_toggle_desc">పేర్కొన్న స్థానానికి నేటి వాతావరణం</string>
+    <string name="weather_toggle_desc">ఎంచుకున్న స్థానానికి వాతావరణం</string>
     <string name="weather_location_label">డిఫాల్ట్ స్థానం</string>
     <string name="weather_location_hint">ఉదాహరణ: హైదరాబాద్</string>
     <string name="weather_error_location_required">స్థానాన్ని నమోదు చేయండి లేదా సెట్టింగ్‌లలో డిఫాల్ట్ స్థానాన్ని సెట్ చేయండి</string>
     <string name="get_weather">వాతావరణం చూడండి</string>
-    <string name="weather_in_location">%1$sలో వాతావరణం</string>
     <string name="weather_temperature_unit_label">ఉష్ణోగ్రత యూనిట్</string>
     <string name="weather_temperature_unit_celsius">సెల్సియస్ (°C)</string>
     <string name="weather_temperature_unit_fahrenheit">ఫారెన్‌హీట్ (°F)</string>
     <string name="get_currency_value">కరెన్సీ విలువను పొందండి</string>
-    <string name="get_time">సమయాన్ని తెలుసుకోండి</string>
     <string name="search_in_dictionary">డిక్షనరీలో శోధించండి</string>
     <string name="unit_converter_category_angle">కోణం</string>
     <string name="unit_converter_category_area">వైశాల్యం</string>
@@ -1138,8 +1178,6 @@
     <string name="unit_converter_enter_conversion_hint">మార్పిడిని నమోదు చేయండి (ఉదా., 5lbs in kgs)</string>
     <string name="unit_converter_info_title">యూనిట్ కన్వర్టర్</string>
     <string name="unit_converter_invalid_or_unsupported_query">చెల్లని లేదా మద్దతు లేని మార్పిడి</string>
-    <string name="unit_converter_toggle_action_desc">యూనిట్ కన్వర్టర్‌ను ఆన్ లేదా ఆఫ్ చేయండి</string>
-    <string name="world_clock_error_not_recognized">ఆ సమయ అభ్యర్థనను కనుగొనలేకపోయాము. నగరం, దేశం, సమయ మండలి లేదా నిర్దిష్ట సమయాన్ని ప్రయత్నించండి.</string>
     <string name="world_clock_toggle_desc">ఉదాహరణ: Time in Tokyo</string>
     <string name="world_clock_toggle_title">వరల్డ్ క్లాక్</string>
 
@@ -1158,6 +1196,14 @@
     <string name="shortcut_voice_search_short_label">వాయిస్ శోధన</string>
     <string name="voice_input_not_available">వాయిస్ టైపింగ్ ప్రస్తుతం అందుబాటులో లేదు.</string>
     <string name="widget_background_color_custom_dialog_title">కస్టమ్ రంగు</string>
+    <string name="color_picker_hex">హెక్స్ రంగు (#RRGGBB)</string>
+    <string name="color_picker_hue">వర్ణం</string>
+    <string name="color_picker_saturation">సంతృప్తత</string>
+    <string name="color_picker_brightness">ప్రకాశం</string>
+    <string name="color_picker_increase_saturation">సంతృప్తతను పెంచండి</string>
+    <string name="color_picker_decrease_saturation">సంతృప్తతను తగ్గించండి</string>
+    <string name="color_picker_increase_brightness">ప్రకాశాన్ని పెంచండి</string>
+    <string name="color_picker_decrease_brightness">ప్రకాశాన్ని తగ్గించండి</string>
     <string name="widget_border_color">అంచు రంగు</string>
     <string name="widget_custom_button_add_desc">కస్టమ్ బటన్‌ను జోడించండి</string>
     <string name="widget_custom_buttons_dialog_hint">యాప్‌లు, యాప్ షార్ట్‌కట్‌లు, పరిచయాలు, ఫైళ్లు, ఫోల్డర్‌లు, గమనికలు &amp; పరికర సెట్టింగ్‌ల కోసం శోధించండి.</string>
@@ -1194,14 +1240,30 @@
     <string name="widget_countdown_format_detailed">వివరంగా</string>
     <string name="widget_countdown_format_progress">పురోగతి %</string>
     <string name="widget_countdown_progress_hint">మీరు తేదీని సెట్ చేసినప్పటి నుండి ఎంత సమయం గడిచిందో చూపిస్తుంది.</string>
+    <string name="widget_world_clock_widget_title">ప్రపంచ గడియారం విడ్జెట్</string>
+    <string name="widget_reminders_widget_title">రిమైండర్‌ల విడ్జెట్</string>
+    <string name="widget_reminders_empty">రాబోయే రిమైండర్‌లు లేవు</string>
+    <string name="widget_reminders_show_today_tomorrow">ఈరోజు మరియు రేపటి రాబోయే రిమైండర్‌లు చూపించు</string>
+    <plurals name="widget_reminders_show_next_days">
+        <item quantity="one">తదుపరి %d రోజు రాబోయే రిమైండర్‌లు చూపించు</item>
+        <item quantity="other">తదుపరి %d రోజుల రాబోయే రిమైండర్‌లు చూపించు</item>
+    </plurals>
+    <string name="widget_world_clock_locations">ప్రదేశాలు</string>
+    <string name="widget_world_clock_add_location">ప్రదేశాన్ని జోడించండి</string>
+    <string name="widget_world_clock_search_hint">దేశం లేదా టైమ్ జోన్ వెతకండి</string>
+    <string name="widget_world_clock_no_results">ప్రదేశాలు ఏవీ కనుగొనబడలేదు</string>
+    <string name="widget_world_clock_edit_name">గడియారం పేరు మార్చండి</string>
+    <string name="widget_world_clock_tap_action">ట్యాప్ చర్య</string>
+    <string name="widget_world_clock_tap_action_clock">గడియారం యాప్</string>
+    <string name="widget_world_clock_tap_action_tip">మీరు వేరేది ఎంచుకునే వరకు, విడ్జెట్‌ను ట్యాప్ చేస్తే మీ గడియారం యాప్ తెరుచుకుంటుంది.</string>
     <string name="widget_icon_center">మధ్యలో</string>
     <string name="widget_icon_left">ఎడమవైపు</string>
     <string name="widget_icon_off">ఆఫ్</string>
-    <string name="widget_loading_state">విడ్జెట్ సెట్టింగ్‌లను లోడ్ చేస్తోంది…</string>
     <string name="widget_mic_action_default">డిఫాల్ట్</string>
     <string name="widget_mic_action_digital_assistant">అసిస్టెంట్</string>
-    <string name="widget_mic_action_digital_assistant_limitation">Android పరిమితుల కారణంగా, Googleను డిజిటల్ అసిస్టెంట్ యాప్‌గా సెట్ చేస్తే తప్ప మీరు అసిస్టెంట్‌ను ట్రిగ్గర్ చేయలేరు.</string>
-    <string name="widget_mic_action_digital_assistant_link_phrase">డిజిటల్ అసిస్టెంట్ యాప్</string>
+    <string name="widget_mic_action_digital_assistant_current">%1$s ప్రస్తుతం మీ డిజిటల్ అసిస్టెంట్‌గా సెట్ చేయబడింది, మార్చడానికి ఇక్కడ నొక్కండి.</string>
+    <string name="widget_mic_action_digital_assistant_none">డిజిటల్ అసిస్టెంట్ సెట్ చేయబడలేదు, సెట్ చేయడానికి ఇక్కడ నొక్కండి.</string>
+    <string name="widget_mic_action_digital_assistant_tap_here">ఇక్కడ నొక్కండి</string>
     <string name="widget_mic_icon">మైక్ ఐకాన్</string>
     <string name="widget_search_icon">శోధన ఐకాన్</string>
     <string name="widget_settings_title">శోధన విడ్జెట్</string>
@@ -1220,12 +1282,29 @@
     <string name="widget_toggle_show_label">Quick Search టెక్స్ట్</string>
     <string name="widget_toggle_show_empty_date">అంశాలు లేనప్పుడు తేదీని చూపించు</string>
     <string name="widgets_panel_title">విడ్జెట్‌లు</string>
+    <string name="widget_edit_layout">విడ్జెట్ అమరికను మార్చండి</string>
+    <string name="widget_move_left">ఎడమకు జరపండి</string>
+    <string name="widget_move_right">కుడికి జరపండి</string>
+    <string name="widget_increase_width">వెడల్పు పెంచండి</string>
+    <string name="widget_decrease_width">వెడల్పు తగ్గించండి</string>
+    <string name="widget_increase_height">ఎత్తు పెంచండి</string>
+    <string name="widget_decrease_height">ఎత్తు తగ్గించండి</string>
+    <string name="widgets_panel_lock_layout">లేఅవుట్‌ను లాక్ చేయండి</string>
+    <string name="widgets_panel_unlock_layout">లేఅవుట్‌ను అన్‌లాక్ చేయండి</string>
+    <string name="widgets_panel_page_zone_previous">మునుపటి పేజీ</string>
+    <string name="widgets_panel_page_zone_next">తదుపరి పేజీ</string>
+    <string name="widgets_panel_page_zone_new">కొత్త పేజీ</string>
     <string name="widgets_picker_empty">విడ్జెట్‌లు ఏవీ కనుగొనబడలేదు.</string>
-    <string name="widgets_picker_loading">విడ్జెట్‌లను లోడ్ చేస్తోంది...</string>
     <string name="widgets_picker_preview_unavailable">ప్రివ్యూ అందుబాటులో లేదు</string>
     <string name="widgets_picker_title">విడ్జెట్‌ను జోడించండి</string>
     <string name="widgets_picker_widget_count">%1$d విడ్జెట్‌లు</string>
     <string name="widgets_picker_widget_grid_size">%1$d x %2$d</string>
+    <string name="widget_add_to_stack">స్టాక్‌కు జోడించండి</string>
+    <string name="widget_stack_picker_empty">ఈ పరిమాణానికి సరిపోయే విడ్జెట్‌లు లేవు.</string>
+    <string name="widget_stack_picker_subtitle">ఈ స్టాక్‌లో సరిపోయే విడ్జెట్‌లు</string>
+    <string name="widget_reorder_stack">స్టాక్ క్రమాన్ని మార్చండి</string>
+    <string name="widget_reorder_stack_info">క్రమం మార్చడానికి లాగండి. పైన ఉన్న విడ్జెట్ ముందుగా చూపబడుతుంది.</string>
+    <string name="widget_stack_page_indicator">%2$dలో పేజీ %1$d</string>
 
     <!-- ============================================================================
          Permissions &amp; Onboarding
@@ -1234,14 +1313,15 @@
     <string name="permissions_calling_desc">డయలర్ తెరవకుండానే మీ పరిచయాలకు నేరుగా కాల్ చేయడానికి అవసరం.</string>
     <string name="settings_notifications_permission_title">పోస్ట్ నోటిఫికేషన్‌లు</string>
     <string name="permissions_notifications_desc">రిమైండర్ నోటిఫికేషన్‌ల కోసం మరియు శోధన ఫలితాలను నోటిఫికేషన్ ప్యానెల్‌లో పిన్ చేయడానికి అవసరం</string>
-    <string name="permissions_notification_access_desc">నోటిఫికేషన్ డాట్‌లు మరియు నోటిఫికేషన్ చరిత్ర ఫీచర్‌లను ప్రారంభించడానికి అవసరం</string>
+    <string name="permissions_notification_access_desc">నోటిఫికేషన్ డాట్‌లు, నోటిఫికేషన్ చరిత్ర మరియు ఉపయోగకరమైన ఒక్క చూపులో ఫీచర్‌లను ప్రారంభించడానికి అవసరం.</string>
     <string name="permissions_accessibility_lock_screen_title">యాక్సెసిబిలిటీ</string>
-    <string name="permissions_accessibility_lock_screen_desc">స్క్రీన్‌ను లాక్ చేయడానికి రెండుసార్లు ట్యాప్ చేసే సంజ్ఞకు, నాచ్ హావభావాలకు, అంచు స్వైప్ సంజ్ఞ లేదా ఫ్లోటింగ్ బటన్‌తో Quick Searchని ప్రారంభించడానికి మరియు Quick Search బయట SpeedBump కోసం అవసరం.</string>
+    <string name="permissions_accessibility_lock_screen_desc">హావభావాలు, ఫ్లోటింగ్ బటన్ మరియు SpeedBumpను ప్రారంభిస్తుంది.</string>
+    <string name="permissions_microphone_title">మైక్రోఫోన్</string>
+    <string name="permissions_microphone_desc">సెర్చ్ బార్‌లోనే వాయిస్ టైపింగ్ కోసం అవసరం, ఫుల్-స్క్రీన్ ప్రాంప్ట్‌కు బదులు సున్నితమైన యానిమేషన్‌తో.</string>
     <string name="permissions_contacts_desc">మీ పరిచయాలను శోధించడానికి అవసరం.</string>
     <string name="permissions_files_desc">మీ పత్రాలు మరియు ఇతర ఫైళ్లను శోధించడానికి అవసరం.</string>
     <string name="permissions_files_title">ఫైళ్ల యాక్సెస్</string>
     <string name="permissions_granted">మంజూరు చేయబడింది</string>
-    <string name="permissions_mandatory_indicator">*</string>
     <string name="permissions_reminder_dialog_message">ఒకవేళ మీరు తర్వాత %1$s అనుమతి గురించి మీ నిర్ణయాన్ని మార్చుకుంటే, మీరు యాప్ సెట్టింగ్‌ల నుండి అనుమతిని మంజూరు చేయవచ్చు.</string>
     <string name="permissions_reminder_dialog_title">అనుమతులు మంజూరు చేయబడలేదు</string>
     <string name="permissions_screen_subtitle">అన్ని అనుమతులు ఐచ్ఛికం. అవి అదనపు ఫీచర్‌లను మాత్రమే అన్‌లాక్ చేస్తాయి, మీ డేటా మీ పరికరంలోనే ఉంటుంది.</string>
@@ -1249,6 +1329,10 @@
     <string name="permissions_open_source_desc">ఈ అనుమతులు ఎలా ఉపయోగించబడుతున్నాయో చూడండి.</string>
     <string name="permissions_open_source_action">కోడ్ చూడటానికి నొక్కండి.</string>
     <string name="permissions_screen_optional_emphasis">ఐచ్ఛికం</string>
+    <string name="permissions_trust_optional">ప్రతి అనుమతి ఐచ్ఛికం</string>
+    <string name="permissions_trust_on_device">మీ డేటా పరికరంలోనే ఉంటుంది</string>
+    <string name="permissions_trust_open_source">పూర్తిగా ఓపెన్ సోర్స్</string>
+    <string name="permissions_trust_view_code">కోడ్ చూడండి</string>
     <string name="permissions_usage_desc">మీరు ఇటీవల ఉపయోగించిన యాప్‌లను సూచనలలో చూపించడానికి అవసరం.</string>
     <string name="setup_action_next">తదుపరి</string>
     <string name="setup_action_skip_permissions">అనుమతులు లేకుండా కొనసాగించు</string>
@@ -1276,33 +1360,12 @@
     <string name="browser_in_app_name">ఇన్-యాప్ బ్రౌజర్</string>
     <string name="open_with_engine">%1$sతో తెరువు</string>
     <string name="search_engine_ai_mode">AI మోడ్</string>
-    <string name="search_engine_amazon">Amazon</string>
-    <string name="search_engine_bing">Bing</string>
     <string name="search_engine_brave">Brave శోధన</string>
-    <string name="search_engine_chatgpt">ChatGPT</string>
-    <string name="search_engine_claude">Claude</string>
     <string name="search_engine_custom">కస్టమ్ శోధన</string>
-    <string name="search_engine_duckduckgo">DuckDuckGo</string>
-    <string name="search_engine_fdroid">F-Droid</string>
-    <string name="search_engine_facebook_marketplace">Facebook Marketplace</string>
-    <string name="search_engine_gemini">Gemini</string>
-    <string name="search_engine_google">Google</string>
     <string name="search_engine_google_drive">Google Drive</string>
     <string name="search_engine_google_maps">Google Maps</string>
     <string name="search_engine_google_photos">Google Photos</string>
-    <string name="search_engine_google_play">Google Play</string>
-    <string name="search_engine_grok">Grok</string>
-    <string name="search_engine_onboarding_description">మీరు మీ శోధన ప్రశ్నను టైప్ చేసి, ఈ శోధన ఇంజిన్‌లలో దేనినైనా నొక్కినప్పుడు, అది ఆయా యాప్‌లలో శోధనను ప్రారంభిస్తుంది. వాటిని ఎక్కువసేపు నొక్కి పట్టుకోవడం ద్వారా మీరు సవరించవచ్చు.</string>
-    <string name="search_engine_perplexity">Perplexity</string>
-    <string name="search_engine_reddit">Reddit</string>
-    <string name="search_engine_spotify">Spotify</string>
-    <string name="search_engine_startpage">Startpage</string>
-    <string name="search_engine_waze">Waze</string>
     <string name="search_engine_wikipedia">Wikipedia</string>
-    <string name="search_engine_x">X</string>
-    <string name="search_engine_you_com">You.com</string>
-    <string name="search_engine_youtube">YouTube</string>
-    <string name="search_engine_youtube_music">YouTube Music</string>
     <string name="search_on_engine">%1$sలో శోధించండి</string>
 
     <!-- ============================================================================
@@ -1310,6 +1373,8 @@
          ============================================================================ -->
     <string name="auto_close_overlay_toggle_desc">ఫలితం తెరిచిన తర్వాత యాప్‌ను స్వయంచాలకంగా మూసివేయి</string>
     <string name="auto_close_overlay_toggle_title">యాప్‌ను స్వయంచాలకంగా మూసివేయి</string>
+    <string name="open_keyboard_button_toggle_title">కీబోర్డ్ తెరువు బటన్</string>
+    <string name="open_keyboard_button_toggle_desc">కీబోర్డ్ తెరిచి లేనప్పుడు కీబోర్డ్ తెరువు &amp; మైక్ బటన్‌ను చూపించు.</string>
     <string name="excluded_item_type_app_results">యాప్ (ఫలితాలు)</string>
     <string name="excluded_item_type_app_shortcut">యాప్ షార్ట్‌కట్</string>
     <string name="excluded_item_type_app_suggestions">యాప్ (సూచనలు)</string>
@@ -1352,9 +1417,7 @@
     <string name="widget_custom_button_change_colour">రంగు మార్చండి</string>
     <string name="widget_custom_button_choose_colour">ఫోల్డర్ రంగును ఎంచుకోండి</string>
     <string name="search_engine_google_translate">గూగుల్ అనువాదం</string>
-    <string name="search_engine_kagi">Kagi</string>
     <string name="search_engine_kagi_assistant">Kagi Assistant</string>
-    <string name="search_engine_muse">Muse</string>
     <string name="tasker_integration_title">Tasker చర్యలు</string>
     <string name="tasker_integration_description">బ్రాడ్‌కాస్ట్ ఇంటెంట్‌లను ఉపయోగించి Tasker చర్యలను సృష్టించండి.</string>
     <string name="tasker_add_intent_title">Tasker బ్రాడ్‌కాస్ట్ ఇంటెంట్‌ను జోడించండి</string>
@@ -1372,7 +1435,8 @@
     <string name="icon_picker_no_icon_packs">యాప్ ఐకాన్‌ను మార్చడానికి ఐకాన్ ప్యాక్‌లు ఏవీ ఇన్‌స్టాల్ చేయబడలేదు.</string>
     <string name="icon_picker_download_icon_packs">డౌన్‌లోడ్ చేయండి</string>
     <string name="app_menu_usage_today">ఈరోజు %1$s ఉపయోగించారు · %2$s సార్లు తెరిచారు</string>
-    <string name="app_menu_version">v%1$s</string>
+    <string name="app_menu_version">వెర్షన్ %1$s</string>
+    <string name="app_menu_details_hint">యాప్ గురించి మరింత సమాచారం చూడటానికి ఎడమవైపు స్వైప్ చేయండి</string>
     <plurals name="app_menu_opened_count"><item quantity="one">%d సారి</item><item quantity="other">%d సార్లు</item></plurals>
     <plurals name="app_menu_usage_hours"><item quantity="one">%d గం.</item><item quantity="other">%d గం.</item></plurals>
     <plurals name="app_menu_usage_minutes"><item quantity="one">%d ని.</item><item quantity="other">%d ని.</item></plurals>
@@ -1387,9 +1451,12 @@
     <string name="speed_bump_explainer_just_enabled">మీరు దీన్ని ఇప్పుడే %1$s కోసం ఆన్ చేశారు</string>
     <string name="speed_bump_overlay_prompt">%1$s త్వరలో తెరుచుకుంటుంది…</string>
     <string name="speed_bump_overlay_title">ఒక దీర్ఘ శ్వాస తీసుకోండి</string>
-    <string name="speed_bump_title">SpeedBump</string>
+    <string name="speed_bump_pause_action">SpeedBump‌ను తాత్కాలికంగా ఆపండి</string>
+    <string name="speed_bump_pause_menu_title">%1$s కోసం SpeedBump‌ను తాత్కాలికంగా ఆపండి</string>
     <string name="speed_bump_outside_quick_search_title">SpeedBumpను విస్తరించండి</string>
     <string name="speed_bump_outside_quick_search_desc">Quick Search బయట యాప్‌లను తెరిచినప్పుడు SpeedBumpను వర్తింపజేయండి</string>
+    <string name="app_lock_outside_quick_search_title">యాప్ లాక్‌ను విస్తరించండి</string>
+    <string name="app_lock_outside_quick_search_desc">లాక్ చేసిన యాప్‌లను Quick Search బయట తెరిచినప్పుడు అన్‌లాక్ చేయమని అడగండి</string>
     <string name="home_upcoming_alarm">రాబోయే అలారం</string>
     <string name="home_upcoming_alarm_hide_app">%1$s నుండి అలారాలను దాచు</string>
     <string name="home_low_battery_saver_off">బ్యాటరీ సేవర్ ఆన్ చేయడానికి నొక్కండి</string>
@@ -1434,7 +1501,6 @@
     <string name="settings_tavily_mode_when_unsupported">బ్యాకప్‌గా</string>
     <string name="settings_tavily_mode_always_desc">ప్రతి మోడల్‌తో వెబ్ సెర్చ్ కోసం ఉపయోగించబడుతుంది.</string>
     <string name="settings_tavily_mode_when_unsupported_desc">ఎంచుకున్న మోడల్ వెబ్ సెర్చ్ చేయలేనప్పుడు మాత్రమే ఉపయోగించబడుతుంది.</string>
-    <string name="settings_weather_no_web_search_warning">వాతావరణానికి వెబ్ ఫలితాలు అవసరం. వెబ్ సెర్చ్‌కు మద్దతు ఇచ్చే మోడల్‌ను ఎంచుకోండి, లేదా API కీ సెటప్‌లో Tavily API కీని జోడించండి.</string>
     <string name="tavily_search_failed_toast">Tavily వెబ్ సెర్చ్ విఫలమైంది. వెబ్ ఫలితాలు లేకుండా సమాధానం ఇస్తోంది.</string>
     <string name="search_hint_reminders">రిమైండర్‌లను వెతకండి…</string>
     <string name="search_hint_bookmarks">బుక్‌మార్క్‌లను వెతకండి…</string>
@@ -1484,7 +1550,6 @@
     <string name="bookmarks_link_label">లింక్</string>
     <string name="bookmarks_invalid_link">చెల్లుబాటు అయ్యే వెబ్ చిరునామాను నమోదు చేయండి</string>
     <string name="reminders_permission_hint">రిమైండర్ నోటిఫికేషన్‌లను చూపడానికి అనుమతి అవసరం. అనుమతించడానికి నొక్కండి.</string>
-    <string name="reminders_home_card_dismiss">హోమ్ నుండి తీసివేయండి</string>
     <string name="settings_include_past_reminders_title">గత రిమైండర్‌లు</string>
     <string name="settings_include_past_reminders_desc">గత రిమైండర్‌లను శోధన ఫలితాల్లో చూపండి</string>
     <string name="app_setting_create_reminder">రిమైండర్‌ను సృష్టించండి</string>

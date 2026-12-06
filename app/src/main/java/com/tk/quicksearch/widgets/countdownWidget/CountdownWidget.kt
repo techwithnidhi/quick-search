@@ -1,11 +1,13 @@
 package com.tk.quicksearch.widgets.countdownWidget
 
+import com.tk.quicksearch.widgets.utils.WidgetMaterialYou
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
@@ -52,6 +54,11 @@ class CountdownWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode: SizeMode = SizeMode.Exact
 
+    companion object {
+        /** Drawn at until the host reports the placed widget's size. */
+        val DEFAULT_SIZE = DpSize(DEFAULT_SIZE_DP.dp, DEFAULT_SIZE_DP.dp)
+    }
+
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
@@ -84,7 +91,7 @@ class CountdownWidget : GlanceAppWidget() {
                 config.style.backgroundAlpha <= 0f -> GlanceModifier
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                     GlanceModifier
-                        .background(DayNightColorProvider(day = dayColors.background, night = nightColors.background))
+                        .background(WidgetMaterialYou.backgroundProvider(config.style, dayColors.background, nightColors.background))
                         .cornerRadius(config.style.borderRadiusDp.dp)
                 // Corner radii need Android 12+ in Glance, so older versions draw the card as a bitmap.
                 else ->

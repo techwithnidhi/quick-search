@@ -52,107 +52,134 @@ internal fun computeInitialSpan(
 }
 
 /**
- * Lays out widgets on the panel grid.
+ * Lays out widgets on the panel's pages, each [pageRows] rows tall.
  *
- * Honors stored coordinates when valid and non-overlapping; otherwise flows the widget into the
- * first free slot. Always returns widgets in their original input order.
+ * Honors stored coordinates when valid, non-overlapping, and inside their page; otherwise flows
+ * the widget into the first free slot on its page. A widget its page has no room for moves on to
+ * the next page, after the widgets already there. With [compactPages], pages left empty are
+ * dropped so later pages move up. Always returns widgets in their original input order.
  */
 internal fun resolveWidgetGridLayout(
     widgets: List<PanelWidgetInfo>,
     specs: Map<Int, WidgetGridSpec>,
+    pageRows: Int = Int.MAX_VALUE,
+    compactPages: Boolean = true,
 ): List<PanelWidgetInfo> {
     if (widgets.isEmpty()) return widgets
 
-    val occupied = mutableSetOf<Pair<Int, Int>>()
     val placedById = LinkedHashMap<Int, PanelWidgetInfo>()
-
-    widgets.forEach { widget ->
-        val spec = specs[widget.appWidgetId]
-        val minColumnSpan = spec?.minColumnSpan ?: 1
-        val minRowSpan = spec?.minRowSpan ?: 1
-        val columnSpan =
-            (widget.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN)
-                .coerceIn(minColumnSpan, WIDGET_PANEL_GRID_COLUMNS)
-        val rowSpan =
-            (widget.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN)
-                .coerceIn(minRowSpan, WIDGET_PANEL_MAX_ROW_SPAN)
-        val requestedColumn = widget.column?.coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - columnSpan)
-        val requestedRow = widget.row?.coerceAtLeast(0)
-        val position =
-            if (
-                requestedColumn != null &&
-                requestedRow != null &&
-                canPlace(
-                    occupied = occupied,
-                    column = requestedColumn,
-                    row = requestedRow,
-                    columnSpan = columnSpan,
-                    rowSpan = rowSpan,
-                )
-            ) {
-                requestedColumn to requestedRow
-            } else {
-                findFirstAvailablePosition(
-                    occupied = occupied,
-                    columnSpan = columnSpan,
-                    rowSpan = rowSpan,
-                )
+    val byPage = widgets.groupBy { it.pageOrZero() }
+    val lastStoredPage = byPage.keys.max()
+    var carried = emptyList<PanelWidgetInfo>()
+    var page = 0
+    while (page <= lastStoredPage || carried.isNotEmpty()) {
+        val occupied = mutableSetOf<Pair<Int, Int>>()
+        val native = byPage[page].orEmpty()
+        val nextCarried = mutableListOf<PanelWidgetInfo>()
+        (native + carried).forEachIndexed { index, widget ->
+            val spec = specs[widget.appWidgetId]
+            val minColumnSpan = spec?.minColumnSpan ?: 1
+            val minRowSpan = spec?.minRowSpan ?: 1
+            val columnSpan =
+                (widget.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN)
+                    .coerceIn(minColumnSpan, WIDGET_PANEL_GRID_COLUMNS)
+            val rowSpan =
+                (widget.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN)
+                    .coerceIn(minRowSpan, WIDGET_PANEL_MAX_ROW_SPAN)
+                    .coerceAtMost(maxOf(pageRows, minRowSpan))
+            val maxRow = pageRows - rowSpan
+            val requestedColumn = widget.column?.coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - columnSpan)
+            val requestedRow = widget.row?.coerceAtLeast(0)
+            val position =
+                if (
+                    index < native.size &&
+                    requestedColumn != null &&
+                    requestedRow != null &&
+                    requestedRow <= maxRow &&
+                    canPlace(occupied, requestedColumn, requestedRow, columnSpan, rowSpan)
+                ) {
+                    requestedColumn to requestedRow
+                } else {
+                    findFirstAvailablePosition(occupied, columnSpan, rowSpan, maxRow)
+                        // Taller than a page: it gets an empty page to itself.
+                        ?: (0 to 0).takeIf { occupied.isEmpty() }
+                }
+            if (position == null) {
+                nextCarried += widget
+                return@forEachIndexed
             }
-
-        markOccupied(
-            occupied = occupied,
-            column = position.first,
-            row = position.second,
-            columnSpan = columnSpan,
-            rowSpan = rowSpan,
-        )
-        placedById[widget.appWidgetId] =
-            widget.copy(
-                column = position.first,
-                row = position.second,
-                columnSpan = columnSpan,
-                rowSpan = rowSpan,
-            )
+            markOccupied(occupied, position.first, position.second, columnSpan, rowSpan)
+            placedById[widget.appWidgetId] =
+                widget.copy(
+                    column = position.first,
+                    row = position.second,
+                    columnSpan = columnSpan,
+                    rowSpan = rowSpan,
+                    panelPage = page.takeIf { it > 0 },
+                )
+        }
+        carried = nextCarried
+        page++
     }
 
-    return compactEmptyRows(widgets.map { placedById[it.appWidgetId] ?: it })
+    val placed = widgets.map { placedById[it.appWidgetId] ?: it }
+    if (!compactPages) return placed
+    // Pages left empty close, except the first, which always stays.
+    val usedPages =
+        (placed.mapTo(sortedSetOf()) { it.pageOrZero() } + 0)
+            .sorted()
+            .withIndex()
+            .associate { (index, used) -> used to index }
+    return placed.map { widget ->
+        val compacted = usedPages.getValue(widget.pageOrZero())
+        if (compacted == widget.pageOrZero()) widget else widget.copy(panelPage = compacted.takeIf { it > 0 })
+    }
 }
 
 /**
- * Reorders the dragged widget to the requested cell and re-stacks the whole layout so there are
- * never gaps or overlaps, regardless of the widgets having different heights.
+ * Places the dragged widget at the requested cell, keeping any empty space the user left between
+ * widgets. Widgets the dragged one doesn't touch stay exactly where they are.
  *
- * The dragged widget's order position is decided by its *leading edge* crossing a neighbour's
- * centre — its bottom edge when it sits below a neighbour, its top edge when above. A reorder
- * therefore triggers only once the dragged widget is pushed past the midpoint of the neighbour it
- * is crossing, which feels stable in both directions and works even when the two widgets have very
- * different heights (a pure centre-vs-centre test can never lift a tall widget above a short one).
- * Every widget then keeps its column and is packed into the topmost row where it fits — this both
- * preserves side-by-side arrangements and closes any empty rows left behind by the move.
+ * When the target lands on exactly one same-sized widget, the two swap. Otherwise each widget the
+ * dragged one now covers moves, within its own column, to the nearest rows where it fits (upward
+ * on a tie, so it can take the space the dragged widget left). Any widget, including the last,
+ * can move down to leave empty space above it.
  *
- * All vertical positions are scaled by 2 so centres (row + rowSpan / 2) stay in integer space.
+ * When that would push a covered widget past the bottom of a page [pageRows] tall, the widgets
+ * between the dragged one's old and new rows shift past it instead (see [reorderWithinColumns]),
+ * so a widget dragged up stays up rather than being pushed back down when the page is resolved.
  */
 internal fun moveWidgetToCell(
     widgets: List<PanelWidgetInfo>,
     appWidgetId: Int,
     targetColumn: Int,
     targetRow: Int,
+    targetPage: Int? = null,
+    pageRows: Int = Int.MAX_VALUE,
 ): List<PanelWidgetInfo> {
     val current = widgets.firstOrNull { it.appWidgetId == appWidgetId } ?: return widgets
     val columnSpan = current.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN
     val rowSpan = current.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN
+    val page = targetPage ?: current.pageOrZero()
+    // Widgets on other pages are never touched.
+    val others = widgets.filter { it.appWidgetId != appWidgetId && it.pageOrZero() == page }
     val clampedTargetColumn = targetColumn.coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - columnSpan)
     val clampedTargetRow = targetRow.coerceAtLeast(0)
-    val moved = current.copy(column = clampedTargetColumn, row = clampedTargetRow)
+    val moved =
+        current.copy(column = clampedTargetColumn, row = clampedTargetRow, panelPage = page.takeIf { it > 0 })
+    if (moved == current) return widgets
 
-    // Fast path: if the target rect lands on exactly one same-sized widget, swap the two. This
-    // keeps a clean swap for equal-size neighbours on either axis (e.g. two half-width widgets
-    // sitting side by side). Such a swap is always valid: the two rects were each in-bounds and
-    // occupied only by the other widget, so nothing else can overlap after the exchange.
-    val overlapping = widgets.filter { it.appWidgetId != appWidgetId && widgetsOverlap(it, moved) }
+    val overlapping = others.filter { widgetsOverlap(it, moved) }
+    if (overlapping.isEmpty()) {
+        return widgets.map { if (it.appWidgetId == appWidgetId) moved else it }
+    }
+
+    // Fast path: if the target rect lands on exactly one same-sized widget, swap the two. Such a
+    // swap is always valid: the two rects were each in-bounds and occupied only by the other.
     val swapTarget = overlapping.singleOrNull()
     if (
         swapTarget != null &&
+        current.pageOrZero() == page &&
         (swapTarget.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN) == columnSpan &&
         (swapTarget.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN) == rowSpan
     ) {
@@ -165,46 +192,129 @@ internal fun moveWidgetToCell(
         }
     }
 
-    val baseCenter = (current.row ?: 0) * 2 + rowSpan
-    val topEdge = clampedTargetRow * 2
-    val bottomEdge = (clampedTargetRow + rowSpan) * 2
-
-    val others =
-        widgets
-            .filterNot { it.appWidgetId == appWidgetId }
-            .sortedWith(
-                compareBy(
-                    { (it.row ?: 0) * 2 + (it.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN) },
-                    { it.column ?: 0 },
-                ),
+    val displacedIds = overlapping.mapTo(mutableSetOf()) { it.appWidgetId }
+    val occupied = mutableSetOf<Pair<Int, Int>>()
+    markOccupied(occupied, clampedTargetColumn, clampedTargetRow, columnSpan, rowSpan)
+    others
+        .filterNot { it.appWidgetId in displacedIds }
+        .forEach { item ->
+            markOccupied(
+                occupied,
+                item.column ?: 0,
+                item.rowOrZero(),
+                item.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN,
+                item.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN,
             )
-    val insertionIndex =
-        others.count { item ->
-            val itemCenter = (item.row ?: 0) * 2 + (item.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN)
-            // Count neighbours that end up above the dragged widget.
-            if (itemCenter <= baseCenter) {
-                // Originally at/above: stays above until the dragged top rises past its centre.
-                topEdge >= itemCenter
-            } else {
-                // Originally below: moves above once the dragged bottom passes its centre.
-                bottomEdge > itemCenter
-            }
         }
 
-    val ordered = others.toMutableList().apply { add(insertionIndex, moved) }
-
-    val occupied = mutableSetOf<Pair<Int, Int>>()
-    val placedById = mutableMapOf<Int, PanelWidgetInfo>()
-    ordered.forEach { item ->
+    val placedById = mutableMapOf(appWidgetId to moved)
+    overlapping.sortedWith(compareBy({ it.rowOrZero() }, { it.column ?: 0 })).forEach { item ->
         val itemColumnSpan = item.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN
         val itemRowSpan = item.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN
         val itemColumn = (item.column ?: 0).coerceIn(0, WIDGET_PANEL_GRID_COLUMNS - itemColumnSpan)
-        var row = 0
-        while (!canPlace(occupied, itemColumn, row, itemColumnSpan, itemRowSpan)) row++
+        val row = nearestFreeRow(occupied, itemColumn, item.rowOrZero(), itemColumnSpan, itemRowSpan)
         markOccupied(occupied, itemColumn, row, itemColumnSpan, itemRowSpan)
         placedById[item.appWidgetId] = item.copy(column = itemColumn, row = row)
     }
+    val overflowsPage = placedById.values.any { it.appWidgetId != appWidgetId && it.bottomRow() > pageRows }
+    if (overflowsPage && current.pageOrZero() == page && clampedTargetColumn == current.column) {
+        reorderWithinColumns(widgets, current, clampedTargetRow)?.let { return it }
+    }
     return widgets.map { placedById[it.appWidgetId] ?: it }
+}
+
+/**
+ * Moves [current] vertically to [targetRow] by sliding the widgets between its old and new rows
+ * past it, like reordering a list. Only widgets that sit entirely within [current]'s columns can
+ * slide; returns null when another widget straddles those columns in the way.
+ */
+private fun reorderWithinColumns(
+    widgets: List<PanelWidgetInfo>,
+    current: PanelWidgetInfo,
+    targetRow: Int,
+): List<PanelWidgetInfo>? {
+    val column = current.column ?: 0
+    val columnSpan = current.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN
+    val rowSpan = current.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN
+    val movingUp = targetRow < current.rowOrZero()
+    if (targetRow == current.rowOrZero()) return null
+    val band =
+        widgets.filter { other ->
+            other.appWidgetId != current.appWidgetId &&
+                other.pageOrZero() == current.pageOrZero() &&
+                horizontallyOverlaps(other, current) &&
+                if (movingUp) {
+                    other.bottomRow() > targetRow && other.rowOrZero() < current.rowOrZero()
+                } else {
+                    other.rowOrZero() < targetRow + rowSpan && other.rowOrZero() >= current.bottomRow()
+                }
+        }
+    if (band.isEmpty()) return null
+    val fitsColumns =
+        band.all { other ->
+            val otherColumn = other.column ?: 0
+            otherColumn >= column &&
+                otherColumn + (other.columnSpan ?: WIDGET_PANEL_DEFAULT_COLUMN_SPAN) <= column + columnSpan
+        }
+    if (!fitsColumns) return null
+    val bandIds = band.mapTo(mutableSetOf()) { it.appWidgetId }
+    val newRow =
+        if (movingUp) {
+            minOf(targetRow, band.minOf { it.rowOrZero() })
+        } else {
+            maxOf(targetRow + rowSpan, band.maxOf { it.bottomRow() }) - rowSpan
+        }
+    val shift = if (movingUp) rowSpan else -rowSpan
+    val result =
+        widgets.map { item ->
+            when {
+                item.appWidgetId == current.appWidgetId -> current.copy(row = newRow)
+                item.appWidgetId in bandIds -> item.copy(row = item.rowOrZero() + shift)
+                else -> item
+            }
+        }
+    val onPage = result.filter { it.pageOrZero() == current.pageOrZero() }
+    val overlaps = onPage.indices.any { i -> (i + 1 until onPage.size).any { j -> widgetsOverlap(onPage[i], onPage[j]) } }
+    return result.takeUnless { overlaps }
+}
+
+/** The free row closest to [preferredRow] for a rect in [column]; upward wins a tie. */
+private fun nearestFreeRow(
+    occupied: Set<Pair<Int, Int>>,
+    column: Int,
+    preferredRow: Int,
+    columnSpan: Int,
+    rowSpan: Int,
+): Int {
+    var distance = 0
+    while (true) {
+        val up = preferredRow - distance
+        if (up >= 0 && canPlace(occupied, column, up, columnSpan, rowSpan)) return up
+        val down = preferredRow + distance
+        if (distance > 0 && canPlace(occupied, column, down, columnSpan, rowSpan)) return down
+        distance++
+    }
+}
+
+/** Move by one column or one row; the result keeps any empty space between widgets. */
+internal fun moveWidgetByStep(
+    widgets: List<PanelWidgetInfo>,
+    appWidgetId: Int,
+    columnDelta: Int,
+    rowDelta: Int,
+    pageRows: Int = Int.MAX_VALUE,
+): List<PanelWidgetInfo>? {
+    val widget = widgets.firstOrNull { it.appWidgetId == appWidgetId } ?: return null
+    if (columnDelta == 0 && rowDelta == 0) return null
+    val moved =
+        moveWidgetToCell(
+            widgets,
+            appWidgetId,
+            (widget.column ?: 0) + columnDelta.coerceIn(-1, 1),
+            widget.rowOrZero() + rowDelta.coerceIn(-1, 1),
+            pageRows = pageRows,
+        )
+    return moved.takeUnless { it == widgets }
 }
 
 /**
@@ -237,6 +347,7 @@ internal fun resizeWidgetInGrid(
         val blocksAbove =
             widgets.any { other ->
                 other.appWidgetId != appWidgetId &&
+                    other.pageOrZero() == updated.pageOrZero() &&
                     horizontallyOverlaps(other, updated) &&
                     other.rowOrZero() < updated.rowOrZero() &&
                     other.bottomRow() > updated.rowOrZero()
@@ -265,7 +376,7 @@ private fun cascadePushDown(
 
     val others =
         byId.values
-            .filter { it.appWidgetId != anchorAppWidgetId }
+            .filter { it.appWidgetId != anchorAppWidgetId && it.pageOrZero() == anchor.pageOrZero() }
             .sortedBy { it.row ?: 0 }
 
     for (widget in others) {
@@ -286,11 +397,13 @@ private fun cascadePushDown(
 }
 
 private fun PanelWidgetInfo.rowOrZero(): Int = row ?: 0
+internal fun PanelWidgetInfo.pageOrZero(): Int = panelPage ?: 0
 private fun PanelWidgetInfo.bottomRow(): Int =
     (row ?: 0) + (rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN)
 
 private fun widgetsOverlap(a: PanelWidgetInfo, b: PanelWidgetInfo): Boolean =
-    horizontallyOverlaps(a, b) && a.rowOrZero() < b.bottomRow() && b.rowOrZero() < a.bottomRow()
+    a.pageOrZero() == b.pageOrZero() &&
+        horizontallyOverlaps(a, b) && a.rowOrZero() < b.bottomRow() && b.rowOrZero() < a.bottomRow()
 
 private fun horizontallyOverlaps(a: PanelWidgetInfo, b: PanelWidgetInfo): Boolean {
     val aLeft = a.column ?: 0
@@ -413,13 +526,15 @@ private fun dpToGridSpan(
     return max(1, rawSpan)
 }
 
-private fun findFirstAvailablePosition(
+/** First free slot whose top row is at most [maxRow], or null when there is none. */
+internal fun findFirstAvailablePosition(
     occupied: Set<Pair<Int, Int>>,
     columnSpan: Int,
     rowSpan: Int,
-): Pair<Int, Int> {
+    maxRow: Int = Int.MAX_VALUE,
+): Pair<Int, Int>? {
     var row = 0
-    while (true) {
+    while (row <= maxRow) {
         for (column in 0..(WIDGET_PANEL_GRID_COLUMNS - columnSpan)) {
             if (canPlace(occupied, column, row, columnSpan, rowSpan)) {
                 return column to row
@@ -427,35 +542,10 @@ private fun findFirstAvailablePosition(
         }
         row++
     }
+    return null
 }
 
-/** Removes fully empty grid rows while preserving widget order, spans, and columns. */
-private fun compactEmptyRows(widgets: List<PanelWidgetInfo>): List<PanelWidgetInfo> {
-    if (widgets.isEmpty()) return widgets
-
-    val occupiedRows = mutableSetOf<Int>()
-    widgets.forEach { widget ->
-        val top = widget.row ?: 0
-        val bottom = top + (widget.rowSpan ?: WIDGET_PANEL_DEFAULT_ROW_SPAN)
-        for (row in top until bottom) occupiedRows += row
-    }
-
-    val highestBottom = occupiedRows.maxOrNull()?.plus(1) ?: return widgets
-    val emptyRowsBefore = IntArray(highestBottom)
-    var emptyRowCount = 0
-    for (row in 0 until highestBottom) {
-        emptyRowsBefore[row] = emptyRowCount
-        if (row !in occupiedRows) emptyRowCount++
-    }
-    if (emptyRowCount == 0) return widgets
-
-    return widgets.map { widget ->
-        val row = widget.row ?: 0
-        widget.copy(row = row - emptyRowsBefore[row])
-    }
-}
-
-private fun canPlace(
+internal fun canPlace(
     occupied: Set<Pair<Int, Int>>,
     column: Int,
     row: Int,
@@ -470,7 +560,7 @@ private fun canPlace(
     return true
 }
 
-private fun markOccupied(
+internal fun markOccupied(
     occupied: MutableSet<Pair<Int, Int>>,
     column: Int,
     row: Int,

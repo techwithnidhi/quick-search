@@ -1,10 +1,11 @@
 package com.tk.quicksearch.tools.aiTools
 
+import com.tk.quicksearch.shared.ui.theme.AppColors
+import com.tk.quicksearch.shared.ui.components.AppButtonTone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,12 +29,13 @@ import com.tk.quicksearch.R
 import com.tk.quicksearch.search.core.CurrencyConverterState
 import com.tk.quicksearch.search.core.CurrencyConverterStatus
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
-import com.tk.quicksearch.tools.aiSearch.GeminiLoadingAnimation
+import com.tk.quicksearch.tools.aiSearch.InformationCardLoadingAnimation
 import com.tk.quicksearch.tools.aiSearch.GeminiResultCard
 import java.util.Currency
 import java.util.Locale
 import java.text.NumberFormat
 import java.math.RoundingMode
+import com.tk.quicksearch.shared.ui.components.AppTonalButton
 
 @Composable
 fun CurrencyConverterResult(
@@ -53,11 +54,17 @@ fun CurrencyConverterResult(
                 null
             }
 
+    val freshness =
+            currencyConverterState.ratesFetchedAtMillis
+                    ?.takeIf { currencyConverterState.status == CurrencyConverterStatus.Success }
+                    ?.let { stringResource(R.string.currency_converter_updated, formatCurrencyFreshness(it)) }
+
     GeminiResultCard(
             showWallpaperBackground = showWallpaperBackground,
             showAttribution = false,
             usedModelId = null,
             copyText = copyText,
+            footerText = freshness,
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -66,7 +73,7 @@ fun CurrencyConverterResult(
             ) {
                 when (currencyConverterState.status) {
                     CurrencyConverterStatus.Loading -> {
-                        GeminiLoadingAnimation()
+                        InformationCardLoadingAnimation()
                     }
                     CurrencyConverterStatus.Success -> {
                         val amount =
@@ -83,18 +90,8 @@ fun CurrencyConverterResult(
                                 } else {
                                     code.takeIf { it.isNotBlank() }
                                 }
-                        val updatedAt = currencyConverterState.ratesFetchedAtMillis
-                        val freshness =
-                                if (updatedAt != null) {
-                                    stringResource(
-                                            R.string.currency_converter_updated,
-                                            formatCurrencyFreshness(updatedAt),
-                                    )
-                                } else {
-                                    null
-                                }
                         Box(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 143.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = CurrencyConverterMinHeight),
                         ) {
                             Column {
                                 Text(
@@ -110,23 +107,12 @@ fun CurrencyConverterResult(
                                     )
                                 }
                             }
-                            if (freshness != null) {
-                                Text(
-                                        text = freshness,
-                                        modifier =
-                                                Modifier.fillMaxWidth()
-                                                        .align(Alignment.BottomCenter),
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                )
-                            }
                         }
                     }
                     CurrencyConverterStatus.Error -> {
                         // Same min height as the success layout so the card doesn't jump between states.
                         Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 143.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = CurrencyConverterMinHeight),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement =
                                         Arrangement.spacedBy(
@@ -165,19 +151,16 @@ internal fun SearchOnGoogleButton(
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
 ) {
-    FilledTonalButton(
+    AppTonalButton(
             onClick = onClick,
-            modifier = modifier.height(40.dp),
-            colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                    ),
-            contentPadding = PaddingValues(horizontal = DesignTokens.SpacingLarge, vertical = 0.dp),
+            modifier = modifier,
+            tone = AppButtonTone.Secondary,
+            contentPadding = PaddingValues(horizontal = DesignTokens.SpacingLarge),
     ) {
         Icon(
                 painter = painterResource(R.drawable.google),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(DesignTokens.ButtonIconSizeSmall),
                 tint = Color.Unspecified,
         )
         Spacer(modifier = Modifier.width(DesignTokens.SpacingSmall))
@@ -214,3 +197,6 @@ private fun getCurrencySymbolForCode(code: String): String? {
             ?.trim()
             ?.takeIf { it.isNotBlank() && !it.equals(normalizedCode, ignoreCase = true) }
 }
+
+/** Shared min height of the success and error layouts so the card doesn't jump between states. */
+private val CurrencyConverterMinHeight = 144.dp

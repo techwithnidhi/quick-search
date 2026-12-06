@@ -1,5 +1,8 @@
 package com.tk.quicksearch.search.searchScreen.searchRoute
 
+import com.tk.quicksearch.settings.settingsDetailScreen.SettingsDetailType
+import com.tk.quicksearch.search.appSettings.AppSettingsTarget
+import com.tk.quicksearch.search.apps.appLock.AppLockAccessibilityDisclosureHost
 import com.tk.quicksearch.search.apps.speedBump.SpeedBumpAccessibilityDisclosureHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,26 +15,27 @@ import androidx.compose.ui.platform.LocalContext
 import com.tk.quicksearch.pinnedNotifications.PinnedNotifications
 import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.SearchViewModel
-import com.tk.quicksearch.search.appSettings.AppSettingsDestination
-import com.tk.quicksearch.settings.settingsDetailScreen.AiApiKeyRequiredDialog
-import com.tk.quicksearch.settings.settingsDetailScreen.AppSuggestionTabsDialog
-import com.tk.quicksearch.settings.settingsDetailScreen.GestureSettingsDialogs
+import com.tk.quicksearch.settings.appearanceSettings.LauncherIconDrawer
+import com.tk.quicksearch.settings.appearanceSettings.PinnedSectionsOrderDrawer
+import com.tk.quicksearch.settings.aiSettings.AiApiKeyRequiredDialog
+import com.tk.quicksearch.settings.gestureSettings.GestureSettingsDialogs
 import com.tk.quicksearch.settings.settingsDetailScreen.PinnedNotificationItemsDialog
 import com.tk.quicksearch.settings.settingsDetailScreen.PriorityReorderDialog
-import com.tk.quicksearch.settings.settingsDetailScreen.rememberGestureSettingsState
+import com.tk.quicksearch.settings.settingsDetailScreen.TOP_MATCHES_DRAWER_HEIGHT_FRACTION
+import com.tk.quicksearch.settings.gestureSettings.rememberGestureSettingsState
 import com.tk.quicksearch.settings.shared.SettingsCommand
 import com.tk.quicksearch.settings.settingsScreen.AppLanguagePickerDialog
 import com.tk.quicksearch.settings.settingsScreen.SettingsBackupFlow
 import com.tk.quicksearch.settings.settingsScreen.SettingsBackupRequest
 import com.tk.quicksearch.settings.shared.applySettingsCommand
 import com.tk.quicksearch.shared.util.AppLanguageManager
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
 import com.tk.quicksearch.tools.aiSearch.ModelPickerDialog
 
 /** Settings dialogs opened directly from app-setting search results. */
 internal enum class AppSettingRouteDialog {
     TOP_MATCHES_PRIORITY,
-    APP_SUGGESTION_TABS,
+    LAUNCHER_ICON,
+    PINNED_SECTIONS_ORDER,
     PINNED_NOTIFICATION_ITEMS,
     API_KEY_REQUIRED,
     AI_MODEL,
@@ -49,11 +53,12 @@ internal fun AppSettingRouteDialogs(
     val activeDialog = settingActions.activeDialog
     val onDismiss = { activeDialog.value = null }
     SpeedBumpAccessibilityDisclosureHost(settingActions.speedBumpToggle)
+    AppLockAccessibilityDisclosureHost(settingActions.appLockToggle)
     when (activeDialog.value) {
         AppSettingRouteDialog.TOP_MATCHES_PRIORITY -> {
             val priorityItems =
                 remember(uiState.topMatchesSectionOrder) {
-                    uiState.topMatchesSectionOrder.filter(FeatureFlags::isSearchSectionEnabled)
+                    uiState.topMatchesSectionOrder
                 }
             PriorityReorderDialog(
                 items = priorityItems,
@@ -65,14 +70,20 @@ internal fun AppSettingRouteDialogs(
                     viewModel.applySettingsCommand(SettingsCommand.TopMatchesSectionEnabled(section, enabled))
                 },
                 onDismiss = onDismiss,
+                heightFraction = TOP_MATCHES_DRAWER_HEIGHT_FRACTION,
             )
         }
-        AppSettingRouteDialog.APP_SUGGESTION_TABS ->
-            AppSuggestionTabsDialog(
-                enabledTabs = uiState.enabledAppSuggestionTabs,
-                onTabEnabledChange = { tab, enabled ->
-                    viewModel.applySettingsCommand(SettingsCommand.AppSuggestionTabEnabled(tab, enabled))
-                },
+        AppSettingRouteDialog.LAUNCHER_ICON ->
+            LauncherIconDrawer(
+                selectedIcon = uiState.launcherAppIcon,
+                onIconSelected = viewModel::setLauncherAppIcon,
+                onDismissRequest = onDismiss,
+            )
+        AppSettingRouteDialog.PINNED_SECTIONS_ORDER ->
+            PinnedSectionsOrderDrawer(
+                homePinnedSectionOrder = uiState.homePinnedSectionOrder,
+                pinnedAppShortcutsInAppGrid = uiState.pinnedAppShortcutsInAppGrid,
+                onOrderChange = viewModel::setHomePinnedSectionOrder,
                 onDismiss = onDismiss,
             )
         AppSettingRouteDialog.PINNED_NOTIFICATION_ITEMS -> {
@@ -96,7 +107,7 @@ internal fun AppSettingRouteDialogs(
             AiApiKeyRequiredDialog(
                 onDismiss = onDismiss,
                 onSetupKey = {
-                    settingActions.onOpenAppSettingDestination(AppSettingsDestination.API_KEY_SETUP)
+                    settingActions.onOpenAppSettingDestination(AppSettingsTarget.Page(SettingsDetailType.API_KEY_SETUP))
                 },
             )
         AppSettingRouteDialog.AI_MODEL -> {

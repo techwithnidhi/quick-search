@@ -1,13 +1,18 @@
 package com.tk.quicksearch.search.searchScreen.searchRoute
 
+import com.tk.quicksearch.search.apps.AllAppsDrawerController
+import com.tk.quicksearch.shared.ui.components.AppMessages
+import com.tk.quicksearch.shared.ui.components.LocalOpenPopupTracker
+import com.tk.quicksearch.shared.ui.components.rememberSearchSurfacePopupTracker
+import com.tk.quicksearch.settings.settingsDetailScreen.SettingsDetailType
+import com.tk.quicksearch.search.appSettings.AppSettingsTarget
 import com.tk.quicksearch.search.searchScreen.LocalPinnedGlanceOnly
+import com.tk.quicksearch.search.searchScreen.forOverlayBackground
 import com.tk.quicksearch.search.searchScreen.forPinnedGlanceOnly
 import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.speech.RecognizerIntent
-import android.widget.Toast
+import com.tk.quicksearch.search.voiceSearch.rememberVoiceInputStarter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -15,6 +20,7 @@ import com.tk.quicksearch.search.core.intentHelpers.FileIntents
 import com.tk.quicksearch.shared.ui.components.AppUndoSnackbarHost
 import com.tk.quicksearch.shared.ui.components.LocalPopupOverlayContent
 import com.tk.quicksearch.shared.ui.components.LocalShowUndoSnackbar
+import com.tk.quicksearch.shared.ui.components.LocalUndoSnackbarAnchor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tk.quicksearch.searchEngines.shared.LocalAiSearchMultiModelLauncher
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,18 +45,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tk.quicksearch.R
+import com.tk.quicksearch.search.appSettings.BooleanSettings
 import com.tk.quicksearch.app.UpdateHelper
-import com.tk.quicksearch.search.core.AccentColorMode
-import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.core.ItemCustomizationRemover
 import com.tk.quicksearch.search.core.LocalItemCustomizationRemover
 import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.SearchViewModel
-import com.tk.quicksearch.search.core.SearchEngine
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.search.core.SearchTarget
 import com.tk.quicksearch.search.data.preferences.SwipeGestureAction
 import com.tk.quicksearch.search.data.preferences.HomeSwipeGestureAction
-import com.tk.quicksearch.search.appSettings.AppSettingsDestination
 import com.tk.quicksearch.search.appSettings.LocalOpenAppSettingDestination
 import com.tk.quicksearch.search.appSettings.LocalAppSettingInlineControls
 import com.tk.quicksearch.search.deviceSettings.DeviceSetting
@@ -70,7 +75,7 @@ import com.tk.quicksearch.search.apps.swipeGestures.AppSwipeGestures
 import com.tk.quicksearch.shared.permissions.PermissionHelper
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.isDefaultHomeApp
-import com.tk.quicksearch.settings.settingsDetailScreen.NotesNavigationMemory
+import com.tk.quicksearch.settings.notesSettings.NotesNavigationMemory
 import com.tk.quicksearch.search.data.preferences.CalendarPreferences
 import com.tk.quicksearch.search.searchScreen.SearchScreen as SearchScreenComposable
 import com.tk.quicksearch.search.searchScreen.LocalHomeHorizontalSwipeHandler
@@ -85,8 +90,8 @@ fun SearchRoute(
     onOpenAiSearchConfigure: () -> Unit = {},
     onOpenToolsSettings: () -> Unit = {},
     onOpenCustomToolSettings: (String) -> Unit = {},
-    onOpenReleaseNotesFeatures: () -> Unit = {},
-    onOpenAppSettingDestination: (AppSettingsDestination) -> Unit = {},
+    onOpenReleaseNotesPage: (SettingsDetailType) -> Unit = {},
+    onOpenAppSettingDestination: (AppSettingsTarget.Host) -> Unit = {},
     onOpenNotesDetail: (Long?) -> Unit = {},
     onOpenNotificationHistory: () -> Unit = {},
     onOpenWidgetsPanelFromSwipe: (() -> Unit)? = null,
@@ -100,7 +105,7 @@ fun SearchRoute(
     overlaySnackbarHostState: SnackbarHostState? = null,
     onOverlayExpandRequest: (() -> Unit)? = null,
     isOverlayExpanded: Boolean = false,
-    onOverlayNumberKeyboardUiChanged: ((Boolean, Boolean) -> Unit)? = null,
+    onOverlayNumberPadChanged: ((com.tk.quicksearch.search.searchScreen.numberPad.SearchNumberPadState?) -> Unit)? = null,
     onOverlayScrollableContentChanged: ((Boolean) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,31 +124,11 @@ fun SearchRoute(
         searchScreenSnapshot = null
     }
     val pinnedGlanceOnly = LocalPinnedGlanceOnly.current
-    val searchScreenState = (searchScreenSnapshot ?: uiState).let { if (pinnedGlanceOnly) it.forPinnedGlanceOnly() else it }
+    val searchScreenState = (searchScreenSnapshot ?: uiState)
+        .let { if (isOverlayPresentation) it.forOverlayBackground() else it }
+        .let { if (pinnedGlanceOnly) it.forPinnedGlanceOnly() else it }
     val context = LocalContext.current
-    val voiceInputLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                ?.takeIf(String::isNotBlank)
-                ?.let(viewModel::onQueryChange)
-        }
-    val startVoiceInput: () -> Unit = {
-        val intent =
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(
-                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                )
-                putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.app_name))
-            }
-        try {
-            voiceInputLauncher.launch(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.voice_input_not_available, Toast.LENGTH_SHORT).show()
-        }
-    }
+    val startVoiceInput = rememberVoiceInputStarter(viewModel::onQueryChange)
 
     val nicknameUpdateVersion = uiState.nicknameUpdateVersion
     val getAppNickname: (String) -> String? =
@@ -220,7 +205,6 @@ fun SearchRoute(
         viewModel.dismissContactMethodsBottomSheet()
     }
     var showPermissionSettingsDialog by remember { mutableStateOf(false) }
-    var showSecondaryRankingDialog by remember { mutableStateOf(false) }
     var showIconPackDialog by remember { mutableStateOf(false) }
     var showDefaultCalendarDialog by remember { mutableStateOf(false) }
     var pendingPermissionSettingsAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -288,6 +272,8 @@ fun SearchRoute(
 
     val isAppSettingToggleChecked = rememberAppSettingToggleChecked(uiState)
 
+    // Created here rather than with the gestures so setting rows can open the drawer too.
+    val allAppsDrawer = remember { AllAppsDrawerController() }
     val settingActions = rememberRouteSettingActions(
         viewModel = viewModel,
         uiState = uiState,
@@ -295,10 +281,10 @@ fun SearchRoute(
         onShowToast = onShowToast,
         onPendingDirectDialToggleChange = { pendingDirectDialToggleFromAppSetting = it },
         onCallPermissionRequest = { callPermissionLauncher?.launch(Manifest.permission.CALL_PHONE) },
-        onShowSecondaryRankingDialog = { showSecondaryRankingDialog = true },
         onShowIconPackDialog = { showIconPackDialog = true },
         onShowDefaultCalendarDialog = { showDefaultCalendarDialog = true },
         onOpenAppSettingDestination = onOpenAppSettingDestination,
+        onOpenAllAppsDrawer = allAppsDrawer::open,
     )
     val onAppSettingToggle = settingActions.onAppSettingToggle
     val onAppSettingClick = settingActions.onAppSettingClick
@@ -334,8 +320,9 @@ fun SearchRoute(
         }
     }
 
+    // Only the overlay's pinned glance popup wraps its content; the split overlay fills its region.
     val containerModifier =
-        if (isOverlayPresentation) {
+        if (isOverlayPresentation && pinnedGlanceOnly) {
             modifier.fillMaxWidth()
         } else {
             modifier.fillMaxSize()
@@ -348,6 +335,7 @@ fun SearchRoute(
         onOpenWidgetsPanelFromSwipe = onOpenWidgetsPanelFromSwipe,
         onOverlayDismissRequest = onOverlayDismissRequest,
         onCloseAppRequest = onCloseAppRequest,
+        allAppsDrawer = allAppsDrawer,
     )
     val requestBiometricAuthentication = gestures.requestBiometricAuthentication
     val requestDeviceCredentialAuthentication = gestures.requestDeviceCredentialAuthentication
@@ -376,6 +364,8 @@ fun SearchRoute(
         )
     }
 
+    val openPopupTracker = rememberSearchSurfacePopupTracker()
+    val multiModelPicker = rememberMultiModelPickerState()
     Box(modifier = containerModifier) {
         CompositionLocalProvider(
             LocalHomeHorizontalSwipeHandler provides handleHomeHorizontalSwipe,
@@ -387,10 +377,14 @@ fun SearchRoute(
             LocalAppSettingInlineControls provides appSettingInlineControls(uiState, viewModel),
             LocalPopupOverlayContent provides popupUndoSnackbar,
             LocalShowUndoSnackbar provides undoActions.showUndoSnackbarWithIcon,
+            LocalUndoSnackbarAnchor provides undoActions.snackbarAnchor,
+            LocalOpenPopupTracker provides openPopupTracker,
+            LocalAiSearchMultiModelLauncher provides multiModelPicker.open.takeIf { uiState.query.isNotBlank() },
+            com.tk.quicksearch.widgetsPanel.LocalHomeWidgetEditGuard provides gestures.homeWidgetEditGuard,
         ) {
             SearchScreenComposable(
                 modifier =
-                    if (isOverlayPresentation) {
+                    if (isOverlayPresentation && pinnedGlanceOnly) {
                         Modifier.fillMaxWidth().then(swipeNavigationModifier)
                     } else {
                         Modifier.fillMaxSize().then(swipeNavigationModifier)
@@ -406,7 +400,7 @@ fun SearchRoute(
             onOtherSearchItemAction = undoActions.onOtherSearchItemAction,
             onSettingsClick = onSettingsClick,
             onAppClick = { app: com.tk.quicksearch.search.models.AppInfo ->
-                if (SpeedBump.isEnabled(context, app.packageName)) {
+                if (SpeedBump.shouldShow(context, app.packageName)) {
                     speedBumpApp = app
                 } else {
                     runAfterAppUnlock(app.packageName, app.appName) {
@@ -445,6 +439,7 @@ fun SearchRoute(
                         onRenameFolder = viewModel::renameAppFolder,
                         onSetFolderColor = viewModel::setAppFolderColor,
                         onDeleteFolder = viewModel::deleteAppFolder,
+                        onMoveFolderToWidgetsPanel = viewModel::moveAppFolderToWidgetsPanel,
                     )
                 },
             onSuggestionTabSelected = viewModel::setSelectedAppSuggestionTab,
@@ -471,7 +466,7 @@ fun SearchRoute(
                 viewModel.handleContactMethod(contact, method)
             },
             onFileClick = { file: com.tk.quicksearch.search.models.DeviceFile ->
-                if (uiState.filePreviewsEnabled &&
+                if (uiState.isBooleanSettingEnabled(BooleanSettings.FILE_PREVIEWS.setting) &&
                     (com.tk.quicksearch.search.models.FileTypeUtils.isPdf(file) ||
                         com.tk.quicksearch.search.models.FileTypeUtils.isImage(file))
                 ) {
@@ -487,6 +482,7 @@ fun SearchRoute(
             onPinContact = viewModel::pinContact,
             onUnpinContact = viewModel::unpinContact,
             onMovePinnedContact = viewModel::movePinnedContact,
+            onReorderPinnedContacts = viewModel::reorderPinnedContacts,
             onExcludeContact = onExcludeContactWithUndo,
             onCalendarEventClick = viewModel::openCalendarEvent,
             onPinCalendarEvent = viewModel::pinCalendarEvent,
@@ -542,6 +538,7 @@ fun SearchRoute(
                     viewModel.launchAppShortcut(shortcut)
                 }
             },
+            onUnavailableShortcutTrigger = viewModel::showUnavailableShortcutTrigger,
             onPinAppShortcut = viewModel::pinAppShortcut,
             onUnpinAppShortcut = viewModel::unpinAppShortcut,
             onMovePinnedAppShortcut = viewModel::movePinnedAppShortcut,
@@ -561,12 +558,12 @@ fun SearchRoute(
                         QuickSearchHelp.questionOrNull(trimmedQuery) != null ->
                             viewModel.askQuickSearch()
                         uiState.currencyConverterEnabled &&
-                                uiState.calculatorState.result == null &&
+                                !uiState.calculatorState.hasExclusiveResult &&
                                 CurrencyConversionIntentParser.parseConfirmed(trimmedQuery) != null ->
                             viewModel.executeCurrencyConversion()
                         uiState.worldClockEnabled &&
-                                WorldClockIntentParser.parseConfirmed(trimmedQuery) != null ->
-                            viewModel.executeWorldClockLookup()
+                                WorldClockIntentParser.parseConfirmed(trimmedQuery) != null &&
+                                viewModel.submitWorldClockQuery() -> Unit
                         uiState.dictionaryEnabled &&
                                 DictionaryIntentParser.parseConfirmed(trimmedQuery) != null ->
                             viewModel.executeDictionaryLookup()
@@ -649,9 +646,9 @@ fun SearchRoute(
             onDirectDialChoiceSelected = viewModel::onDirectDialChoiceSelected,
             onDismissDirectDialChoice = viewModel::dismissDirectDialChoice,
             onReleaseNotesAcknowledged = viewModel::acknowledgeReleaseNotes,
-            onReleaseNotesViewAllFeatures = {
+            onReleaseNotesOpenPage = { page ->
                 viewModel.acknowledgeReleaseNotes()
-                onOpenReleaseNotesFeatures()
+                onOpenReleaseNotesPage(page)
             },
             onAccessibilityPermissionDisclaimerDismissed =
                 viewModel::dismissAccessibilityPermissionDisclaimer,
@@ -659,7 +656,6 @@ fun SearchRoute(
                 viewModel.onWebSuggestionTap(suggestion)
             },
             onRecentQueryClick = viewModel::onRecentQueryTap,
-            onSearchEngineOnboardingDismissed = viewModel::onSearchEngineOnboardingDismissed,
             onContactActionHintDismissed = viewModel::onContactActionHintDismissed,
             onCustomizeSearchEnginesClick = onCustomizeSearchEnginesClick,
             onOpenAiSearchConfigure = onOpenAiSearchConfigure,
@@ -669,7 +665,7 @@ fun SearchRoute(
             onCurrencyConversionClick = viewModel::executeCurrencyConversion,
             onDictionarySearchClick = viewModel::executeDictionaryLookup,
             onWeatherSearchClick = viewModel::executeWeatherLookup,
-            onWorldClockSearchClick = viewModel::executeWorldClockLookup,
+            onWorldClockSearchClick = viewModel::submitWorldClockQuery,
             onQuickSearchHelpClick = viewModel::askQuickSearch,
             onCustomToolSearchClick = viewModel::executeCustomToolSearch,
             onTaskerIntentClick = viewModel::executeTaskerIntent,
@@ -683,30 +679,22 @@ fun SearchRoute(
             onSavePrimaryContactCardAction = viewModel::setPrimaryContactCardAction,
             onSaveSecondaryContactCardAction = viewModel::setSecondaryContactCardAction,
             onWallpaperLoaded = onWallpaperLoaded,
-            onWallpaperUnavailable = {
-                viewModel.setWallpaperAvailable(false)
-                if (
-                    viewModel.uiState.value.backgroundSource == BackgroundSource.SYSTEM_WALLPAPER &&
-                    viewModel.uiState.value.accentColorMode == AccentColorMode.FROM_WALLPAPER
-                ) {
-                    viewModel.setAccentColorMode(AccentColorMode.NONE)
-                }
-            },
+            onWallpaperUnavailable = viewModel::onWallpaperUnavailable,
             onSystemWallpaperChanged = viewModel::resetHomeTextColorForNewWallpaper,
             isOverlayPresentation = isOverlayPresentation,
             onOverlayExpandRequest = onOverlayExpandRequest,
             isOverlayExpanded = isOverlayExpanded,
-            onOverlayNumberKeyboardUiChanged = onOverlayNumberKeyboardUiChanged,
+            onOverlayNumberPadChanged = onOverlayNumberPadChanged,
             onOverlayScrollableContentChanged = onOverlayScrollableContentChanged,
             onOpenPermissionsSettings = {
-                onOpenAppSettingDestination(AppSettingsDestination.PERMISSIONS)
+                onOpenAppSettingDestination(AppSettingsTarget.Page(SettingsDetailType.PERMISSIONS))
             },
             onHomePinnedSectionOrderChange = viewModel::setHomePinnedSectionOrder,
             onChangeWallpaperClick = {
                 launchSystemWallpaperPicker(context)
             },
             onOpenGesturesSettingsClick = {
-                onOpenAppSettingDestination(AppSettingsDestination.GESTURES)
+                onOpenAppSettingDestination(AppSettingsTarget.Page(SettingsDetailType.GESTURES))
             },
             swipeUpAction = swipeActions[2],
             swipeDownAction = swipeActions[3],
@@ -737,16 +725,15 @@ fun SearchRoute(
         if (overlaySnackbarHostState == null) {
             AppUndoSnackbarHost(
                 hostState = snackbarHostState,
-                modifier =
-                    Modifier.align(Alignment.BottomCenter).imePadding().padding(
-                        start = DesignTokens.SpacingLarge,
-                        end = DesignTokens.SpacingLarge,
-                        bottom = DesignTokens.SpacingHuge,
-                    ),
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding().padding(
+                    start = DesignTokens.SpacingLarge, end = DesignTokens.SpacingLarge, bottom = DesignTokens.SpacingHuge,
+                ),
+                anchor = undoActions.snackbarAnchor,
             )
         }
 
-        SearchRouteOverlays(
+        // The route's own dialogs count as popups over Home too.
+        CompositionLocalProvider(LocalOpenPopupTracker provides openPopupTracker) { SearchRouteOverlays(
             viewModel = viewModel,
             uiState = uiState,
             showPermissionSettingsDialog = showPermissionSettingsDialog,
@@ -762,8 +749,6 @@ fun SearchRoute(
                 pendingPermissionSettingsAction = null
                 pendingPermissionSettingsType = null
             },
-            showSecondaryRankingDialog = showSecondaryRankingDialog,
-            onSecondaryRankingDismiss = { showSecondaryRankingDialog = false },
             showIconPackDialog = showIconPackDialog,
             onIconPackDismiss = { showIconPackDialog = false },
             showDefaultCalendarDialog = showDefaultCalendarDialog,
@@ -795,5 +780,7 @@ fun SearchRoute(
             },
             appSettingActions = settingActions,
         )
+            MultiModelPickerHost(multiModelPicker, viewModel, uiState)
+        }
     }
 }

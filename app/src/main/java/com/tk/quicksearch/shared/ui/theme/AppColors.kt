@@ -2,14 +2,18 @@ package com.tk.quicksearch.shared.ui.theme
 
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CardElevation
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp 
 import com.tk.quicksearch.search.core.AppTheme
+import com.tk.quicksearch.search.searchScreen.LocalOverlayResultCardColor
 
 object AppColors {
     // Theme-aware semantic colors ------------------------------------------------------------
@@ -28,6 +32,99 @@ object AppColors {
     val Accent: Color
         @Composable
         get() = MaterialTheme.colorScheme.primary
+
+    // Accent tints -------------------------------------------------------------------------
+    // Translucent accent fills for tonal surfaces (icon badges, tonal buttons, selected rows).
+    // They follow the accent through Material You, custom, wallpaper, and monochrome themes and
+    // stay readable over wallpaper and AMOLED, so use these instead of `Accent.copy(alpha = ...)`.
+
+    /** 5% accent: disabled tonal fields. */
+    val AccentTintFaint: Color
+        @Composable
+        get() = Accent.copy(alpha = TintFaintAlpha)
+
+    /** 8% accent: quiet panels and unselected chips and slots. */
+    val AccentTintSubtle: Color
+        @Composable
+        get() = Accent.copy(alpha = TintSubtleAlpha)
+
+    /** 12% accent: light fills such as alias chips and progress tracks. */
+    val AccentTintLight: Color
+        @Composable
+        get() = Accent.copy(alpha = TintLightAlpha)
+
+    /** 14% accent: the standard tonal container (icon badges, tonal buttons, selected rows). */
+    val AccentTintTonal: Color
+        @Composable
+        get() = Accent.copy(alpha = TintTonalAlpha)
+
+    /** 24% accent: strong selection (dragged tiles, selected chips, floating tonal actions). */
+    val AccentTintStrong: Color
+        @Composable
+        get() = Accent.copy(alpha = TintStrongAlpha)
+
+    /** 30% accent: emphasised selection over a busy surface. */
+    val AccentTintEmphasis: Color
+        @Composable
+        get() = Accent.copy(alpha = TintEmphasisAlpha)
+
+    /**
+     * Container of a secondary floating action beside an accent one (Search beside Add): the strong
+     * accent tint made opaque over a raised surface, since it floats over a list.
+     */
+    val FloatingTonalContainer: Color
+        @Composable
+        get() = AccentTintStrong.compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
+
+    /**
+     * Slider colours. Monochrome's `secondaryContainer` (the M3 inactive-track role) is a near-match
+     * for card surfaces, so Mono draws the inactive track and ticks from `onSurface` instead.
+     */
+    @Composable
+    fun sliderColors(): SliderColors =
+        if (LocalAppTheme.current == AppTheme.MONOCHROME) {
+            SliderDefaults.colors(
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = TintStrongAlpha),
+                inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            SliderDefaults.colors()
+        }
+
+    // Tint opacities, also for tonal fills of other roles (error, content colour).
+    const val TintFaintAlpha = 0.05f
+    const val TintSubtleAlpha = 0.08f
+    const val TintLightAlpha = 0.12f
+    const val TintTonalAlpha = 0.14f
+    const val TintStrongAlpha = 0.24f
+    const val TintEmphasisAlpha = 0.3f
+
+    // Content and state opacities. Every alpha applied to a theme color outside this file comes
+    // from the tint scale above or this scale, so a new design language retunes them here.
+
+    /** Disabled content (Material state layer). */
+    const val DisabledContentAlpha = 0.38f
+
+    /** Faint content: hints, inactive decorations. */
+    const val ContentFaintAlpha = 0.4f
+
+    /** Muted content: placeholders, tertiary text. */
+    const val ContentMutedAlpha = 0.5f
+
+    /** Secondary content: supporting text on tinted or wallpaper surfaces. */
+    const val ContentSecondaryAlpha = 0.6f
+
+    /** High-emphasis translucent content. */
+    const val ContentHighAlpha = 0.7f
+
+    /** Strong translucent content and scrims. */
+    const val ContentStrongAlpha = 0.8f
+
+    /** Nearly opaque content and scrims. */
+    const val ContentNearOpaqueAlpha = 0.9f
+
+    /** Alpha of the secondary container behind a secondary tonal button, so it sits softly on result cards. */
+    const val SecondaryTonalContainerAlpha = 0.6f
 
     /** Color for content drawn on top of an accent-colored surface (maps to `onPrimary`). */
     val OnAccent: Color
@@ -55,29 +152,28 @@ object AppColors {
 
     /**
      * Tint for long-press menu option icons whose setting is active (pinned, trigger set, SpeedBump
-     * on, …). Uses the wallpaper/custom/device accent when one is applied; otherwise a softer green
-     * tuned for the light or dark theme.
+     * on, …). Uses the theme accent, or in monochrome the same blue as [LinkColor] since a grey
+     * accent wouldn't read as "active". It is strengthened toward the surface foreground (lighter
+     * in dark mode, darker in light mode) only as far as needed to reach 4.5:1 against every
+     * neutral popup surface.
      */
     val ItemMenuActiveIconTint: Color
         @Composable
-        get() =
-            if (LocalWallpaperDynamicAccentActive.current || LocalDeviceDynamicColorsActive.current) {
-                MaterialTheme.colorScheme.primary
-            } else if (LocalAppIsDarkTheme.current) {
-                Color(0xFF81C784)
-            } else {
-                Color(0xFF388E3C)
-            }
+        get() {
+            val scheme = MaterialTheme.colorScheme
+            return contrastingItemMenuAccent(
+                accent = LinkColor,
+                foreground = scheme.onSurface,
+                backgrounds = listOf(
+                    scheme.surfaceContainerLow,
+                    scheme.surfaceContainer,
+                    scheme.surfaceContainerHigh,
+                    scheme.surfaceContainerHighest,
+                ),
+            )
+        }
 
     // Icon tints ---------------------------------------------------------------------------
-
-    /**
-     * Tint for primary / active / action icons (toggles, selection indicators, FABs).
-     * Maps to the accent color.
-     */
-    val IconTintPrimary: Color
-        @Composable
-        get() = MaterialTheme.colorScheme.primary
 
     /**
      * Tint for secondary / decorative / neutral icons (placeholders, trailing arrows, hints).
@@ -109,67 +205,42 @@ object AppColors {
         @Composable
         get() = current.searchBarBackground
 
+    // Same fill as the compact engine strip, so the bar and strip read as one surface by default.
+    // In the overlay the bar and engine strip are cards themselves, so they take the card tone.
     @Composable
-    fun getSearchBarBackground(showWallpaperBackground: Boolean): Color {
-        if (showWallpaperBackground && LocalDeviceDynamicColorsActive.current) {
-            return MaterialTheme.colorScheme.surfaceContainerHigh
-        }
-        return SearchBarBackground
-    }
-
-    val SearchBarBorder: Color
-        @Composable
-        get() = current.searchBarBorder
+    fun getSearchBarBackground(showWallpaperBackground: Boolean): Color =
+        LocalOverlaySurfaceTones.current?.card ?: getSearchEngineSectionBackground(showWallpaperBackground)
 
     val SearchBarTextAndIcon: Color
         @Composable
         get() = current.searchBarTextAndIcon
 
     @Composable
-    fun getSearchBarTextAndIconColor(showWallpaperBackground: Boolean): Color {
-        if (showWallpaperBackground && LocalDeviceDynamicColorsActive.current) {
-            return MaterialTheme.colorScheme.onSurface
+    fun getSearchBarTextAndIconColor(showWallpaperBackground: Boolean): Color =
+        if (usesDarkDynamicSearchSurface(showWallpaperBackground)) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            SearchBarTextAndIcon
         }
-        return SearchBarTextAndIcon
-    }
 
     @Composable
-    fun getSearchBarSecondaryIconTint(showWallpaperBackground: Boolean): Color {
-        if (showWallpaperBackground && LocalDeviceDynamicColorsActive.current) {
-            return MaterialTheme.colorScheme.onSurfaceVariant
-        }
-        return SecondaryIconTint
-    }
+    private fun usesDarkDynamicSearchSurface(showWallpaperBackground: Boolean): Boolean =
+        showWallpaperBackground && LocalDeviceDynamicColorsActive.current && LocalAppIsDarkTheme.current
 
-    val SettingsBackground: Color = Color.Transparent
+    @Composable
+    fun getSearchBarSecondaryIconTint(showWallpaperBackground: Boolean): Color =
+        if (usesDarkDynamicSearchSurface(showWallpaperBackground)) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            SecondaryIconTint
+        }
 
     /** Solid charcoal for elevated cards on AMOLED true-black backgrounds. */
     val AmoledCardBackground: Color = Color(0xFF161616)
 
-    val SettingsCardBackground: Color
-        @Composable
-        get() = current.settingsCardBackground
-
-    val SettingsText: Color
-        @Composable
-        get() = current.settingsText
-
-    /** Tint for icons inside settings rows and cards (e.g. toggle icons, section icons). */
-    val SettingsIconTint: Color
-        @Composable
-        get() = MaterialTheme.colorScheme.primary
-
-    val OverlayLow: Color
-        @Composable
-        get() = current.overlayLow
-
     val OverlayMedium: Color
         @Composable
         get() = current.overlayMedium
-
-    val OverlayHigh: Color
-        @Composable
-        get() = current.overlayHigh
 
     val OverlayVeryHigh: Color
         @Composable
@@ -179,29 +250,17 @@ object AppColors {
         @Composable
         get() = getDialogContainerColor()
 
+    /**
+     * Tile and field fill on a drawer or sheet ([DialogBackground]). The settings card color is
+     * tuned for the settings page background and looks wrong on the drawer surface.
+     */
+    val DrawerTileBackground: Color
+        @Composable
+        get() = AccentTintSubtle
+
     val DialogText: Color
         @Composable
         get() = current.dialogText
-
-    val OnboardingScrimTop: Color
-        @Composable
-        get() = current.onboardingScrimTop
-
-    val OnboardingScrimMiddle: Color
-        @Composable
-        get() = current.onboardingScrimMiddle
-
-    val OnboardingScrimBottom: Color
-        @Composable
-        get() = current.onboardingScrimBottom
-
-    val OnboardingBubbleBorder: Color
-        @Composable
-        get() = current.onboardingBubbleBorder
-
-    val OnboardingBubbleBodyText: Color
-        @Composable
-        get() = current.onboardingBubbleBodyText
 
     val ActionPhone: Color
         @Composable
@@ -211,25 +270,9 @@ object AppColors {
         @Composable
         get() = current.actionSms
 
-    val ActionWhatsApp: Color
-        @Composable
-        get() = current.actionWhatsApp
-
-    val ActionTelegram: Color
-        @Composable
-        get() = current.actionTelegram
-
     val ActionSignal: Color
         @Composable
         get() = current.actionSignal
-
-    val ActionEmail: Color
-        @Composable
-        get() = current.actionEmail
-
-    val ActionVideoCall: Color
-        @Composable
-        get() = current.actionVideoCall
 
     val ActionCustom: Color
         @Composable
@@ -255,35 +298,45 @@ object AppColors {
 
     // Compact section (search engine strip) ------------------------------------------------
 
-    /** Compact search engine strip when wallpaper scrim is on; light theme matches result card frost. */
-    val CompactSectionBackground: Color
-        @Composable
-        get() = current.compactSectionBackground
-
     // Keyboard action buttons (open / switch) -----------------------------------------------
-
-    /**
-     * Background for keyboard open/switch pill buttons.
-     * When inside a search screen with an active [LocalSearchColorTheme], uses the theme-derived
-     * color so that selecting a theme in settings changes these buttons automatically.
-     * Falls back to [compactSectionBackground] outside a themed context.
-     */
-    val KeyboardButtonBackground: Color
-        @Composable
-        get() = LocalSearchColorTheme.current?.keyboardButtonBackground
-            ?: current.compactSectionBackground
 
     // Wallpaper-mode text & icon colors ----------------------------------------------------
 
     /** Primary text color used in result rows when the wallpaper background is active. */
     val WallpaperTextPrimary: Color
         @Composable
-        get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
+        get() = MaterialTheme.colorScheme.onSurface
 
     /** Secondary/icon color used in result rows when the wallpaper background is active. */
     val WallpaperTextSecondary: Color
         @Composable
-        get() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        get() = MaterialTheme.colorScheme.onSurfaceVariant
+
+    /** Folder tile backdrop over a wallpaper/custom image (scrim that keeps the preview icons legible). */
+    val FolderWallpaperBackdrop: Color
+        @Composable
+        get() =
+            if (LocalAppIsDarkTheme.current) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.65f)
+
+    /** Hairline border around folder tiles. */
+    val FolderTileBorder = Color.White.copy(alpha = 0.25f)
+
+    /**
+     * Neutral base that grid indicators blend the primary color into: white on dark surfaces,
+     * black on light ones.
+     */
+    fun indicatorBase(lightFill: Boolean): Color = if (lightFill) Color.White else Color.Black
+
+    /** Accent for open-source / privacy trust messaging; green tuned per surface luminance. */
+    val TrustAccent: Color
+        @Composable
+        get() = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) TrustAccentOnDark else TrustAccentOnLight
+
+    private val TrustAccentOnDark = Color(0xFF4ADE80)
+    private val TrustAccentOnLight = Color(0xFF15803D)
+
+    /** Border on result cards over a wallpaper/custom image in dark mode. */
+    val WallpaperDarkCardBorder = Color.White.copy(alpha = 0.12f)
 
     /** Divider color used between result rows when the wallpaper background is active. */
     val WallpaperDivider: Color
@@ -356,7 +409,6 @@ object AppColors {
     // Shared/static tokens -----------------------------------------------------------------
 
     val AppBackgroundTransparent: Color = Color.Transparent
-    val AppBackgroundDark: Color = Color.Black
 
     val ThemeDeepPurple: Color = Color(0xFF651FFF)
     val ThemeNeonPurple: Color = Color(0xFFD500F9)
@@ -381,37 +433,6 @@ object AppColors {
     // SEARCH FIELD WELCOME PALETTES
     // ============================================================================
 
-    val SearchFieldAuroraPalette =
-        listOf(
-            Color(0xFF00E5FF),
-            Color(0xFF2979FF),
-            ThemeDeepPurple,
-            ThemeNeonPurple,
-            Color(0xFF2979FF),
-            Color(0xFF00E5FF),
-        )
-
-    val SearchFieldElectricPalette =
-        listOf(
-            ThemeNeonPurple,
-            Color(0xFFFF00CC),
-            Color(0xFFFF3D00),
-            Color(0xFFFF00CC),
-            ThemeNeonPurple,
-            Color(0xFF2979FF),
-            ThemeNeonPurple,
-        )
-
-    val SearchFieldGoldenPalette =
-        listOf(
-            Color(0xFFFFD700),
-            Color(0xFFFF9100),
-            Color(0xFFFFEA00),
-            Color(0xFFFFD700),
-            Color(0xFFFFA000),
-            Color(0xFFFFD700),
-        )
-
     val SearchFieldGooglePalette =
         listOf(
             Color(0xFF4285F4),
@@ -430,48 +451,7 @@ object AppColors {
             Color(0xFF00BCD4),
             Color(0xFF03A9F4),
             Color(0xFF4285F4),
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
-            Color.White,
         )
-
-    // ============================================================================
-    // APP THEME GRADIENT PALETTES
-    // ============================================================================
-
-    val ForestDarkPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.FOREST, isDarkMode = true)
-
-    val AuroraDarkPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.AURORA, isDarkMode = true)
-
-    val SunsetDarkPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.SUNSET, isDarkMode = true)
-
-    val MonochromeDarkPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.MONOCHROME, isDarkMode = true)
-
-    val ForestLightPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.FOREST, isDarkMode = false)
-
-    val AuroraLightPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.AURORA, isDarkMode = false)
-
-    val SunsetLightPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.SUNSET, isDarkMode = false)
-
-    val MonochromeLightPalette
-        get() = ThemeColorRegistry.gradient(AppTheme.MONOCHROME, isDarkMode = false)
 
     val ThemeFallbackGradientScrimColors: List<Color>
         @Composable
@@ -521,23 +501,7 @@ object AppColors {
         }
 
     /**
-     * Resolved container colors for search result cards (history, suggestions, section lists,
-     * engine cards, AI search). When [overlayContainerColor] is non-null (overlay theme),
-     * it wins; otherwise uses [getCardColors] for wallpaper vs standard surfaces.
-     */
-    @Composable
-    fun getSearchResultCardColors(
-        showWallpaperBackground: Boolean,
-        overlayContainerColor: Color?,
-    ): CardColors =
-        if (overlayContainerColor != null) {
-            CardDefaults.cardColors(containerColor = overlayContainerColor)
-        } else {
-            getCardColors(showWallpaperBackground)
-        }
-
-    /**
-     * Resolved container [Color] for search result cards — same rules as [getSearchResultCardColors].
+     * Resolved container [Color] for search result cards.
      */
     @Composable
     fun getSearchResultCardContainerColor(
@@ -546,37 +510,13 @@ object AppColors {
     ): Color = overlayContainerColor ?: getResultCardContainerColor(showWallpaperBackground)
 
     /**
-     * Returns flat card elevation for all app cards.
-     * Result, suggestions, history, and settings cards are intentionally elevation-free.
-     */
-    /**
-     * Returns the background color for the compact search engine section strip.
-     * With wallpaper: palette scrim (matches [ResultCardWallpaperBackground]); solid white (light) or
-     * black (dark) otherwise.
+     * Background for the search chrome: the search bar, the compact engine strip and the bands
+     * beside them. Uses the result cards' fill, including the theme-gradient card tint, so the
+     * chrome takes the cards' transparency; insetCardBackground then applies the cards' frosted scrim.
      */
     @Composable
-    fun getCompactSectionBackground(showWallpaperBackground: Boolean): Color {
-        if (showWallpaperBackground && LocalDeviceDynamicColorsActive.current) {
-            return MaterialTheme.colorScheme.surfaceContainerHigh
-        }
-        val base = if (!LocalAppIsDarkTheme.current) Color.White else Color.Black
-        return base.copy(alpha = CompactSectionAlpha)
-    }
-
-    /**
-     * Background color for the custom search engine section strip.
-     * In light mode with wallpaper/custom image, uses a slightly stronger scrim for readability.
-     */
-    @Composable
-    fun getSearchEngineSectionBackground(showWallpaperBackground: Boolean): Color {
-        if (showWallpaperBackground && LocalDeviceDynamicColorsActive.current) {
-            return MaterialTheme.colorScheme.surfaceContainerHigh
-        }
-        val isLightWithWallpaper = !LocalAppIsDarkTheme.current && showWallpaperBackground
-        val base = if (!LocalAppIsDarkTheme.current) Color.White else Color.Black
-        val alpha = if (isLightWithWallpaper) LightWallpaperSearchResultCardAlpha else CompactSectionAlpha
-        return base.copy(alpha = alpha)
-    }
+    fun getSearchEngineSectionBackground(showWallpaperBackground: Boolean): Color =
+        LocalOverlayResultCardColor.current ?: getResultCardContainerColor(showWallpaperBackground)
 
     /**
      * Background color for settings cards and the management search bar.
@@ -604,16 +544,6 @@ object AppColors {
         }
 
     @Composable
-    fun getDrawerContainerColor(): Color =
-        if (LocalDeviceDynamicColorsActive.current) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else if (LocalAppIsDarkTheme.current) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.primaryContainer
-        }
-
-    @Composable
     fun getSettingsCardContainerColor(): Color =
         if (LocalAmoledThemeActive.current) {
             AmoledCardBackground
@@ -624,9 +554,5 @@ object AppColors {
         } else {
             Color.White.copy(alpha = 0.7f)
         }
-
-    @Composable
-    fun getCardElevation(showWallpaperBackground: Boolean): CardElevation =
-        CardDefaults.cardElevation(defaultElevation = 0.dp)
 
 }

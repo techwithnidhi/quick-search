@@ -1,5 +1,7 @@
-- Notch Gestures: Tap your device’s notch or camera cutout to open anything you choose. Set it up in Gesture settings.
-- New Search Category: Bookmarks - Save any website or link as a bookmark and find it from search. You can also import your Chrome desktop bookmarks from an exported HTML file.
-- SpeedBump now works even when you open apps from other launchers (enable in more options)
-- Long press settings icon in searchbar to open your device settings
-- Bug fixes and design enhancements
+- Overlay Mode redesign
+- Long press the AI search button to get answers from multiple AI models at the same time
+- Option to show multiple pinned contacts in one row (in Appearance settings)
+- Option to make search aliases work at the end of a query
+- Aliases for individual file types (in Files settings)
+- Option to hide the Open Keyboard button
+- Support for Korean

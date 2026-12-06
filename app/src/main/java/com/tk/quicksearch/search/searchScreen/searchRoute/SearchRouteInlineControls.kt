@@ -1,9 +1,16 @@
 package com.tk.quicksearch.search.searchScreen.searchRoute
 
+import com.tk.quicksearch.settings.shared.isAppSettingToggleEnabled
+import com.tk.quicksearch.settings.shared.applySettingsCommand
+import com.tk.quicksearch.settings.shared.SettingsCommand
+import com.tk.quicksearch.search.appSettings.AppSettingsToggleKey
+import com.tk.quicksearch.search.appSettings.BooleanSettings
 import com.tk.quicksearch.search.appSettings.AiModelInlineState
 import com.tk.quicksearch.search.appSettings.AppSettingInlineControls
 import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.SearchViewModel
+import com.tk.quicksearch.searchEngines.getId
+import com.tk.quicksearch.settings.appearanceSettings.hasWallpaperColorSource
 
 /** Binds the app-setting rows that edit their value inline to the current state and ViewModel setters. */
 internal fun appSettingInlineControls(
@@ -23,6 +30,29 @@ internal fun appSettingInlineControls(
         onAppThemeModeChange = viewModel::setAppThemeMode,
         topMatchesLimit = uiState.topMatchesLimit,
         onTopMatchesLimitChange = viewModel::setTopMatchesLimit,
+        hasEnabledSearchEngines = uiState.searchTargetsOrder.any { target ->
+            target.getId() !in uiState.disabledSearchTargetIds
+        },
+        searchEngineCompactMode = uiState.isSearchEngineCompactMode,
+        onSearchEngineCompactModeChange = viewModel::setSearchEngineCompactMode,
+        searchEngineCompactRowCount = uiState.searchEngineCompactRowCount,
+        onSearchEngineCompactRowCountChange = viewModel::setSearchEngineCompactRowCount,
+        recentQueriesDisplayCount = uiState.recentQueriesDisplayCount,
+        onRecentQueriesDisplayCountChange = viewModel::setRecentQueriesDisplayCount,
+        notificationCountsEnabled = uiState.notificationCountsEnabled,
+        onNotificationCountsEnabledChange = viewModel::setNotificationCountsEnabled,
+        onAppIconCornerPercentChange = viewModel::setAppIconCornerPercent,
+        appTheme = uiState.appTheme,
+        deviceThemeEnabled = uiState.deviceThemeEnabled,
+        wallpaperAccentAvailable = hasWallpaperColorSource(
+            backgroundSource = uiState.backgroundSource,
+            hasWallpaperPermission = uiState.hasWallpaperPermission,
+            wallpaperAvailable = uiState.wallpaperAvailable,
+        ),
+        accentColorMode = uiState.accentColorMode,
+        customAccentColorArgb = uiState.customAccentColorArgb,
+        onAccentColorModeChange = viewModel::setAccentColorMode,
+        onCustomAccentColorChange = viewModel::setCustomAccentColorArgb,
         aiModel =
             AiModelInlineState(
                 providerId = uiState.aiSearchLlmProviderId,
@@ -36,4 +66,29 @@ internal fun appSettingInlineControls(
                 onGroundingChange = viewModel::setActiveLlmGroundingEnabled,
                 onRefreshModels = viewModel::refreshAvailableLlmModels,
             ),
+        secondaryRankingSignal = uiState.secondaryRankingSignal,
+        onSecondaryRankingSignalChange = { signal ->
+            viewModel.setSecondaryRankingSignal(signal)
+            // Re-run the query so the visible results take the new order.
+            viewModel.onQueryChange(uiState.query)
+        },
+        enabledAppSuggestionTabs = uiState.enabledAppSuggestionTabs,
+        onAppSuggestionTabEnabledChange = viewModel::setAppSuggestionTabEnabled,
+        showAllAppsButton = uiState.isAppSettingToggleEnabled(AppSettingsToggleKey.SHOW_ALL_APPS_BUTTON),
+        onShowAllAppsButtonChange = { enabled ->
+            viewModel.applySettingsCommand(SettingsCommand.Toggle(AppSettingsToggleKey.SHOW_ALL_APPS_BUTTON, enabled))
+        },
+        compactPinnedContactLabels =
+            uiState.isBooleanSettingEnabled(BooleanSettings.COMPACT_PINNED_CONTACT_LABELS.setting),
+        onCompactPinnedContactLabelsChange = { enabled ->
+            viewModel.applySettingsCommand(
+                SettingsCommand.SetBoolean(BooleanSettings.COMPACT_PINNED_CONTACT_LABELS.setting, enabled),
+            )
+        },
+        aliasTriggerAfterSpace = uiState.isAliasTriggerAfterSpaceEnabled,
+        onAliasTriggerAfterSpaceChange = { enabled ->
+            viewModel.applySettingsCommand(
+                SettingsCommand.Toggle(AppSettingsToggleKey.ALIAS_TRIGGER_AFTER_SPACE, enabled),
+            )
+        },
     )

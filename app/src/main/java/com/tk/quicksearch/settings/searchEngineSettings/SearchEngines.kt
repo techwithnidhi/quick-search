@@ -1,31 +1,34 @@
 package com.tk.quicksearch.settings.searchEngineSettings
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
-import com.tk.quicksearch.settings.shared.SettingsCard
+import com.tk.quicksearch.settings.aiSettings.AiApiKeyRequiredDialog
 import com.tk.quicksearch.settings.shared.SettingsCardItem
-import com.tk.quicksearch.settings.shared.SettingsNavigationRow
-import com.tk.quicksearch.shared.ui.theme.AppColors
-import com.tk.quicksearch.search.core.SearchEngine
+import com.tk.quicksearch.shared.ui.components.SegmentedGroup
+import com.tk.quicksearch.shared.ui.components.SegmentedTile
+import com.tk.quicksearch.settings.shared.SettingsSegmentNavigationRow
+import com.tk.quicksearch.shared.ui.components.SegmentedTileContent
+import com.tk.quicksearch.shared.ui.components.ConnectedChoiceGroup
+import com.tk.quicksearch.shared.ui.components.ChoiceOption
+import com.tk.quicksearch.shared.ui.components.ExpandableSegmentedGroup
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.search.core.SearchTarget
-import com.tk.quicksearch.settings.shared.SettingsToggleRow
-import com.tk.quicksearch.tools.aiSearch.LlmTextModel
 import com.tk.quicksearch.searchEngines.getId
 import com.tk.quicksearch.searchEngines.isInAppBrowserPackage
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
@@ -45,36 +48,20 @@ fun SearchEngines(
     shortcutCodes: Map<String, String> = emptyMap(),
     setAliasCode: ((SearchTarget, String) -> Unit)? = null,
     shortcutEnabled: Map<String, Boolean> = emptyMap(),
-    setAliasEnabled: ((SearchTarget, Boolean) -> Unit)? = null,
-    isSearchEngineCompactMode: Boolean = true,
-    onToggleSearchEngineCompactMode: ((Boolean) -> Unit)? = null,
     amazonDomain: String? = null,
     onSetAmazonDomain: ((String?) -> Unit)? = null,
-    onSetLlmApiKeyForDetectedProvider: ((String?) -> Unit)? = null,
-    activeLlmApiKeyLast4: String? = null,
-    isSavingLlmApiKey: Boolean = false,
-    personalContext: String = "",
-    onSetPersonalContext: ((String?) -> Unit)? = null,
-    activeLlmModel: String,
-    activeLlmGroundingEnabled: Boolean,
-    activeLlmAvailableModels: List<LlmTextModel>,
-    onSetActiveLlmModel: ((String?) -> Unit)? = null,
-    onSetActiveLlmGroundingEnabled: ((Boolean) -> Unit)? = null,
-    onRefreshAvailableLlmModels: (() -> Unit)? = null,
     onOpenAiSearchConfigure: (() -> Unit)? = null,
-    isSearchEngineAliasSuffixEnabled: Boolean = true,
-    onToggleSearchEngineAliasSuffixEnabled: ((Boolean) -> Unit)? = null,
-    isAliasTriggerAfterSpaceEnabled: Boolean = true,
-    onToggleAliasTriggerAfterSpaceEnabled: ((Boolean) -> Unit)? = null,
     showTitle: Boolean = true,
     aiSearchAvailable: Boolean = false,
-    aiSearchSetupExpanded: Boolean = true,
-    onToggleAiSearchSetupExpanded: (() -> Unit)? = null,
     showAddSearchEngineButton: Boolean = true,
     onAddCustomSearchEngine: ((String, String, String, String?) -> Unit)? = null,
     onUpdateCustomSearchEngine: ((String, String, String, String?, String?) -> Unit)? = null,
     onDeleteCustomSearchEngine: ((String) -> Unit)? = null,
     showAiSearchAtTop: Boolean = false,
+    openResultsInAppBrowser: Boolean = true,
+    onSetOpenResultsInAppBrowser: ((Boolean) -> Unit)? = null,
+    optionsExpanded: Boolean = true,
+    onOptionsExpandedChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val hasEnabledEngines =
@@ -90,7 +77,7 @@ fun SearchEngines(
             text = stringResource(R.string.settings_app_shortcuts_filter_search_engines),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = modifier.padding(bottom = DesignTokens.SectionTitleBottomPadding),
+            modifier = modifier.padding(bottom = DesignTokens.SectionTitleBottomPadding).semantics { heading() },
         )
 
         if (hasEnabledEngines) {
@@ -103,60 +90,63 @@ fun SearchEngines(
         }
     }
 
-    if (showAiSearchAtTop && onToggleSearchEngineAliasSuffixEnabled != null) {
-        SearchEngineAliasSuffixCard(
-            enabled = isSearchEngineAliasSuffixEnabled,
-            onToggle = onToggleSearchEngineAliasSuffixEnabled,
-            triggerAfterSpaceEnabled = isAliasTriggerAfterSpaceEnabled,
-            onToggleTriggerAfterSpace = onToggleAliasTriggerAfterSpaceEnabled,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-    }
-
-    if (!aiSearchAvailable && onOpenAiSearchConfigure != null) {
-        SettingsCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = DesignTokens.SectionTopPadding),
-        ) {
-            SettingsNavigationRow(
-                item = SettingsCardItem(
-                    title = stringResource(R.string.settings_direct_search_setup_nav_title),
-                    description = stringResource(R.string.settings_direct_search_setup_nav_desc),
-                    iconResId = R.drawable.direct_search,
-                    actionOnPress = onOpenAiSearchConfigure,
-                ),
-                contentPadding = PaddingValues(
-                    horizontal = DesignTokens.SpacingXXLarge,
-                    vertical = DesignTokens.SpacingLarge,
-                ),
+    if (showAiSearchAtTop && !aiSearchAvailable && onOpenAiSearchConfigure != null) {
+        // Shown only while no API key is set; the row opens API key setup.
+        SegmentedGroup(modifier = Modifier.padding(bottom = DesignTokens.SectionTopPadding)) {
+            SettingsSegmentNavigationRow(
+                item =
+                    SettingsCardItem(
+                        title = stringResource(R.string.settings_ai_search_setup_title),
+                        description = stringResource(R.string.settings_ai_search_setup_desc),
+                        icon = MaterialSymbols.AutoAwesome,
+                        actionOnPress = onOpenAiSearchConfigure,
+                    ),
+                index = 0,
+                count = 1,
             )
         }
     }
 
-    val enginesToDisplay =
-        (if (aiSearchAvailable) {
-            searchEngineOrder
+    if (showAiSearchAtTop && onSetOpenResultsInAppBrowser != null) {
+        SearchEngineOptionsCard(
+            expanded = optionsExpanded,
+            onExpandedChange = { onOptionsExpandedChange?.invoke(it) },
+            openResultsInAppBrowser = openResultsInAppBrowser,
+            onSetOpenResultsInAppBrowser = onSetOpenResultsInAppBrowser,
+            modifier = Modifier.padding(bottom = DesignTokens.SectionTopPadding),
+        )
+    }
+
+    // AI Search always shows in the list. Without an API key it reads as off, and turning it on
+    // asks the user to set up a key first, as custom tools do.
+    var showApiKeyRequiredDialog by remember { mutableStateOf(false) }
+    val aiSearchId = remember { SearchTarget.Engine(SearchEngine.DIRECT_SEARCH).getId() }
+    val displayedDisabledEngines =
+        remember(disabledSearchEngines, aiSearchAvailable, aiSearchId) {
+            if (aiSearchAvailable) disabledSearchEngines else disabledSearchEngines + aiSearchId
+        }
+    val onToggleDisplayedEngine: (SearchTarget, Boolean) -> Unit = { target, enabled ->
+        val isAiSearch = target is SearchTarget.Engine && target.engine == SearchEngine.DIRECT_SEARCH
+        if (isAiSearch && enabled && !aiSearchAvailable) {
+            showApiKeyRequiredDialog = true
         } else {
-            searchEngineOrder.filterNot {
-                it is SearchTarget.Engine && it.engine == SearchEngine.DIRECT_SEARCH
-            }
-        }).filterNot {
+            onToggleSearchEngine(target, enabled)
+        }
+    }
+    val enginesToDisplay =
+        searchEngineOrder.filterNot {
             it is SearchTarget.Browser && isInAppBrowserPackage(it.app.packageName)
         }
     SearchEngineListCard(
         searchEngineOrder = enginesToDisplay,
-        disabledSearchEngines = disabledSearchEngines,
+        disabledSearchEngines = displayedDisabledEngines,
         disabledSearchEnginesExpanded = disabledSearchEnginesExpanded,
         onToggleDisabledSearchEnginesExpanded = onToggleDisabledSearchEnginesExpanded,
-        onToggleSearchEngine = onToggleSearchEngine,
+        onToggleSearchEngine = onToggleDisplayedEngine,
         onReorderSearchEngines = onReorderSearchEngines,
         shortcutCodes = shortcutCodes,
         setAliasCode = setAliasCode,
         shortcutEnabled = shortcutEnabled,
-        setAliasEnabled = setAliasEnabled,
-        isSearchEngineCompactMode = isSearchEngineCompactMode,
-        isSearchEngineAliasSuffixEnabled = isSearchEngineAliasSuffixEnabled,
         amazonDomain = amazonDomain,
         onSetAmazonDomain = onSetAmazonDomain,
         showAddSearchEngineButton = showAddSearchEngineButton,
@@ -165,68 +155,66 @@ fun SearchEngines(
         onDeleteCustomSearchEngine = onDeleteCustomSearchEngine,
     )
 
-    if (!showAiSearchAtTop && onToggleSearchEngineAliasSuffixEnabled != null) {
-        Spacer(modifier = Modifier.height(16.dp))
-        SearchEngineAliasSuffixCard(
-            enabled = isSearchEngineAliasSuffixEnabled,
-            onToggle = onToggleSearchEngineAliasSuffixEnabled,
-            triggerAfterSpaceEnabled = isAliasTriggerAfterSpaceEnabled,
-            onToggleTriggerAfterSpace = onToggleAliasTriggerAfterSpaceEnabled,
+    if (showApiKeyRequiredDialog) {
+        AiApiKeyRequiredDialog(
+            onDismiss = { showApiKeyRequiredDialog = false },
+            onSetupKey = { onOpenAiSearchConfigure?.invoke() },
         )
     }
 }
 
+/** Collapsible group: Open search results in. */
 @Composable
-private fun SearchEngineAliasSuffixCard(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    triggerAfterSpaceEnabled: Boolean = true,
-    onToggleTriggerAfterSpace: ((Boolean) -> Unit)? = null,
+private fun SearchEngineOptionsCard(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    openResultsInAppBrowser: Boolean,
+    onSetOpenResultsInAppBrowser: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SettingsCard(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-    ) {
-        SettingsToggleRow(
-            title = stringResource(R.string.settings_search_engine_alias_suffix_title),
-            subtitle = stringResource(R.string.settings_search_engine_alias_suffix_desc),
-            checked = enabled,
-            onCheckedChange = onToggle,
-            isFirstItem = true,
-            isLastItem = !enabled || onToggleTriggerAfterSpace == null,
-            showDivider = enabled && onToggleTriggerAfterSpace != null,
-        )
-        if (enabled && onToggleTriggerAfterSpace != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = triggerAfterSpaceEnabled,
-                        role = Role.Checkbox,
-                        onValueChange = onToggleTriggerAfterSpace,
-                    )
-                    .padding(
-                        start = DesignTokens.SpacingXXLarge,
-                        end = DesignTokens.SpacingXXLarge,
-                        top = DesignTokens.SpacingMedium,
-                        bottom = DesignTokens.SpacingLarge,
+    ExpandableSegmentedGroup(
+        title = stringResource(R.string.settings_search_engine_options_title),
+        icon = MaterialSymbols.Tune,
+        description = stringResource(R.string.settings_search_engine_options_card_desc),
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
+        tileCount = 2,
+        modifier = modifier,
+        firstTileContent = null,
+        remainingTiles = {
+            OpenSearchResultsInTile(
+                inAppBrowser = openResultsInAppBrowser,
+                onSelect = onSetOpenResultsInAppBrowser,
+                index = 1,
+                count = 2,
+            )
+        },
+    )
+}
+
+@Composable
+private fun OpenSearchResultsInTile(
+    inAppBrowser: Boolean,
+    onSelect: (Boolean) -> Unit,
+    index: Int,
+    count: Int,
+) {
+    SegmentedTile(index = index, count = count) {
+        SegmentedTileContent {
+            Text(
+                text = stringResource(R.string.settings_open_search_results_in_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            ConnectedChoiceGroup(
+                options =
+                    listOf(
+                        ChoiceOption(true, stringResource(R.string.browser_in_app_name)),
+                        ChoiceOption(false, stringResource(R.string.settings_search_engine_browser_default)),
                     ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    modifier = Modifier.scale(0.85f),
-                    checked = triggerAfterSpaceEnabled,
-                    onCheckedChange = null,
-                )
-                Text(
-                    text = stringResource(R.string.alias_trigger_after_space),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = DesignTokens.SpacingMedium),
-                )
-            }
+                selected = inAppBrowser,
+                onSelect = onSelect,
+            )
         }
     }
 }

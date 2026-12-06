@@ -11,7 +11,6 @@
     <!-- ============================================================================
          App &amp; Search Entry
          ============================================================================ -->
-    <string name="app_name">Quick Search</string>
     <string name="direct_answer_contact_name">Jawaban AI</string>
     <string name="direct_search_enter_query">Silakan masukkan kueri untuk mencari.</string>
     <string name="direct_search_ask_follow_up">Ajukan pertanyaan lanjutan</string>
@@ -24,14 +23,11 @@
     <string name="quick_search_help_intro">Ketik pertanyaan setelah @help untuk mendapatkan jawaban tentang fitur dan pengaturan Quick Search.</string>
     <string name="gemini_web_search_quota_fallback_tip">Kuota pencarian web Gemini telah tercapai, jadi jawaban ini dibuat tanpa pencarian web.</string>
     <string name="direct_search_powered_by">Didukung oleh</string>
-    <string name="empty_state_subtitle">Buka aplikasi atau sesuaikan pencarian Anda untuk melihat saran.</string>
-    <string name="empty_state_title">Belum ada yang ditampilkan</string>
     <string name="error_action_not_available">Tindakan tidak tersedia</string>
     <string name="error_gemini_empty_response">Respons kosong dari Gemini</string>
     <string name="error_gemini_load_models_failed">Tidak dapat memuat model Gemini</string>
     <string name="error_gemini_request_failed">Permintaan gagal (%1$d)</string>
     <string name="error_unknown">Kesalahan tidak diketahui</string>
-    <string name="gemini_model_flash_latest">Gemini Flash (Terbaru)</string>
     <string name="keyboard_switch_back">Keyboard Biasa</string>
     <string name="keyboard_switch_to_number">Keyboard Angka</string>
     <string name="no_results_found">Hasil tidak ditemukan. Coba ketuk mesin pencari di bawah untuk mencari di web.</string>
@@ -77,14 +73,16 @@
     <string name="action_add_trigger">Pemicu</string>
     <string name="action_app_info">Info Aplikasi</string>
     <string name="action_open_in_google_play">Buka di Google Play</string>
-    <string name="action_manage_all_apps">Kelola Semua Aplikasi</string>
     <string name="action_app_shortcuts_settings">Pengaturan pintasan aplikasi</string>
     <string name="action_files_settings">Pengaturan file</string>
+    <string name="action_at_a_glance_settings">Pengaturan Sekilas</string>
+    <string name="glance_navigation_eta">Tiba</string>
     <string name="action_contacts_settings">Pengaturan kontak</string>
     <string name="action_lock_app">Kunci</string>
     <string name="action_unlock_app">Buka Kunci</string>
     <string name="app_lock_prompt_lock">Kunci %1$s</string>
     <string name="app_lock_prompt_unlock">Buka kunci %1$s</string>
+    <string name="app_lock_unlock_device_credential">Buka kunci dengan kredensial perangkat</string>
     <string name="app_lock_unavailable">Buka Quick Search untuk membuka kunci aplikasi ini</string>
     <string name="action_change_icon">Ubah Ikon</string>
     <string name="icon_picker_no_icon_packs">Tidak ada paket ikon yang terpasang untuk mengubah ikon aplikasi.</string>
@@ -115,11 +113,17 @@
     <string name="action_open_folder">Buka Folder</string>
     <string name="action_open_keyboard">Buka Keyboard</string>
     <string name="action_open_settings">Buka pengaturan</string>
+    <string name="keyboard_shortcut_open_top_result">Buka hasil teratas atau cari</string>
+    <string name="keyboard_shortcut_previous_result">Pilih hasil sebelumnya</string>
+    <string name="keyboard_shortcut_next_result">Pilih hasil berikutnya</string>
     <string name="settings_gestures_title">Gestur</string>
     <string name="settings_gestures_desc">Sesuaikan tindakan geser</string>
     <string name="settings_gesture_swipe_right">Geser ke Kanan</string>
     <string name="settings_gesture_widget_panel">Panel Widget</string>
     <string name="widget_pinned_to_home">Ditambahkan ke Beranda</string>
+    <string name="widget_move_to_panel">Pindahkan ke Panel Widget</string>
+    <string name="folder_move_to_home_screen">Pindahkan ke Layar Utama</string>
+    <string name="widget_moved_to_panel">Dipindahkan ke Panel Widget</string>
     <string name="settings_gesture_swipe_left">Geser ke Kiri</string>
     <string name="settings_gesture_swipe_up">Geser ke Atas</string>
     <string name="settings_gesture_swipe_down">Geser ke Bawah</string>
@@ -132,9 +136,7 @@
     <string name="overlay_pinned_glance_empty">Tidak ada yang ditampilkan</string>
     <string name="settings_gesture_play_pause_media">Jeda/Putar Media</string>
     <string name="settings_notch_gestures_title">Gestur Notch</string>
-    <string name="settings_notch_gestures_desc">Ketuk notch atau lubang kamera dari aplikasi apa pun</string>
     <string name="settings_home_gestures_title">Gestur Beranda</string>
-    <string name="settings_home_gestures_desc">Geser atau ketuk di mana saja di layar beranda</string>
     <string name="settings_notch_accessibility_needed">Izin Aksesibilitas diperlukan</string>
     <string name="settings_notch_single_tap_search_title">Ketuk Sekali Notch</string>
     <string name="settings_notch_double_tap_search_title">Ketuk Dua Kali Notch</string>
@@ -149,14 +151,17 @@
     <string name="settings_gesture_view_all_apps">Lihat Semua Aplikasi</string>
     <string name="settings_gesture_lock_screen">Kunci Layar</string>
     <string name="settings_gesture_lock_screen_requires_accessibility">Memerlukan Izin Aksesibilitas</string>
-    <string name="accessibility_lock_screen_service_label">Quick Search</string>
-    <string name="accessibility_lock_screen_service_description">Mengizinkan Quick Search mengunci layar dari gestur ketuk dua kali di Layar Utama, merespons ketukan pada notch, terbuka dengan geser dari tepi atau tombol mengambang di aplikasi apa pun, dan menampilkan SpeedBump untuk aplikasi yang dibuka di luar Quick Search. Fitur ini hanya memeriksa aplikasi mana yang terbuka dan tidak membaca konten layar.</string>
+    <string name="accessibility_lock_screen_service_description">Mengizinkan Quick Search mengunci layar dari gestur ketuk dua kali di Layar Utama, merespons ketukan pada notch, terbuka dengan geser dari tepi atau tombol mengambang di aplikasi apa pun, dan menampilkan SpeedBump atau meminta buka kunci untuk aplikasi yang dibuka di luar Quick Search. Fitur ini hanya memeriksa aplikasi mana yang terbuka dan tidak membaca konten layar.</string>
+    <string name="accessibility_service_stopped_hint">Android menghentikan layanan aksesibilitas Quick Search. Matikan lalu nyalakan lagi di setelan Aksesibilitas.</string>
     <string name="accessibility_permission_disclaimer_title">Pernyataan Izin Aksesibilitas</string>
-    <string name="accessibility_lock_screen_disclosure_message">Quick Search menggunakan Aksesibilitas untuk:\n\n• Mengaktifkan gestur ketuk dua kali untuk mengunci layar.\n• Membuka Quick Search dengan gestur geser dari tepi.\n• Membuka Quick Search dengan tombol mengambang.\n• Menjalankan tindakan saat Anda mengetuk notch.\n• Menampilkan SpeedBump saat aplikasi dengan SpeedBump dibuka di luar Quick Search. Untuk ini, Quick Search hanya memeriksa aplikasi mana yang terbuka.\n\nQuick Search tidak membaca, mengumpulkan, menyimpan, atau membagikan konten layar atau data pribadi lainnya.</string>
+    <string name="accessibility_lock_screen_disclosure_message">Quick Search menggunakan Aksesibilitas untuk:\n\n• Mengaktifkan gestur ketuk dua kali untuk mengunci layar.\n• Membuka Quick Search dengan gestur geser dari tepi.\n• Membuka Quick Search dengan tombol mengambang.\n• Menjalankan tindakan saat Anda mengetuk notch.\n• Menampilkan SpeedBump atau meminta buka kunci saat aplikasi dengan SpeedBump atau Kunci Aplikasi dibuka di luar Quick Search. Untuk ini, Quick Search hanya memeriksa aplikasi mana yang terbuka.\n\nQuick Search tidak membaca, mengumpulkan, menyimpan, atau membagikan konten layar atau data pribadi lainnya.</string>
     <string name="settings_gesture_none">Tidak ada</string>
     <string name="settings_gesture_custom">Kustom (Aplikasi, File, dll.)</string>
     <string name="settings_keyboard_gestures_title">Gestur Keyboard</string>
     <string name="settings_keyboard_gestures_desc">Hanya berfungsi jika tidak ada konten yang dapat digulir di layar utama</string>
+    <string name="settings_home_gestures_card_desc">Geser, ketuk dua kali, geser dua jari, dll.</string>
+    <string name="settings_notch_gestures_card_desc">Ketuk sekali, ketuk dua kali, tekan lama, dll.</string>
+    <string name="settings_keyboard_gestures_card_desc">Buka keyboard, tutup keyboard, dll.</string>
     <string name="action_pin_app">Sematkan</string>
     <string name="action_pin_to_notifications">Sematkan ke Notifikasi</string>
     <string name="action_unpin_from_notifications">Lepas Sematan dari Notifikasi</string>
@@ -229,6 +234,7 @@
     <string name="dialog_done">Selesai</string>
     <string name="dialog_edit_alias_error_prefix">Alias ini sudah digunakan.</string>
     <string name="dialog_edit_alias_error_trigger_conflict">Alias ini sama dengan pemicu yang sudah ada.</string>
+    <string name="dialog_alias_multiple_hint">Pisahkan beberapa alias dengan koma</string>
     <string name="dialog_edit_alias_for_search_type_title">Edit Alias untuk "%1$s"</string>
     <string name="dialog_edit_alias_title">Edit alias</string>
     <string name="dialog_edit_amazon_domain_error">Domain tidak valid</string>
@@ -236,6 +242,8 @@
     <string name="dialog_edit_amazon_domain_message">Perbarui domain Amazon untuk negara Anda.</string>
     <string name="dialog_edit_amazon_domain_title">Edit Domain Amazon</string>
     <string name="dialog_gemini_model_picker_title">Pilih Model</string>
+    <string name="ai_search_multi_model_action">Cari dengan Beberapa Model</string>
+    <string name="ai_search_multi_model_search">Cari</string>
     <string name="dialog_nickname_message">Masukkan satu atau beberapa nama panggilan untuk "%1$s", dipisahkan dengan koma. Anda dapat mencarinya menggunakan salah satu di antaranya.</string>
     <string name="dialog_ok">Lanjutkan</string>
     <string name="dialog_okay">Oke</string>
@@ -247,7 +255,7 @@
     <string name="dialog_trigger_error_alias_conflict">Pemicu ini sama dengan alias yang sudah ada.</string>
     <string name="dialog_trigger_error_taken">Pemicu ini sudah digunakan.</string>
     <string name="dialog_trigger_hint">Kata pemicu</string>
-    <string name="dialog_trigger_message">Masukkan satu kata pemicu untuk "%1$s".</string>
+    <string name="dialog_trigger_message">Masukkan satu kata pemicu untuk \"%1$s\". Pisahkan beberapa pemicu dengan koma.</string>
     <string name="exclude_marker"> disembunyikan dari </string>
     <string name="permission_action_manage_android">Kelola di pengaturan Android</string>
     <string name="permission_settings_dialog_message">Tindakan ini memerlukan izin %1$s. Anda akan diarahkan ke pengaturan sistem untuk memberikannya.</string>
@@ -265,8 +273,12 @@
     <string name="desc_navigate_back">Kembali</string>
     <string name="desc_navigate_forward">Maju</string>
     <string name="desc_open_settings">Buka pengaturan Quick Search</string>
+    <string name="desc_open_device_settings">Buka setelan perangkat</string>
+    <string name="desc_show_options">Tampilkan opsi</string>
     <string name="desc_selected">Dipilih</string>
     <string name="desc_voice_search_icon">Mulai pencarian suara</string>
+    <string name="desc_voice_search_stop">Berhenti mendengarkan</string>
+    <string name="voice_search_listening">Mendengarkan…</string>
 
     <!-- ============================================================================
          Search Result Sections &amp; Ranking
@@ -276,11 +288,13 @@
     <string name="app_suggestions_tab_recent">Terbaru</string>
     <string name="app_suggestions_tabs_dialog_message">Pilih tab saran aplikasi yang ditampilkan di layar utama.</string>
     <string name="app_suggestions_tabs_dialog_title">Tab Saran Aplikasi</string>
-    <string name="app_suggestions_enabled_tabs_picker_hint">Pilih Tab</string>
-    <string name="app_suggestions_tab_required_toast">Minimal satu tab saran aplikasi harus tetap aktif</string>
     <string name="app_suggestions_toggle_desc">Tampilkan atau sembunyikan aplikasi yang disarankan di layar utama</string>
     <string name="app_suggestions_toggle_title">Saran Aplikasi</string>
     <string name="show_all_apps_button_toggle_desc">Tampilkan tombol Semua Aplikasi di bawah saran aplikasi</string>
+    <string name="all_apps_show_button_checkbox">Tampilkan tombol di bawah saran aplikasi</string>
+    <string name="full_app_names_toggle_title">Tampilkan nama aplikasi lengkap</string>
+    <string name="full_app_names_toggle_desc">Tampilkan nama aplikasi panjang dalam beberapa baris di hasil aplikasi alih-alih memotongnya</string>
+    <string name="full_app_names_checkbox_label">Tampilkan nama lengkap</string>
     <string name="app_suggestions_usage_access_link">izin akses penggunaan</string>
     <string name="app_suggestions_usage_access_tip">Berikan izin akses penggunaan untuk melihat saran yang lebih sesuai</string>
     <string name="clear_query_toggle_desc">Hapus kueri lama secara otomatis saat aplikasi dibuka</string>
@@ -289,6 +303,7 @@
     <string name="open_keyboard_toggle_desc">Buka keyboard secara otomatis saat aplikasi dibuka</string>
     <string name="open_keyboard_toggle_title">Buka Keyboard saat Dibuka</string>
     <string name="recent_queries_toggle_desc">Jumlah item yang ditampilkan sebelum diperluas</string>
+    <string name="recent_queries_toggle_off_desc">Tampilkan pencarian terbaru saat bilah pencarian kosong</string>
     <string name="fuzzy_search_toggle_title">Pencarian Fuzzy</string>
     <string name="fuzzy_search_toggle_desc">Temukan hasil meskipun pencarian Anda mengandung salah ketik.</string>
     <string name="secondary_ranking_title">Pengurutan Sekunder</string>
@@ -323,16 +338,15 @@
     <string name="section_media">Kontrol Media</string>
     <string name="section_settings">Pengaturan Perangkat</string>
     <string name="search_section_menu_title">Cari di</string>
-    <string name="top_match_title">Kecocokan Teratas</string>
-    <string name="top_matches_count_label">Jumlah kecocokan</string>
+    <string name="top_matches_count_label">Jumlah Hasil</string>
     <string name="top_matches_priority_desc">Ubah prioritas dan nonaktifkan item dalam kecocokan teratas</string>
-    <string name="top_matches_priority_dialog_info">Tahan dan seret untuk mengubah prioritas, dan gunakan tombol untuk mengaktifkan atau menonaktifkan jenis hasil tertentu.</string>
+    <string name="top_matches_priority_dialog_info">Tahan dan seret untuk mengurutkan ulang. Aktifkan atau nonaktifkan jenis hasil.</string>
     <string name="top_matches_priority_title">Kelola Kecocokan Teratas</string>
     <string name="top_matches_title">Kecocokan Teratas</string>
     <string name="top_matches_toggle_desc">Tampilkan hasil kecocokan teratas dari semua jenis dalam satu daftar</string>
     <string name="top_result_indicator_toggle_desc">Sorot hasil teratas yang dapat dibuka dengan keyboard.</string>
     <string name="top_result_indicator_toggle_title">Indikator Hasil Teratas</string>
-    <string name="open_top_result_using_keyboard_toggle_title">Buka Hasil Teratas dengan Keyboard</string>
+    <string name="open_top_result_using_keyboard_toggle_title">Enter Membuka Hasil Teratas</string>
     <string name="open_top_result_using_keyboard_toggle_desc">Tombol Enter/Selesai pada keyboard akan membuka hasil teratas</string>
     <string name="include_non_launchable_apps_toggle_title">Aplikasi Tanpa Peluncur</string>
     <string name="include_non_launchable_apps_toggle_desc">Sertakan aplikasi yang tidak memiliki aktivitas peluncuran dalam hasil pencarian.</string>
@@ -341,9 +355,15 @@
     <string name="notification_dots_toggle_title">Titik Notifikasi</string>
     <string name="notification_dots_toggle_desc">Tampilkan titik notifikasi pada aplikasi yang memiliki notifikasi</string>
     <string name="desc_notification_dot">Ada notifikasi</string>
+    <string name="notification_dots_style_dots">Titik</string>
+    <string name="notification_dots_style_count">Jumlah</string>
+    <plurals name="desc_notification_count">
+        <item quantity="other">%d notifikasi</item>
+    </plurals>
     <string name="show_in_recents_toggle_title">Tampilkan di Aplikasi Terbaru</string>
     <string name="show_in_recents_toggle_desc">Tampilkan Quick Search di aplikasi terbaru perangkat Anda</string>
     <string name="web_search_suggestions_title">Saran Web</string>
+    <string name="web_search_suggestions_desc">Sarankan pencarian saat mengetik</string>
 
     <!-- ============================================================================
          Apps
@@ -361,32 +381,27 @@
     <string name="error_uninstall_app">Tidak dapat mencopot pemasangan %1$s</string>
     <string name="error_uninstall_self">Anda tidak dapat mencopot pemasangan Quick Search dari sini.</string>
     <string name="failed_to_refresh_apps">Gagal memperbarui aplikasi</string>
-    <string name="settings_app_apk_size_format">Ukuran APK: %1$.2f Mb</string>
-    <string name="settings_app_columns_4">4</string>
-    <string name="settings_app_columns_5">5</string>
     <string name="settings_app_columns_title">Aplikasi Per Baris</string>
     <string name="settings_app_result_rows_title">Baris Hasil Aplikasi</string>
-    <string name="settings_app_icon_size_percent">%1$d%%</string>
     <string name="settings_app_icon_size_title">Ukuran Ikon Aplikasi</string>
     <string name="settings_app_info_install_date">Tanggal Pemasangan</string>
     <string name="settings_app_info_last_update">Pembaruan Terakhir</string>
     <string name="settings_app_info_minimum_sdk">SDK Minimum</string>
     <string name="settings_app_info_not_available">Tidak tersedia</string>
-    <string name="settings_app_info_package_name">Nama Paket</string>
     <string name="settings_app_info_target_sdk">SDK Target</string>
     <string name="settings_app_info_version">Versi</string>
+    <string name="settings_app_info_package_name">Nama Paket</string>
     <string name="settings_app_info_version_code">Kode Versi</string>
-    <string name="settings_app_sort_api_level">Tingkat API</string>
     <string name="settings_app_sort_apk_size">Ukuran APK</string>
     <string name="settings_app_sort_ascending">Urutkan naik</string>
     <string name="settings_app_sort_by_format">Urutkan berdasarkan: %1$s</string>
+    <string name="settings_app_sort_by_label">Urutkan berdasarkan</string>
     <string name="settings_app_sort_descending">Urutkan turun</string>
-    <string name="settings_app_sort_least_used">Paling Jarang Digunakan</string>
     <string name="settings_app_sort_name">Nama</string>
+    <string name="settings_app_sort_usage">Penggunaan</string>
     <string name="settings_app_uninstall_selected_format">Copot pemasangan (%1$d)</string>
-    <string name="settings_apps_empty">Aplikasi tidak ditemukan.</string>
+    <string name="all_apps_select_to_uninstall">Pilih aplikasi yang akan di-uninstal</string>
     <string name="settings_manage_apps_desc">Kelola aplikasi Anda</string>
-    <string name="settings_manage_apps_title">Kelola Aplikasi</string>
     <string name="settings_refresh_apps_disabled">Pencarian aplikasi dinonaktifkan, tidak dapat memuat ulang data aplikasi</string>
     <string name="settings_refresh_apps_title">Segarkan Aplikasi</string>
     <string name="usage_permission_subtitle">Jika Anda ingin melihat aplikasi yang baru saja digunakan dalam saran, berikan akses penggunaan.</string>
@@ -399,6 +414,7 @@
     <string name="error_shortcut_creation_failed">Gagal membuat pintasan</string>
     <string name="error_shortcut_disabled">Pintasan dinonaktifkan.</string>
     <string name="error_shortcut_launch_failed">Gagal membuka pintasan: %1$s.</string>
+    <string name="error_shortcut_unavailable">Quick Search tidak dapat mengakses pintasan</string>
     <string name="error_shortcut_no_activity_resolves">Tidak ada aktivitas yang dapat menangani intent.</string>
     <string name="error_shortcut_requires_permission">Pintasan memerlukan izin: %1$s.</string>
     <string name="error_shortcuts_not_supported">Menambahkan pintasan ke layar utama tidak didukung di perangkat ini</string>
@@ -430,7 +446,6 @@
     <string name="settings_app_shortcuts_description_with_enabled_count">Ketuk aplikasi apa saja untuk melihat pintasannya. Aktifkan, nonaktifkan, atau tambahkan pintasan kustom.\n\n%1$s pintasan · %2$s aktif</string>
     <string name="settings_app_shortcuts_edit_dialog_title">Edit Pintasan</string>
     <string name="settings_app_shortcuts_empty">Pintasan aplikasi tidak ditemukan.</string>
-    <string name="settings_app_shortcuts_loading">Memuat pintasan…</string>
     <string name="settings_app_shortcuts_disable_all">Nonaktifkan semua pintasan</string>
     <string name="settings_app_shortcuts_card_all_disabled">Semua pintasan dinonaktifkan</string>
     <string name="settings_app_shortcuts_expand_all">Perluas semua</string>
@@ -442,7 +457,6 @@
     <string name="settings_app_shortcuts_shortcut_name_label">Nama Pintasan</string>
     <string name="settings_app_shortcuts_update_failed">Tidak dapat memperbarui pintasan.</string>
     <string name="settings_app_shortcuts_update_success">Pintasan berhasil diperbarui.</string>
-    <string name="settings_app_shortcuts_url_label">URL</string>
     <string name="shortcut_song_search_label">Pencarian Lagu</string>
     <string name="shortcut_watch_later_label">Tonton Nanti</string>
 
@@ -452,17 +466,12 @@
     <string name="contact_method_call_label">Telepon</string>
     <string name="contact_method_email_label">Email</string>
     <string name="contact_method_fallback_label">Lainnya</string>
-    <string name="contact_method_google_meet_label">Google Meet</string>
     <string name="contact_method_message_label">Pesan</string>
-    <string name="contact_method_signal_message_label">Signal</string>
     <string name="contact_method_signal_video_call_label">Panggilan video Signal</string>
     <string name="contact_method_signal_voice_call_label">Panggilan suara Signal</string>
-    <string name="contact_method_telegram_message_label">Telegram</string>
     <string name="contact_method_telegram_video_call_label">Panggilan video Telegram</string>
     <string name="contact_method_telegram_voice_call_label">Panggilan suara Telegram</string>
     <string name="contact_method_view_in_contacts_label">Lihat di aplikasi kontak</string>
-    <string name="contact_method_whatsapp_message_label">WhatsApp</string>
-    <string name="contact_method_whatsapp_business_label">WhatsApp Business</string>
     <string name="contact_method_whatsapp_video_call_label">Panggilan video WhatsApp</string>
     <string name="contact_method_whatsapp_voice_call_label">Panggilan suara WhatsApp</string>
     <string name="contact_button_sms">SMS</string>
@@ -481,10 +490,7 @@
     <string name="contacts_action_hint_message">Tips: Tekan dan tahan tindakan apa pun di sini untuk menyesuaikannya bagi masing-masing kontak.</string>
     <string name="contacts_action_next_number">Nomor telepon berikutnya</string>
     <string name="contacts_action_previous_number">Nomor telepon sebelumnya</string>
-    <string name="contacts_action_signal">Kontak Signal</string>
     <string name="contacts_action_sms">Kirim pesan ke kontak</string>
-    <string name="contacts_action_telegram">Kontak Telegram</string>
-    <string name="contacts_action_whatsapp">Kontak WhatsApp</string>
     <string name="contacts_no_methods_available">Tidak ada metode kontak yang tersedia</string>
     <string name="contacts_refreshed_successfully">Kontak berhasil diperbarui</string>
     <string name="contacts_section_permission_subtitle">Izin kontak diperlukan untuk melakukan pencarian kontak</string>
@@ -503,14 +509,13 @@
     <string name="error_telegram_chat_failed">Gagal membuka chat Telegram</string>
     <string name="error_telegram_not_installed">Telegram tidak terpasang</string>
     <string name="error_whatsapp_call_failed">Panggilan WhatsApp gagal. Pastikan WhatsApp telah terpasang.</string>
+    <string name="error_whatsapp_call_unavailable_opened_chat">WhatsApp tidak dapat langsung menelepon kontak ini. Chat dibuka sebagai gantinya.</string>
     <string name="error_whatsapp_chat_failed">Gagal membuka chat WhatsApp</string>
     <string name="error_whatsapp_not_installed">WhatsApp tidak terpasang</string>
     <string name="error_whatsapp_video_call_failed">Gagal membuka panggilan video WhatsApp</string>
     <string name="error_whatsapp_video_call_missing_data">Tidak dapat melakukan panggilan video WhatsApp - data kontak tidak lengkap</string>
     <string name="error_whatsapp_video_call_unavailable">WhatsApp tidak tersedia untuk panggilan video</string>
     <string name="settings_call_permission_title">Telepon</string>
-    <string name="permissions_background_usage_title">Izinkan Penggunaan di Latar Belakang</string>
-    <string name="permissions_background_usage_desc">Izinkan penggunaan di latar belakang untuk peluncuran aplikasi yang lebih cepat.</string>
     <string name="settings_calls_texts_title">Panggilan &amp; SMS</string>
     <string name="settings_contact_first_button_title">Tombol Pertama</string>
     <string name="settings_contact_second_button_title">Tombol Kedua</string>
@@ -531,6 +536,12 @@
     <string name="file_extension_label">File .%s</string>
     <string name="file_info_modified">Terakhir diubah</string>
     <string name="file_info_path">Jalur</string>
+    <string name="action_folder_info">Info Folder</string>
+    <string name="file_info_contents">Isi</string>
+    <plurals name="file_info_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d item</item>
+    </plurals>
     <string name="file_path_sd_card">Kartu SD</string>
     <string name="file_info_size">Ukuran</string>
     <string name="file_info_type">Jenis</string>
@@ -563,13 +574,8 @@
     <!-- ============================================================================
          Calendar
          ============================================================================ -->
-    <string name="app_settings_create_calendar_event_desc">Buat dan tambahkan acara baru</string>
-    <string name="app_settings_create_calendar_event_title">Acara Kalender Baru</string>
     <string name="calendar_create_event_name_hint">Nama acara</string>
     <string name="calendar_create_event_select_date">Pilih tanggal</string>
-    <string name="calendar_create_event_sync_notice">Acara ini tidak akan disinkronkan ke kalender perangkat Anda</string>
-    <string name="calendar_create_event_title">Acara Baru</string>
-    <string name="calendar_edit_event_title">Edit Acara</string>
     <string name="calendar_relative_ago_format">%1$s yang lalu</string>
     <plurals name="calendar_relative_days">
         <item quantity="one">%d hari</item>
@@ -580,7 +586,6 @@
         <item quantity="other">%d jam</item>
     </plurals>
     <string name="calendar_relative_in_format">dalam %1$s</string>
-    <string name="calendar_relative_in_minutes">dalam %1$d menit</string>
     <plurals name="calendar_relative_minutes">
         <item quantity="one">%d menit</item>
         <item quantity="other">%d menit</item>
@@ -622,9 +627,12 @@
     <string name="error_open_calendar_event">Tidak dapat membuka acara kalender</string>
     <string name="settings_calendar_events_empty">Tidak ada acara kalender yang tersedia.</string>
     <string name="settings_calendar_include_past_events_desc">Sertakan acara terdahulu dalam hasil pencarian.</string>
+    <string name="settings_calendar_show_hidden_events">Tampilkan item tersembunyi</string>
+    <string name="settings_calendar_hide_hidden_events">Sembunyikan item tersembunyi</string>
     <string name="settings_calendar_include_past_events_title">Acara Terdahulu</string>
     <string name="settings_calendar_permission_title">Kalender</string>
-    <string name="settings_calendar_default_title">Buka Acara di…</string>
+    <string name="settings_calendar_default_title">Buka Acara dengan</string>
+    <string name="settings_calendar_options_title">Opsi</string>
     <string name="settings_calendar_view_all_events_desc">Lihat semua acara</string>
 
     <!-- ============================================================================
@@ -647,7 +655,6 @@
     <string name="notes_editor_notification_note_title">Catatan Notifikasi</string>
     <string name="notes_empty_note_subtext">Catatan kosong</string>
     <string name="notes_quick_note_title">Catatan Cepat</string>
-    <string name="notes_quick_note_toggle_desc">Buka Catatan Cepat dari navigasi geser</string>
     <string name="notes_title_hint">Judul</string>
     <string name="notes_untitled">Tanpa judul</string>
     <string name="settings_notes_view_all_desc">Lihat semua catatan</string>
@@ -684,7 +691,6 @@
     <string name="settings_shortcut_location">Lokasi</string>
     <string name="settings_shortcut_mobile_data">Data Seluler</string>
     <string name="settings_shortcut_network">Jaringan &amp; Internet</string>
-    <string name="settings_shortcut_nfc">NFC</string>
     <string name="settings_shortcut_notification_listener">Akses Notifikasi</string>
     <string name="settings_shortcut_notification_history">Riwayat Notifikasi</string>
     <string name="notification_history_permission_desc">Izinkan akses notifikasi untuk mengumpulkan notifikasi di sini. Hanya notifikasi yang diterima setelah akses diberikan yang muncul di daftar ini.</string>
@@ -702,7 +708,6 @@
     <string name="settings_shortcut_storage">Penyimpanan</string>
     <string name="settings_shortcut_usage_access">Akses Penggunaan</string>
     <string name="settings_shortcut_voice_input">Asisten Digital</string>
-    <string name="settings_shortcut_vpn">VPN</string>
     <string name="settings_shortcut_wifi">Wi‑Fi</string>
     <string name="settings_unable_to_open_settings">Tidak dapat membuka pengaturan</string>
 
@@ -718,8 +723,6 @@
     <string name="settings_features_export_failed">Tidak dapat menyimpan dokumentasi fitur.</string>
     <string name="settings_features_saved_to_downloads">Disimpan ke Unduhan</string>
     <string name="settings_features_sections_title">Daftar Isi</string>
-    <string name="settings_search_description_change_app_theme">Ubah tema aplikasi</string>
-    <string name="settings_search_description_change_font_size">Ubah ukuran font aplikasi</string>
     <string name="settings_search_description_change_icon_pack">Ubah paket ikon</string>
     <string name="settings_search_description_change_layout">Ubah opsi tata letak aplikasi</string>
     <string name="settings_search_description_change_wallpaper">Ubah tampilan wallpaper</string>
@@ -732,23 +735,45 @@
     <string name="customize_search_engines">Sesuaikan Mesin Pencari</string>
     <string name="settings_app_theme_aurora">Aurora</string>
     <string name="settings_app_theme_forest">Forest</string>
-    <string name="settings_app_theme_monochrome">Mono</string>
+    <string name="settings_app_theme_monochrome">Default</string>
+    <string name="settings_app_theme_colorful">Berwarna</string>
     <string name="settings_app_theme_sunset">Sunset</string>
+    <string name="settings_app_theme_custom_dialog_title">Pilih warna</string>
+    <string name="settings_app_theme_amber">Amber</string>
+    <string name="settings_app_theme_teal">Hijau toska</string>
+    <string name="settings_app_theme_lavender">Lavender</string>
+    <string name="settings_app_theme_indigo">Nila</string>
+    <string name="settings_app_theme_slate">Batu tulis</string>
+    <string name="settings_app_theme_rose">Mawar</string>
+    <string name="settings_app_theme_mocha">Moka</string>
     <string name="settings_app_theme_title">Tema</string>
     <string name="settings_appearance_desc">Wallpaper, gaya mesin pencari, mode satu tangan, dll.</string>
     <string name="settings_appearance_title">Tampilan</string>
     <string name="settings_assistant_voice_mode_desc">Mulai pengetikan suara saat dibuka sebagai asisten digital</string>
     <string name="settings_assistant_voice_mode_title">Mode Suara Asisten</string>
-    <string name="settings_beta_features_disabled">Fitur beta dinonaktifkan</string>
-    <string name="settings_beta_features_enabled">Fitur beta baru diaktifkan</string>
-    <string name="settings_beta_features_unavailable">Tidak ada fitur baru yang tersedia</string>
     <string name="settings_beta_tag">Beta</string>
     <string name="settings_bottom_searchbar_desc">Tempatkan bilah pencarian di bagian bawah layar</string>
     <string name="settings_bottom_searchbar_title">Bilah Pencarian Bawah</string>
     <string name="settings_compact_layout_title">Tata letak ringkas</string>
+    <string name="settings_layout_card_title">Tata Letak</string>
+    <string name="settings_font_card_desc">Ukuran font, font sistem, warna teks, dll.</string>
+    <string name="settings_theme_card_desc">Mode gelap, warna aksen, Material You, dll.</string>
+    <string name="settings_background_card_desc">Wallpaper, gambar kustom, blur, dll.</string>
+    <string name="settings_background_overlay_unavailable">Mode Overlay selalu menggunakan tema Anda sebagai latar belakang</string>
+    <string name="settings_search_bar_card_desc">Warna, bingkai, sudut, dll.</string>
+    <string name="settings_result_cards_card_desc">Radius sudut, transparansi, blur, dll.</string>
+    <string name="settings_layout_card_desc">Gaya mesin pencari, tata letak ringkas, dll.</string>
+    <string name="settings_pinned_items_card_title">Item yang Disematkan</string>
+    <string name="settings_pinned_items_card_desc">Gabungkan bagian, urutan bagian, dll.</string>
+    <string name="settings_apps_card_desc">Ukuran ikon, kolom, paket ikon, dll.</string>
+    <string name="settings_search_options_card_desc">Saran aplikasi, riwayat pencarian, dll.</string>
+    <string name="settings_more_options_apps_card_desc">Titik notifikasi, kunci aplikasi, dll.</string>
+    <string name="settings_more_options_search_card_desc">Petunjuk pencarian, buka keyboard, dll.</string>
+    <string name="settings_search_engine_options_card_desc">Pilih tempat hasil pencarian dibuka</string>
+    <string name="settings_calendar_options_card_desc">Buka acara dengan, acara lampau, dll.</string>
     <string name="settings_compact_layout_desc">Tata letak tanpa kartu di Beranda dan Pencarian agar lebih banyak konten muat di layar</string>
     <string name="settings_cache_cleared_toast">Cache dihapus. Membuat ulang indeks aplikasi…</string>
-    <string name="settings_circular_app_icons_desc">Terapkan bentuk bulat pada ikon aplikasi</string>
+    <string name="settings_circular_app_icons_desc">Ubah radius sudut ikon aplikasi</string>
     <string name="settings_circular_app_icons_title">Ikon Aplikasi Bulat</string>
     <string name="settings_compact_rows_one_row">Satu Baris</string>
     <string name="settings_compact_rows_two_rows">Dua Baris</string>
@@ -757,11 +782,10 @@
     <string name="settings_default_assistant_title">Asisten Default</string>
     <string name="settings_default_launcher_desc">Jadikan aplikasi ini sebagai aplikasi layar utama default Anda.</string>
     <string name="settings_default_launcher_title">Peluncur Default</string>
-    <string name="settings_amoled_theme_desc">Gunakan latar belakang Hitam Pekat untuk Tema Mono</string>
+    <string name="settings_amoled_theme_desc">Gunakan latar belakang Hitam Pekat dalam mode gelap</string>
     <string name="settings_amoled_theme_title">Tema AMOLED</string>
     <string name="settings_device_theme_blocked_toast">Dinonaktifkan saat tema Material You aktif</string>
     <string name="settings_device_theme_desc">Gunakan palet warna dinamis perangkat Anda sebagai tema aplikasi</string>
-    <string name="settings_device_theme_title">Material You</string>
     <string name="settings_edit_label">Edit</string>
     <string name="settings_font_size_big">Besar</string>
     <string name="settings_font_size_extra_small">Sangat kecil</string>
@@ -769,6 +793,7 @@
     <string name="settings_font_size_medium">Sedang</string>
     <string name="settings_font_size_small">Kecil</string>
     <string name="settings_font_size_title">Ukuran Font</string>
+    <string name="settings_font_card_title">Font</string>
     <string name="settings_home_screen_widget_confirm_message">Anda akan menambahkan widget Quick Search ke layar utama. Tekan lama widget untuk membuka pengaturan widget dengan beragam opsi penyesuaian.</string>
     <string name="settings_home_screen_widget_desc">Tambahkan widget Quick Search ke layar utama Anda.</string>
     <string name="settings_home_screen_widget_title">Widget Layar Utama</string>
@@ -776,6 +801,9 @@
     <string name="settings_icon_off_desc">Buka pengaturan kapan saja dengan menggeser ke kiri atau melalui pencarian.</string>
     <string name="settings_mic_icon_title">Ikon Mikrofon</string>
     <string name="settings_mic_icon_desc">Mulai pencarian suara dari bilah pencarian.</string>
+    <string name="settings_search_bar_buttons_title">Tombol Bilah Pencarian</string>
+    <string name="settings_search_bar_buttons_desc">Pilih tombol yang ditampilkan di bilah pencarian.</string>
+    <string name="settings_search_bar_icon_mic">Mikrofon</string>
     <string name="settings_icon_required_by_gesture_desc">Atur Gestur Geser ke Kiri ke "Buka Pengaturan" untuk menonaktifkan ikon ini.</string>
     <string name="settings_icon_pack_empty">Paket ikon tidak ditemukan.</string>
     <string name="settings_icon_pack_description_no_packs">Atur paket ikon untuk ikon aplikasi.</string>
@@ -810,20 +838,30 @@
     <string name="settings_app_language_desc">Saat ini: %1$s</string>
     <string name="settings_app_language_picker_title">Pilih Bahasa Aplikasi</string>
     <string name="settings_app_language_system_default">Default sistem</string>
+    <string name="settings_app_language_voice_search_english">Gunakan bahasa Inggris untuk penelusuran suara</string>
     <string name="settings_launcher_icon_reset_default">Reset ke default</string>
     <string name="settings_launcher_icon_title">Ubah Ikon Aplikasi</string>
     <string name="settings_search_bar_style_title">Bilah Pencarian</string>
+    <string name="settings_result_card_style_title">Kartu Beranda dan Hasil</string>
+    <string name="settings_result_card_blur_desc">Buramkan wallpaper di belakang kartu.</string>
     <string name="settings_search_bar_background_color_label">Warna latar belakang</string>
     <string name="settings_search_bar_color_accent">Aksen</string>
     <string name="settings_layout_option_bottom_desc">Item paling relevan muncul di bagian bawah agar mudah dijangkau</string>
     <string name="settings_layout_option_bottom_title">Mode Satu Tangan</string>
-    <string name="settings_unified_pinned_items_title">Item Sematan Terpadu</string>
+    <string name="settings_unified_pinned_items_title">Gabungkan Bagian yang Disematkan</string>
     <string name="settings_unified_pinned_items_desc">Tampilkan item yang disematkan sebagai satu daftar terpadu di layar utama.</string>
     <string name="settings_show_status_bar_title">Tampilkan Bilah Status</string>
     <string name="settings_show_status_bar_desc">Tampilkan bilah status Android di bagian atas layar.</string>
+    <string name="settings_search_chrome_blur_title">Latar Buram</string>
+    <string name="settings_search_chrome_blur_desc">Buramkan bagian di belakang bilah pencarian.</string>
     <string name="settings_pinned_sections_order_title">Urutan Bagian yang Disematkan</string>
     <string name="settings_pinned_sections_order_desc">Atur ulang bagian yang disematkan di beranda</string>
     <string name="settings_pinned_sections_order_dialog_info">Tahan dan seret untuk mengubah urutan bagian yang disematkan di beranda.</string>
+    <string name="settings_compact_pinned_contacts_title">Kontak Tersemat Ringkas</string>
+    <string name="settings_compact_pinned_contacts_desc">Tampilkan kontak tersemat dalam tampilan kisi</string>
+    <string name="settings_compact_pinned_contact_labels_title">Label Kontak Tersemat</string>
+    <string name="settings_compact_pinned_contact_labels_desc">Tampilkan nama di bawah kontak dalam kisi kontak tersemat ringkas</string>
+    <string name="settings_compact_pinned_contact_labels_checkbox_label">Tampilkan Label</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_title">Pintasan Aplikasi Tersemat di Kisi Aplikasi</string>
     <string name="settings_pinned_app_shortcuts_in_app_grid_desc">Tampilkan pintasan aplikasi yang disematkan di kisi aplikasi bersama aplikasi.</string>
     <string name="settings_more_options_desc">Opsi penyesuaian lainnya</string>
@@ -850,10 +888,8 @@
     <string name="settings_refresh_contacts_title">Segarkan Kontak</string>
     <string name="settings_refresh_data_note">Data diperbarui secara otomatis. Gunakan tombol ini untuk memuat ulang secara manual.</string>
     <string name="settings_refresh_data_title">Muat Ulang Data</string>
-    <string name="settings_refresh_icon_packs">Muat ulang paket ikon</string>
-    <string name="settings_refreshing_icon_packs">Memuat ulang daftar paket ikon</string>
     <string name="settings_scroll_to_top">Gulir ke atas</string>
-    <string name="settings_search_hints_desc">Aktifkan/Nonaktifkan petunjuk pencarian bergilir</string>
+    <string name="settings_search_hints_desc">Tampilkan contoh pencarian bergilir di bilah pencarian</string>
     <string name="settings_search_hints_title">Petunjuk Pencarian</string>
     <string name="settings_search_results_desc">Kelola jenis hasil, saran web, dan riwayat pencarian</string>
     <string name="settings_search_results_title">Hasil Pencarian</string>
@@ -863,8 +899,6 @@
     <string name="settings_themed_icons_desc">Sesuaikan warna ikon aplikasi dengan tema Anda</string>
     <string name="settings_themed_icons_title">Ikon Aplikasi Bertema</string>
     <string name="settings_tools_desc">Kalkulator, Konverter satuan, Kamus, dan lainnya</string>
-    <string name="settings_tools_gemini_api_desc">Menambahkan kunci API akan mengaktifkan lebih banyak fitur.</string>
-    <string name="settings_tools_gemini_api_title">Konfigurasi Penyedia AI</string>
     <string name="settings_tools_info_examples_header">Berikut beberapa contoh yang dapat Anda tanyakan di bilah pencarian</string>
     <string name="settings_tools_title">Alat</string>
     <string name="settings_at_a_glance_title">Sekilas</string>
@@ -872,7 +906,6 @@
     <string name="custom_info_edit_title">Edit Detail</string>
     <string name="custom_info_prompt">Prompt</string>
     <string name="custom_info_set_date_time">Atur tanggal dan waktu</string>
-    <string name="custom_info_desc">Jawaban AI untuk prompt Anda di Beranda, pada waktu yang Anda pilih</string>
     <string name="settings_ai_api_key_required_message">Fitur ini memerlukan kunci API penyedia AI.</string>
     <string name="settings_ai_api_key_required_title">Kunci API Diperlukan</string>
     <string name="settings_ai_api_key_setup_action">Atur Kunci</string>
@@ -881,7 +914,7 @@
     <string name="custom_info_send_notification">Kirim notifikasi</string>
     <string name="custom_info_preview">Pratinjau</string>
     <string name="custom_info_saved">Disimpan</string>
-    <string name="custom_info_delete_confirm_title">Hapus %1$s?</string>
+    <string name="dialog_delete_item_title">Hapus %1$s?</string>
     <string name="custom_info_delete_confirm_message">Info kustom ini dan jadwalnya akan dihapus secara permanen.</string>
     <string name="settings_at_a_glance_desc">Informasi berguna yang muncul di layar utama pada waktu yang tepat</string>
     <string name="settings_at_a_glance_alarms_title">Alarm</string>
@@ -928,6 +961,10 @@
     <string name="app_notifications_want_all">Saya ingin semua notifikasi</string>
     <string name="app_notifications_add_keyword">Tambahkan “%1$s”</string>
     <string name="app_notifications_recent_matches">Kecocokan terbaru</string>
+    <string name="app_notification_reply_hint">Balas</string>
+    <string name="app_notification_send_reply">Kirim balasan</string>
+    <string name="app_notification_reply_sent">Balasan terkirim</string>
+    <string name="app_notification_unavailable">Notifikasi ini sudah tidak tersedia</string>
     <plurals name="app_notifications_age_minutes">
         <item quantity="other">%d mnt</item>
     </plurals>
@@ -948,13 +985,13 @@
     <string name="settings_use_system_font_desc">Gunakan gaya font perangkat Anda</string>
     <string name="settings_use_system_font_title">Gunakan Font Sistem</string>
     <string name="settings_accent_color_from_wallpaper">Wallpaper</string>
-    <string name="settings_accent_color_none">Tidak ada</string>
     <string name="settings_accent_color_picker_title">Warna Aksen</string>
     <string name="settings_accent_color_wallpaper_required_toast">Atur latar belakang wallpaper terlebih dahulu</string>
+    <string name="settings_accent_color_default_theme_required_toast">Beralih ke tema Default terlebih dahulu</string>
     <string name="settings_wallpaper_accent_desc">Ambil warna aksen dari wallpaper atau pilih warna kustom</string>
     <string name="settings_wallpaper_accent_title">Warna Aksen</string>
     <string name="settings_wallpaper_blur_label">Buram</string>
-    <string name="settings_wallpaper_card_title">Latar Belakang Wallpaper</string>
+    <string name="settings_wallpaper_card_title">Latar Belakang Beranda</string>
     <string name="settings_wallpaper_transparency_label">Transparansi</string>
 
     <!-- ============================================================================
@@ -969,14 +1006,8 @@
     <string name="settings_add_search_engine_error_multiple_placeholders">Gunakan {{query}} hanya satu kali.</string>
     <string name="settings_add_search_engine_error_placeholder">URL harus menyertakan {{query}}</string>
     <string name="settings_add_search_engine_error_required">Silakan masukkan template URL.</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_meta">Meta AI</string>
-    <string name="settings_ai_provider_opencode">OpenCode</string>
-    <string name="settings_ai_provider_openai">OpenAI</string>
     <string name="settings_alias_label">Alias:</string>
-    <string name="settings_amazon_domain_default">amazon.com</string>
     <string name="settings_amazon_domain_label">Domain:</string>
-    <string name="settings_api_key_saved_last4">Kunci tersimpan berakhiran ****%1$s</string>
     <string name="settings_api_key_setup_desc">Konfigurasikan kunci API untuk mengakses model dari penyedia AI masing-masing.</string>
     <string name="settings_api_key_setup_nav_desc">Tambah atau hapus kunci API penyedia</string>
     <string name="settings_configure_api_key_title">Konfigurasi Kunci API</string>
@@ -985,7 +1016,6 @@
     <string name="custom_provider_models_load_failed">Tidak dapat memuat model dari penyedia ini: %1$s</string>
     <string name="settings_custom_provider_advanced_payload_desc">Digabungkan ke dalam setiap permintaan yang dikirim melalui penyedia ini.</string>
     <string name="settings_custom_provider_advanced_payload_error">Masukkan objek JSON yang valid.</string>
-    <string name="settings_custom_provider_advanced_payload_hint" translatable="false">Contoh: { \"tools\": [{ \"type\": \"openrouter:web_search\" }] }</string>
     <string name="settings_custom_provider_advanced_payload_title">Payload Permintaan Lanjutan</string>
     <string name="settings_free_api_key_tip_description">Langkah-langkah untuk mendapatkan Kunci API Gemini secara gratis.</string>
     <string name="settings_open_free_api_key_guide">Buka panduan kunci API gratis</string>
@@ -993,14 +1023,14 @@
     <string name="settings_direct_search_how_to">Dapatkan Kunci API Gratis</string>
     <string name="settings_direct_search_model_label">Model</string>
     <string name="settings_select_model">Pilih model</string>
-    <string name="settings_ai_model_with_provider">%1$s · %2$s</string>
     <string name="ai_error_selected_model_unavailable">Model yang dipilih tidak tersedia. Pilih model lain di setelan.</string>
-    <string name="settings_loading_models">Memuat model…</string>
     <string name="settings_direct_search_personal_context">Konteks Pribadi</string>
     <string name="settings_direct_search_personal_context_hint">Tambahkan konteks apa pun yang ingin digunakan AI saat menghasilkan jawaban.</string>
     <string name="settings_direct_search_personal_context_unsupported">Konteks pribadi tidak tersedia untuk model ini.</string>
     <string name="settings_direct_search_setup_nav_desc">Tambahkan kunci API untuk mengaktifkan pencarian bertenaga AI</string>
     <string name="settings_direct_search_setup_nav_title">Pencarian AI</string>
+    <string name="settings_ai_search_setup_title">Siapkan Pencarian AI</string>
+    <string name="settings_ai_search_setup_desc">Tambahkan kunci API untuk mendapatkan jawaban AI tanpa keluar dari aplikasi</string>
     <string name="settings_direct_search_thinking_label">Berpikir</string>
     <string name="settings_edit_search_engine_dialog_title">Edit Mesin Pencari</string>
     <string name="settings_gemini_api_config_desc">Konfigurasikan penyedia AI Anda untuk pencarian dan alat bertenaga AI</string>
@@ -1008,11 +1038,17 @@
     <string name="settings_gemini_api_key_paste_hint">Ketuk untuk menempelkan kunci</string>
     <string name="settings_gemini_api_key_reset">Reset Kunci</string>
     <string name="settings_gemini_api_key_saving">Menyimpan...</string>
-    <string name="settings_gemini_guide_url" translatable="false">https://medium.com/@tejakarlapudi.apps/setting-up-gemini-api-key-in-quick-search-25ee92aa4311</string>
     <string name="settings_model_picker_search_hint">Cari model</string>
     <string name="settings_model_picker_more_models_hint">Menampilkan model terbaru. Cari untuk menemukan model lainnya.</string>
-    <string name="settings_search_engine_alias_suffix_desc">Picu mesin pencari saat Anda menambahkan alias di akhir kueri. Alias akan selalu berfungsi di awal.</string>
+    <string name="settings_search_engine_alias_suffix_desc">Juga picu alias saat Anda mengetiknya di akhir kueri</string>
+    <string name="settings_alias_suffix_space_required">Spasi wajib setelah alias</string>
+    <string name="dialog_alias_info_search_type_start_or_end">Ketik alias ini di awal atau akhir kueri untuk memicu pencarian %1$s.</string>
+    <string name="dialog_alias_info_tool_start_or_end">Ketik alias ini di awal atau akhir kueri untuk masuk ke mode %1$s.</string>
     <string name="settings_search_engine_alias_suffix_title">Alias Setelah Kueri</string>
+    <string name="settings_search_engine_options_title">Opsi Mesin Pencari</string>
+    <string name="settings_search_options_title">Opsi Pencarian</string>
+    <string name="settings_open_search_results_in_title">Buka hasil pencarian di</string>
+    <string name="settings_search_results_in_app_browser_toggle">Buka hasil pencarian di Browser Dalam Aplikasi</string>
     <string name="settings_search_engine_browser_default">Browser Default</string>
     <string name="settings_search_engine_browser_label">Buka di</string>
     <string name="settings_search_engine_display_compact_desc">Selalu terlihat di atas keyboard sebagai daftar horizontal</string>
@@ -1026,8 +1062,6 @@
     <!-- ============================================================================
          Settings - Backup, Feedback &amp; About
          ============================================================================ -->
-    <string name="release_notes_action_all_features">Semua Fitur</string>
-    <string name="release_notes_action_more">Lihat versi sebelumnya</string>
     <string name="release_notes_previous_versions">Versi sebelumnya</string>
     <string name="release_notes_previous_versions_unavailable">Tidak dapat memuat versi sebelumnya</string>
     <string name="release_notes_action_got_it">Mengerti</string>
@@ -1047,7 +1081,17 @@
     <string name="settings_backup_export_option_pinned_items_title">Item yang disematkan</string>
     <string name="settings_backup_export_option_api_keys">Kunci API</string>
     <string name="settings_backup_export_selection_title">Ekspor Data</string>
-    <string name="settings_backup_export_success">Pengaturan berhasil diekspor.</string>
+    <string name="auto_backup_schedule_title">Jadwalkan Pencadangan Otomatis</string>
+    <string name="auto_backup_title">Pencadangan Otomatis</string>
+    <string name="auto_backup_schedule_desc">Mencadangkan item yang dicentang di Ekspor Data ke folder pilihan Anda.</string>
+    <string name="auto_backup_frequency_every_3_days">Setiap 3 hari</string>
+    <string name="auto_backup_choose_folder">Pilih folder</string>
+    <string name="auto_backup_folder_title">Folder cadangan</string>
+    <string name="auto_backup_kept_backups_title">Cadangan yang disimpan</string>
+    <string name="auto_backup_status_last_backup">Cadangan terakhir %1$s</string>
+    <string name="auto_backup_status_pending">Cadangan pertama tertunda</string>
+    <string name="auto_backup_status_failed">Cadangan terakhir gagal</string>
+    <string name="auto_backup_folder_failed">Tidak dapat menggunakan folder itu. Pilih folder lain.</string>
     <string name="settings_backup_import_button">Impor</string>
     <string name="settings_backup_import_failed">Tidak dapat mengimpor pengaturan.</string>
     <string name="settings_backup_import_success">Pengaturan berhasil diimpor.</string>
@@ -1055,9 +1099,8 @@
     <string name="settings_backup_import_warning_title">Impor pengaturan?</string>
     <string name="settings_backup_restore_desc">Ekspor atau impor pengaturan aplikasi Anda</string>
     <string name="settings_backup_restore_title">Cadangkan &amp; Pulihkan</string>
-    <string name="settings_feedback_developer_desc">Dibuat oleh %1$s</string>
     <string name="settings_feedback_developer_name">Teja Karlapudi</string>
-    <string name="settings_feedback_developer_title">%1$s v%2$s</string>
+    <string name="settings_feedback_developer_made_by">Dibuat oleh</string>
     <string name="settings_feedback_github_desc">Lihat kode sumber proyek ini di GitHub</string>
     <string name="settings_feedback_github_title">Pengembangan</string>
     <string name="settings_feedback_rate_desc">Beri rating bintang 5 jika Anda merasa aplikasi ini bermanfaat 🙏</string>
@@ -1065,7 +1108,6 @@
     <string name="settings_feedback_send_desc">Laporkan bug atau minta fitur baru</string>
     <string name="settings_feedback_send_title">Kirim Masukan</string>
     <string name="settings_open_source_licenses_load_failed">Tidak dapat memuat lisensi.</string>
-    <string name="settings_open_source_licenses_loading">Memuat lisensi…</string>
     <string name="settings_open_source_licenses_tap_to_view">Ketuk untuk melihat teks lisensi</string>
     <string name="settings_open_source_licenses_title">Lisensi Sumber Terbuka</string>
 
@@ -1103,7 +1145,6 @@
     <string name="date_calculator_category_time_ranges">Rentang Waktu</string>
     <string name="date_calculator_info_title">Kalkulator Tanggal &amp; Waktu</string>
     <string name="date_calculator_invalid_date">Tanggal atau waktu tidak valid atau tidak dikenali</string>
-    <string name="date_calculator_toggle_action_desc">Aktifkan atau nonaktifkan kalkulator tanggal &amp; waktu</string>
     <string name="date_calculator_toggle_desc">Contoh penggunaan</string>
     <string name="dictionary_example_label">Contoh: %1$s</string>
     <string name="dictionary_definition_not_found">Definisi untuk “%1$s” tidak ditemukan</string>
@@ -1113,17 +1154,15 @@
     <string name="dictionary_toggle_desc">Contoh: define serendipity</string>
     <string name="dictionary_toggle_title">Kamus</string>
     <string name="weather_toggle_title">Cuaca</string>
-    <string name="weather_toggle_desc">Cuaca hari ini untuk lokasi yang ditentukan</string>
+    <string name="weather_toggle_desc">Cuaca untuk lokasi yang dipilih</string>
     <string name="weather_location_label">Lokasi Default</string>
     <string name="weather_location_hint">Contoh: Jakarta, Indonesia</string>
     <string name="weather_error_location_required">Masukkan lokasi atau atur lokasi default di Pengaturan</string>
     <string name="get_weather">Dapatkan info cuaca</string>
-    <string name="weather_in_location">Cuaca di %1$s</string>
     <string name="weather_temperature_unit_label">Satuan Suhu</string>
     <string name="weather_temperature_unit_celsius">Celsius (°C)</string>
     <string name="weather_temperature_unit_fahrenheit">Fahrenheit (°F)</string>
     <string name="get_currency_value">Lihat Nilai Mata Uang</string>
-    <string name="get_time">Lihat Waktu</string>
     <string name="search_in_dictionary">Cari di Kamus</string>
     <string name="unit_converter_category_angle">Sudut</string>
     <string name="unit_converter_category_area">Luas</string>
@@ -1140,8 +1179,6 @@
     <string name="unit_converter_enter_conversion_hint">Masukkan konversi (mis., 5lbs in kgs)</string>
     <string name="unit_converter_info_title">Konverter Satuan</string>
     <string name="unit_converter_invalid_or_unsupported_query">Konversi tidak valid atau tidak didukung</string>
-    <string name="unit_converter_toggle_action_desc">Aktifkan atau nonaktifkan konverter satuan</string>
-    <string name="world_clock_error_not_recognized">Tidak dapat mengenali permintaan waktu tersebut. Coba kota, negara, zona waktu, atau waktu eksplisit.</string>
     <string name="world_clock_toggle_desc">Contoh: Time in Tokyo</string>
     <string name="world_clock_toggle_title">Jam Dunia</string>
 
@@ -1160,6 +1197,14 @@
     <string name="shortcut_voice_search_short_label">Pencarian Suara</string>
     <string name="voice_input_not_available">Pengetikan suara tidak tersedia saat ini.</string>
     <string name="widget_background_color_custom_dialog_title">Warna Kustom</string>
+    <string name="color_picker_hex">Warna heksadesimal (#RRGGBB)</string>
+    <string name="color_picker_hue">Rona</string>
+    <string name="color_picker_saturation">Saturasi</string>
+    <string name="color_picker_brightness">Kecerahan</string>
+    <string name="color_picker_increase_saturation">Tingkatkan saturasi</string>
+    <string name="color_picker_decrease_saturation">Kurangi saturasi</string>
+    <string name="color_picker_increase_brightness">Tingkatkan kecerahan</string>
+    <string name="color_picker_decrease_brightness">Kurangi kecerahan</string>
     <string name="widget_border_color">Warna Bingkai</string>
     <string name="widget_custom_button_add_desc">Tambah tombol kustom</string>
     <string name="widget_custom_button_change_colour">Ubah warna</string>
@@ -1198,14 +1243,29 @@
     <string name="widget_countdown_format_detailed">Terperinci</string>
     <string name="widget_countdown_format_progress">Progres %</string>
     <string name="widget_countdown_progress_hint">Menampilkan seberapa banyak waktu yang telah berlalu sejak Anda menetapkan tanggal.</string>
+    <string name="widget_world_clock_widget_title">Widget Jam Dunia</string>
+    <string name="widget_reminders_widget_title">Widget Pengingat</string>
+    <string name="widget_reminders_empty">Tidak ada pengingat mendatang</string>
+    <string name="widget_reminders_show_today_tomorrow">Tampilkan pengingat mendatang untuk hari ini dan besok</string>
+    <plurals name="widget_reminders_show_next_days">
+        <item quantity="other">Tampilkan pengingat mendatang untuk %d hari ke depan</item>
+    </plurals>
+    <string name="widget_world_clock_locations">Lokasi</string>
+    <string name="widget_world_clock_add_location">Tambah lokasi</string>
+    <string name="widget_world_clock_search_hint">Cari negara atau zona waktu</string>
+    <string name="widget_world_clock_no_results">Lokasi tidak ditemukan</string>
+    <string name="widget_world_clock_edit_name">Edit Nama Jam</string>
+    <string name="widget_world_clock_tap_action">Tindakan ketuk</string>
+    <string name="widget_world_clock_tap_action_clock">Aplikasi jam</string>
+    <string name="widget_world_clock_tap_action_tip">Mengetuk widget akan membuka aplikasi jam hingga Anda memilih yang lain.</string>
     <string name="widget_icon_center">Tengah</string>
     <string name="widget_icon_left">Kiri</string>
     <string name="widget_icon_off">Mati</string>
-    <string name="widget_loading_state">Memuat pengaturan widget…</string>
     <string name="widget_mic_action_default">Default</string>
     <string name="widget_mic_action_digital_assistant">Asisten</string>
-    <string name="widget_mic_action_digital_assistant_limitation">Karena keterbatasan Android, Anda tidak dapat memicu asisten kecuali Google ditetapkan sebagai aplikasi asisten digital.</string>
-    <string name="widget_mic_action_digital_assistant_link_phrase">aplikasi asisten digital</string>
+    <string name="widget_mic_action_digital_assistant_current">%1$s saat ini ditetapkan sebagai asisten digital Anda, ketuk di sini untuk mengubahnya.</string>
+    <string name="widget_mic_action_digital_assistant_none">Belum ada asisten digital, ketuk di sini untuk menetapkannya.</string>
+    <string name="widget_mic_action_digital_assistant_tap_here">ketuk di sini</string>
     <string name="widget_mic_icon">Ikon Mikrofon</string>
     <string name="widget_search_icon">Ikon Pencarian</string>
     <string name="widget_settings_title">Widget Pencarian</string>
@@ -1224,12 +1284,29 @@
     <string name="widget_toggle_show_label">Teks Quick Search</string>
     <string name="widget_toggle_show_empty_date">Tampilkan tanggal saat tidak ada item</string>
     <string name="widgets_panel_title">Widget</string>
+    <string name="widget_edit_layout">Edit tata letak widget</string>
+    <string name="widget_move_left">Geser ke kiri</string>
+    <string name="widget_move_right">Geser ke kanan</string>
+    <string name="widget_increase_width">Tambah lebar</string>
+    <string name="widget_decrease_width">Kurangi lebar</string>
+    <string name="widget_increase_height">Tambah tinggi</string>
+    <string name="widget_decrease_height">Kurangi tinggi</string>
+    <string name="widgets_panel_lock_layout">Kunci tata letak</string>
+    <string name="widgets_panel_unlock_layout">Buka kunci tata letak</string>
+    <string name="widgets_panel_page_zone_previous">Halaman sebelumnya</string>
+    <string name="widgets_panel_page_zone_next">Halaman berikutnya</string>
+    <string name="widgets_panel_page_zone_new">Halaman baru</string>
     <string name="widgets_picker_empty">Widget tidak ditemukan.</string>
-    <string name="widgets_picker_loading">Memuat Widget…</string>
     <string name="widgets_picker_preview_unavailable">Pratinjau tidak tersedia</string>
     <string name="widgets_picker_title">Tambah Widget</string>
     <string name="widgets_picker_widget_count">%1$d widget</string>
     <string name="widgets_picker_widget_grid_size">%1$d x %2$d</string>
+    <string name="widget_add_to_stack">Tambahkan ke Tumpukan</string>
+    <string name="widget_stack_picker_empty">Tidak ada widget yang muat di ukuran ini.</string>
+    <string name="widget_stack_picker_subtitle">Widget yang muat di tumpukan ini</string>
+    <string name="widget_reorder_stack">Ubah Urutan Tumpukan</string>
+    <string name="widget_reorder_stack_info">Seret untuk mengubah urutan. Widget teratas ditampilkan pertama.</string>
+    <string name="widget_stack_page_indicator">Halaman %1$d dari %2$d</string>
 
     <!-- ============================================================================
          Permissions &amp; Onboarding
@@ -1238,14 +1315,15 @@
     <string name="permissions_calling_desc">Diperlukan untuk menelepon kontak secara langsung tanpa membuka dialer.</string>
     <string name="settings_notifications_permission_title">Kirim Notifikasi</string>
     <string name="permissions_notifications_desc">Diperlukan untuk notifikasi pengingat dan untuk menyematkan hasil pencarian di panel notifikasi</string>
-    <string name="permissions_notification_access_desc">Diperlukan untuk mengaktifkan titik notifikasi dan fitur riwayat notifikasi</string>
+    <string name="permissions_notification_access_desc">Diperlukan untuk mengaktifkan titik notifikasi, riwayat notifikasi, dan fitur Sekilas yang berguna.</string>
     <string name="permissions_accessibility_lock_screen_title">Aksesibilitas</string>
-    <string name="permissions_accessibility_lock_screen_desc">Diperlukan untuk gestur ketuk dua kali guna mengunci layar, gestur notch, meluncurkan Quick Search dengan gestur geser tepi atau tombol mengambang, dan SpeedBump di luar Quick Search.</string>
+    <string name="permissions_accessibility_lock_screen_desc">Mengaktifkan gestur, tombol mengambang, dan SpeedBump.</string>
+    <string name="permissions_microphone_title">Mikrofon</string>
+    <string name="permissions_microphone_desc">Diperlukan untuk mengetik dengan suara langsung di bilah penelusuran, dengan animasi halus alih-alih layar penuh.</string>
     <string name="permissions_contacts_desc">Diperlukan untuk mencari kontak Anda.</string>
     <string name="permissions_files_desc">Diperlukan untuk mencari dokumen dan file lainnya.</string>
     <string name="permissions_files_title">Akses File</string>
     <string name="permissions_granted">Diberikan</string>
-    <string name="permissions_mandatory_indicator">*</string>
     <string name="permissions_reminder_dialog_message">Jika nanti Anda berubah pikiran mengenai izin %1$s, Anda dapat memberikannya di pengaturan aplikasi.</string>
     <string name="permissions_reminder_dialog_title">Izin Tidak Diberikan</string>
     <string name="permissions_screen_subtitle">Semua izin bersifat opsional. Izin hanya membuka fitur tambahan dan data Anda tetap di perangkat Anda.</string>
@@ -1253,6 +1331,10 @@
     <string name="permissions_open_source_desc">Lihat persis bagaimana izin ini digunakan.</string>
     <string name="permissions_open_source_action">Ketuk untuk melihat kode.</string>
     <string name="permissions_screen_optional_emphasis">opsional</string>
+    <string name="permissions_trust_optional">Setiap izin bersifat opsional</string>
+    <string name="permissions_trust_on_device">Data Anda tetap di perangkat</string>
+    <string name="permissions_trust_open_source">Sepenuhnya sumber terbuka</string>
+    <string name="permissions_trust_view_code">Lihat Kode</string>
     <string name="permissions_usage_desc">Diperlukan untuk menampilkan aplikasi yang baru saja digunakan dalam saran.</string>
     <string name="setup_action_next">Berikutnya</string>
     <string name="setup_action_skip_permissions">Lanjutkan tanpa izin</string>
@@ -1280,37 +1362,14 @@
     <string name="browser_in_app_name">Browser Dalam Aplikasi</string>
     <string name="open_with_engine">Buka dengan %1$s</string>
     <string name="search_engine_ai_mode">Mode AI</string>
-    <string name="search_engine_amazon">Amazon</string>
-    <string name="search_engine_bing">Bing</string>
     <string name="search_engine_brave">Brave Search</string>
-    <string name="search_engine_chatgpt">ChatGPT</string>
-    <string name="search_engine_claude">Claude</string>
     <string name="search_engine_custom">Pencarian Kustom</string>
-    <string name="search_engine_duckduckgo">DuckDuckGo</string>
-    <string name="search_engine_fdroid">F-Droid</string>
-    <string name="search_engine_facebook_marketplace">Facebook Marketplace</string>
-    <string name="search_engine_gemini">Gemini</string>
-    <string name="search_engine_google">Google</string>
     <string name="search_engine_google_drive">Google Drive</string>
     <string name="search_engine_google_maps">Google Maps</string>
     <string name="search_engine_google_photos">Google Foto</string>
     <string name="search_engine_google_translate">Google Terjemahan</string>
-    <string name="search_engine_google_play">Google Play</string>
-    <string name="search_engine_grok">Grok</string>
-    <string name="search_engine_kagi">Kagi</string>
     <string name="search_engine_kagi_assistant">Asisten Kagi</string>
-    <string name="search_engine_muse">Muse</string>
-    <string name="search_engine_onboarding_description">Saat Anda mengetik kueri pencarian dan mengetuk salah satu mesin pencari ini, pencarian akan dijalankan di dalam aplikasi tersebut. Anda dapat mengubahnya dengan menekan lama.</string>
-    <string name="search_engine_perplexity">Perplexity</string>
-    <string name="search_engine_reddit">Reddit</string>
-    <string name="search_engine_spotify">Spotify</string>
-    <string name="search_engine_startpage">Startpage</string>
-    <string name="search_engine_waze">Waze</string>
     <string name="search_engine_wikipedia">Wikipedia</string>
-    <string name="search_engine_x">X</string>
-    <string name="search_engine_you_com">You.com</string>
-    <string name="search_engine_youtube">YouTube</string>
-    <string name="search_engine_youtube_music">YouTube Music</string>
     <string name="search_on_engine">Cari di %1$s</string>
 
     <!-- ============================================================================
@@ -1318,6 +1377,8 @@
          ============================================================================ -->
     <string name="auto_close_overlay_toggle_desc">Tutup aplikasi secara otomatis setelah hasil dibuka</string>
     <string name="auto_close_overlay_toggle_title">Tutup Otomatis Aplikasi</string>
+    <string name="open_keyboard_button_toggle_title">Tombol Buka Keyboard</string>
+    <string name="open_keyboard_button_toggle_desc">Tampilkan tombol buka keyboard &amp; mikrofon saat keyboard tidak terbuka.</string>
     <string name="excluded_item_type_app_results">Aplikasi (Hasil)</string>
     <string name="excluded_item_type_app_shortcut">Pintasan Aplikasi</string>
     <string name="excluded_item_type_app_suggestions">Aplikasi (Saran)</string>
@@ -1368,7 +1429,8 @@
     <string name="tasker_not_installed">Tasker tidak terpasang</string>
     <string name="tasker_broadcast_failed">Tidak dapat mengirim broadcast Tasker</string>
     <string name="app_menu_usage_today">Digunakan selama %1$s hari ini · %2$s</string>
-    <string name="app_menu_version">v%1$s</string>
+    <string name="app_menu_version">Versi %1$s</string>
+    <string name="app_menu_details_hint">Geser ke kiri untuk melihat info selengkapnya tentang aplikasi</string>
     <plurals name="app_menu_opened_count"><item quantity="one">%d kali dibuka</item><item quantity="other">%d kali dibuka</item></plurals>
     <plurals name="app_menu_usage_hours"><item quantity="one">%d jam</item><item quantity="other">%d jam</item></plurals>
     <plurals name="app_menu_usage_minutes"><item quantity="one">%d mnt</item><item quantity="other">%d mnt</item></plurals>
@@ -1383,9 +1445,12 @@
     <string name="speed_bump_explainer_just_enabled">Anda baru saja mengaktifkannya untuk %1$s</string>
     <string name="speed_bump_overlay_prompt">Membuka %1$s sebentar lagi…</string>
     <string name="speed_bump_overlay_title">Tarik napas dalam-dalam</string>
-    <string name="speed_bump_title">SpeedBump</string>
+    <string name="speed_bump_pause_action">Jeda SpeedBump</string>
+    <string name="speed_bump_pause_menu_title">Jeda SpeedBump untuk %1$s</string>
     <string name="speed_bump_outside_quick_search_title">Perluas SpeedBump</string>
     <string name="speed_bump_outside_quick_search_desc">Terapkan SpeedBump saat aplikasi dibuka di luar Quick Search</string>
+    <string name="app_lock_outside_quick_search_title">Perluas Kunci Aplikasi</string>
+    <string name="app_lock_outside_quick_search_desc">Minta buka kunci saat aplikasi terkunci dibuka di luar Quick Search</string>
     <string name="home_upcoming_alarm">Alarm mendatang</string>
     <string name="home_upcoming_alarm_hide_app">Sembunyikan alarm dari %1$s</string>
     <string name="home_low_battery_saver_off">Ketuk untuk mengaktifkan Penghemat Baterai</string>
@@ -1430,7 +1495,6 @@
     <string name="settings_tavily_mode_when_unsupported">Sebagai cadangan</string>
     <string name="settings_tavily_mode_always_desc">Digunakan untuk penelusuran web dengan semua model.</string>
     <string name="settings_tavily_mode_when_unsupported_desc">Hanya digunakan jika model yang dipilih tidak dapat menelusuri web.</string>
-    <string name="settings_weather_no_web_search_warning">Cuaca memerlukan hasil web. Pilih model yang mendukung penelusuran web, atau tambahkan kunci API Tavily di Penyiapan Kunci API.</string>
     <string name="tavily_search_failed_toast">Penelusuran web Tavily gagal. Menjawab tanpa hasil web.</string>
     <string name="search_hint_reminders">Cari pengingat…</string>
     <string name="search_hint_bookmarks">Cari bookmark…</string>
@@ -1480,7 +1544,6 @@
     <string name="bookmarks_link_label">Tautan</string>
     <string name="bookmarks_invalid_link">Masukkan alamat web yang valid</string>
     <string name="reminders_permission_hint">Izin diperlukan untuk menampilkan notifikasi pengingat. Ketuk untuk mengizinkan.</string>
-    <string name="reminders_home_card_dismiss">Hapus dari Beranda</string>
     <string name="settings_include_past_reminders_title">Pengingat sebelumnya</string>
     <string name="settings_include_past_reminders_desc">Tampilkan pengingat sebelumnya di hasil pencarian</string>
     <string name="app_setting_create_reminder">Buat Pengingat</string>

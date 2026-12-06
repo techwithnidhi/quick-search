@@ -1,19 +1,15 @@
 package com.tk.quicksearch.search.searchScreen.dialogs
 
+import com.tk.quicksearch.search.utils.CommaListInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,13 +25,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.tk.quicksearch.shared.ui.components.AppOutlinedTextField
+import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.data.preferences.ResultTrigger
-import com.tk.quicksearch.search.utils.SearchTextNormalizer
+import com.tk.quicksearch.searchEngines.AliasValidator
 import com.tk.quicksearch.shared.ui.components.AppAlertDialog
-import com.tk.quicksearch.shared.ui.components.dialogTextFieldColors
-import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import kotlinx.coroutines.delay
+import com.tk.quicksearch.shared.ui.components.AppTextButton
 
 @Composable
 fun TriggerDialog(
@@ -46,7 +43,7 @@ fun TriggerDialog(
     onSave: (ResultTrigger?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val initialText = currentTrigger?.word.orEmpty()
+    val initialText = CommaListInput.formatStored(currentTrigger?.word.orEmpty(), lowercase = true)
     var triggerText by
         remember(currentTrigger) {
             mutableStateOf(
@@ -62,25 +59,14 @@ fun TriggerDialog(
     val hasExistingTrigger = triggerText.text.isNotBlank()
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val normalizedTrigger =
-        remember(triggerText.text) {
-            SearchTextNormalizer.normalizeForSearch(triggerText.text).trim().substringBefore(' ')
-        }
+    // Both checks compare every comma-separated word on each side.
     val hasTriggerConflict =
-        remember(normalizedTrigger, existingTriggerWords) {
-            normalizedTrigger.isNotBlank() &&
-                existingTriggerWords.any {
-                    SearchTextNormalizer.normalizeForSearch(it).trim().substringBefore(' ') ==
-                        normalizedTrigger
-                }
+        remember(triggerText.text, existingTriggerWords) {
+            AliasValidator.hasTriggerAliasConflict(triggerText.text, existingTriggerWords)
         }
     val hasAliasConflict =
-        remember(normalizedTrigger, existingAliasWords) {
-            normalizedTrigger.isNotBlank() &&
-                existingAliasWords.any {
-                    SearchTextNormalizer.normalizeForSearch(it).trim().substringBefore(' ') ==
-                        normalizedTrigger
-                }
+        remember(triggerText.text, existingAliasWords) {
+            AliasValidator.hasTriggerAliasConflict(triggerText.text, existingAliasWords)
         }
     val hasConflict = hasTriggerConflict || hasAliasConflict
     val canSave = !hasConflict
@@ -111,40 +97,24 @@ fun TriggerDialog(
                 Text(
                     text = stringResource(R.string.dialog_trigger_message, itemName),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(DesignTokens.SpacingLarge))
 
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = triggerText,
                     onValueChange = { value ->
-                        val word = value.text.trimStart().substringBefore(' ')
-                        triggerText =
-                            value.copy(
-                                text = word,
-                                selection = TextRange(word.length),
-                            )
+                        // Words are separated by commas, so spaces are dropped rather than ending input.
+                        triggerText = CommaListInput.format(triggerText, value, lowercase = true)
                     },
-                    label = { Text(stringResource(R.string.dialog_trigger_hint)) },
+                    label = stringResource(R.string.dialog_trigger_hint),
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                    singleLine = true,
-                    trailingIcon = {
-                        if (triggerText.text.isNotEmpty()) {
-                            IconButton(onClick = { triggerText = TextFieldValue("") }) {
-                                Icon(
-                                    imageVector = MaterialSymbols.Close,
-                                    contentDescription = stringResource(R.string.desc_clear_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    },
-                    colors = dialogTextFieldColors(),
+                    onClear = { triggerText = TextFieldValue("") },
                     isError = hasConflict,
                 )
                 if (hasConflict) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(DesignTokens.SpacingSmall))
                     Text(
                         text =
                             if (hasAliasConflict) {
@@ -158,7 +128,7 @@ fun TriggerDialog(
                 }
 
                 Row(
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = DesignTokens.SpacingMedium),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
@@ -170,9 +140,9 @@ fun TriggerDialog(
             }
         },
         confirmButton = {
-            Button(
+            AppTextButton(
                 onClick = {
-                    val word = triggerText.text.trim().substringBefore(' ')
+                    val word = AliasValidator.normalizeShortcutCodeInput(triggerText.text)
                     onSave(
                         if (word.isBlank()) {
                             null
@@ -185,7 +155,7 @@ fun TriggerDialog(
             ) { Text(text = stringResource(R.string.dialog_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            AppTextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.dialog_cancel))
             }
         },

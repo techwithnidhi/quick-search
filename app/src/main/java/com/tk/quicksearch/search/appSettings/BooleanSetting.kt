@@ -1,0 +1,96 @@
+package com.tk.quicksearch.search.appSettings
+
+import androidx.annotation.StringRes
+import com.tk.quicksearch.R
+import com.tk.quicksearch.tools.inlineSearch.SearchToolType
+
+/** A persisted on/off setting whose search and Settings rows share the same value. */
+data class BooleanSetting(
+    val preferenceKey: String,
+    val defaultValue: Boolean,
+    val searchId: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int? = null,
+    val keywords: List<String> = emptyList(),
+) {
+    init {
+        require(preferenceKey.isNotBlank())
+        require(searchId.isNotBlank())
+    }
+
+    fun valueIn(values: Map<String, Boolean>): Boolean = values[preferenceKey] ?: defaultValue
+}
+
+enum class BooleanSettings(val setting: BooleanSetting) {
+    FILE_PREVIEWS(
+        BooleanSetting(
+            preferenceKey = "file_previews_enabled",
+            defaultValue = true,
+            searchId = "app_toggle_file_previews",
+            titleRes = R.string.settings_file_previews_toggle,
+            descriptionRes = R.string.settings_file_previews_description,
+            keywords = listOf("files", "images", "pdf", "open"),
+        ),
+    ),
+    FULL_APP_NAMES(
+        BooleanSetting(
+            preferenceKey = "show_full_app_names",
+            defaultValue = false,
+            searchId = "app_toggle_full_app_names",
+            titleRes = R.string.full_app_names_toggle_title,
+            descriptionRes = R.string.full_app_names_toggle_desc,
+            keywords = listOf("apps", "label", "name", "truncate", "wrap", "long"),
+        ),
+    ),
+    SEARCH_RESULTS_IN_APP_BROWSER(
+        BooleanSetting(
+            preferenceKey = "search_results_in_app_browser",
+            defaultValue = true,
+            searchId = "app_toggle_search_results_in_app_browser",
+            titleRes = R.string.settings_search_results_in_app_browser_toggle,
+            keywords = listOf("search engine", "browser", "default browser", "custom tab", "open links"),
+        ),
+    ),
+    OPEN_KEYBOARD_BUTTON(
+        BooleanSetting(
+            preferenceKey = "open_keyboard_button_enabled",
+            defaultValue = true,
+            searchId = "app_toggle_open_keyboard_button",
+            titleRes = R.string.open_keyboard_button_toggle_title,
+            descriptionRes = R.string.open_keyboard_button_toggle_desc,
+            keywords = listOf("keyboard", "mic", "voice", "button", "pill"),
+        ),
+    ),
+    COMPACT_PINNED_CONTACTS(
+        BooleanSetting(
+            preferenceKey = "compact_pinned_contacts",
+            defaultValue = true,
+            searchId = "app_toggle_compact_pinned_contacts",
+            titleRes = R.string.settings_compact_pinned_contacts_title,
+            descriptionRes = R.string.settings_compact_pinned_contacts_desc,
+            keywords = listOf("contacts", "pinned", "grid", "compact", "home"),
+        ),
+    ),
+    COMPACT_PINNED_CONTACT_LABELS(
+        BooleanSetting(
+            preferenceKey = "compact_pinned_contact_labels",
+            defaultValue = true,
+            searchId = "app_toggle_compact_pinned_contact_labels",
+            titleRes = R.string.settings_compact_pinned_contact_labels_title,
+            descriptionRes = R.string.settings_compact_pinned_contact_labels_desc,
+            keywords = listOf("contacts", "pinned", "grid", "names", "labels"),
+        ),
+    ),
+}
+
+internal val registeredBooleanSettings: List<BooleanSetting>
+    get() = BooleanSettings.entries.map { it.setting } + SearchToolType.entries.map { it.setting }
+
+/** Reuses the startup preference batch. Unset keys are resolved by the definition's default. */
+internal fun readBooleanSettings(preferences: Map<String, *>): Map<String, Boolean> =
+    buildMap {
+        for (setting in registeredBooleanSettings) {
+            val stored = preferences[setting.preferenceKey] as? Boolean ?: continue
+            put(setting.preferenceKey, stored)
+        }
+    }

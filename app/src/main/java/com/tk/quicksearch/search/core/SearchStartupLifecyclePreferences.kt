@@ -1,5 +1,7 @@
 package com.tk.quicksearch.search.core
 
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
+import com.tk.quicksearch.search.contacts.models.ContactActionProvider
 import com.tk.quicksearch.search.apps.notificationDots.NotificationDotsPermission
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
@@ -14,7 +16,6 @@ import com.tk.quicksearch.search.apps.AppSearchPerformanceLogger
 import com.tk.quicksearch.search.apps.prefetchAppIcons
 import com.tk.quicksearch.searchEngines.getAppPackageCandidates
 import com.tk.quicksearch.shared.permissions.PermissionHelper
-import com.tk.quicksearch.shared.util.PackageConstants
 import com.tk.quicksearch.shared.util.WallpaperUtils
 import com.tk.quicksearch.shared.util.isDefaultHomeApp
 import com.tk.quicksearch.overlay.OverlayModeController
@@ -54,25 +55,24 @@ internal fun SearchStartupLifecycleDelegate.onSettingsImported(
             val activeLlmAvailableModels = aiSearchHandler.getAvailableModels()
             val hasApiKey = userPreferences.hasAnyLlmApiKey()
             val customTools = normalizeCustomToolModels(userPreferences.getCustomTools())
+            // Rebuilds the searchable app-settings catalog (string lookups) off the main thread.
+            loadAppSettings()
 
             withContext(Dispatchers.Main) {
                 applyStartupPreferences(startupPrefs)
                 updateFeatureState { state ->
                     state.copy(
                         searchTargetsOrder = searchEngineManager.searchTargetsOrder,
+                        defaultBrowserPackage = searchEngineManager.defaultBrowserPackage,
                         disabledSearchTargetIds = searchEngineManager.disabledSearchTargetIds,
                         isSearchEngineCompactMode = searchEngineManager.isSearchEngineCompactMode,
                         searchEngineCompactRowCount = searchEngineManager.searchEngineCompactRowCount,
-                        isSearchEngineAliasSuffixEnabled = userPreferences.isSearchEngineAliasSuffixEnabled(),
+                        isAliasSuffixEnabled = userPreferences.isAliasSuffixEnabled(),
                         isAliasTriggerAfterSpaceEnabled = userPreferences.isAliasTriggerAfterSpaceEnabled(),
                         shortcutsEnabled = shortcutsState.shortcutsEnabled,
                         shortcutCodes = shortcutsState.shortcutCodes,
                         shortcutEnabled = shortcutsState.shortcutEnabled,
                         webSuggestionsEnabled = webSuggestionsEnabled,
-                        calculatorEnabled = userPreferences.isCalculatorEnabled(),
-                        unitConverterEnabled = userPreferences.isUnitConverterEnabled(),
-                        dateCalculatorEnabled = userPreferences.isDateCalculatorEnabled(),
-                        colorVisualizerEnabled = userPreferences.isColorVisualizerEnabled(),
                         currencyConverterEnabled = userPreferences.isCurrencyConverterEnabled(),
                         worldClockEnabled = userPreferences.isWorldClockEnabled(),
                         dictionaryEnabled = userPreferences.isDictionaryEnabled(),
@@ -97,15 +97,7 @@ internal fun SearchStartupLifecycleDelegate.onSettingsImported(
                         availableLlmModelsByProvider = state.availableLlmModelsByProvider,
                     )
                 }
-                updateConfigState { state ->
-                    state.copy(
-                        showSearchEngineOnboarding =
-                            searchEngineManager.isSearchEngineCompactMode &&
-                                !userPreferences.hasSeenSearchEngineOnboarding(),
-                    )
-                }
                 handleOnResume()
-                loadAppSettings()
                 updateUiState { applyVisibilityStates(it) }
                 onAfterSettingsImportMain()
             }
@@ -240,51 +232,13 @@ internal suspend fun SearchStartupLifecycleDelegate.publishStartupAppSuggestions
     }
 
 internal fun SearchStartupLifecycleDelegate.getMessagingAppInfo(packageNames: Set<String>): MessagingAppInfo {
-        val isWhatsAppInstalled =
-            if (packageNames.isNotEmpty()) {
-                packageNames.contains(PackageConstants.WHATSAPP_PACKAGE)
-            } else {
-                messagingHandler.isPackageInstalled(PackageConstants.WHATSAPP_PACKAGE)
-            }
-        val isWhatsAppBusinessInstalled =
-            if (packageNames.isNotEmpty()) {
-                packageNames.contains(PackageConstants.WHATSAPP_BUSINESS_PACKAGE)
-            } else {
-                messagingHandler.isPackageInstalled(PackageConstants.WHATSAPP_BUSINESS_PACKAGE)
-            }
-        val isTelegramInstalled =
-            if (packageNames.isNotEmpty()) {
-                packageNames.contains(PackageConstants.TELEGRAM_PACKAGE)
-            } else {
-                messagingHandler.isPackageInstalled(PackageConstants.TELEGRAM_PACKAGE)
-            }
-        val isSignalInstalled =
-            if (packageNames.isNotEmpty()) {
-                packageNames.contains(PackageConstants.SIGNAL_PACKAGE)
-            } else {
-                messagingHandler.isPackageInstalled(PackageConstants.SIGNAL_PACKAGE)
-            }
-        val isGoogleMeetInstalled =
-            if (packageNames.isNotEmpty()) {
-                packageNames.contains(PackageConstants.GOOGLE_MEET_PACKAGE)
-            } else {
-                messagingHandler.isPackageInstalled(PackageConstants.GOOGLE_MEET_PACKAGE)
-            }
-        messagingHandler.updateMessagingAvailability(
-            whatsappInstalled = isWhatsAppInstalled,
-            whatsappBusinessInstalled = isWhatsAppBusinessInstalled,
-            telegramInstalled = isTelegramInstalled,
-            signalInstalled = isSignalInstalled,
-            googleMeetInstalled = isGoogleMeetInstalled,
-            updateState = false,
-        )
-
+        val installed = ContactActionProvider.entries.filterTo(linkedSetOf()) { provider ->
+            if (packageNames.isEmpty()) messagingHandler.isPackageInstalled(provider.packageName)
+            else provider.packageName in packageNames
+        }
+        messagingHandler.updateMessagingAvailability(installed, updateState = false)
         return MessagingAppInfo(
-            isWhatsAppInstalled,
-            isWhatsAppBusinessInstalled,
-            isTelegramInstalled,
-            isSignalInstalled,
-            isGoogleMeetInstalled,
+            installed,
             messagingHandler.primaryContactButton,
             messagingHandler.secondaryContactButton,
         )
@@ -324,11 +278,7 @@ internal fun SearchStartupLifecycleDelegate.normalizeCustomToolModels(tools: Lis
     }
 
 internal data class MessagingAppInfo(
-        val isWhatsAppInstalled: Boolean,
-        val isWhatsAppBusinessInstalled: Boolean,
-        val isTelegramInstalled: Boolean,
-        val isSignalInstalled: Boolean,
-        val isGoogleMeetInstalled: Boolean,
+        val installedContactProviders: Set<ContactActionProvider>,
         val primaryContactButton: ContactButtonAction,
         val secondaryContactButton: ContactButtonAction,
     )

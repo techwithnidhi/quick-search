@@ -1,29 +1,28 @@
 package com.tk.quicksearch.search.appSettings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import com.tk.quicksearch.shared.ui.components.AppFilterChipStyle
+import com.tk.quicksearch.shared.ui.components.AppLoadingIndicator
+import com.tk.quicksearch.shared.ui.components.AppFilterChip
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
-import com.tk.quicksearch.settings.shared.aiProviderDisplayName
+import com.tk.quicksearch.tools.aiSearch.aiProviderDisplayName
 import com.tk.quicksearch.settings.shared.rememberTavilyKeyState
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
+import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.hapticToggle
 import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderId
@@ -53,12 +52,15 @@ internal fun AiModelInlineContent(state: AiModelInlineState) {
     val tavilyKeyState = rememberTavilyKeyState()
     val selectedModel = state.availableModels.firstOrNull { it.id == state.selectedModelId }
     val isLoadingModels = state.configuredProviderIds.any { it !in state.modelsByProvider }
-    val selectedModelLabel =
-        when {
-            selectedModel != null -> selectedModel.displayName
-            isLoadingModels -> stringResource(R.string.settings_loading_models)
-            else -> stringResource(R.string.settings_select_model)
-        }
+    if (selectedModel == null && isLoadingModels) {
+        AppLoadingIndicator(
+            modifier =
+                Modifier
+                    .padding(top = DesignTokens.SpacingXSmall)
+                    .size(DesignTokens.InlineProgressSize),
+        )
+        return
+    }
     Text(
         text =
             if (selectedModel != null) {
@@ -68,7 +70,7 @@ internal fun AiModelInlineContent(state: AiModelInlineState) {
                     aiProviderDisplayName(state.providerId),
                 )
             } else {
-                selectedModelLabel
+                stringResource(R.string.settings_select_model)
             },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -87,8 +89,8 @@ internal fun AiModelInlineContent(state: AiModelInlineState) {
         )
     if (!showThinking && !showWebSearch) return
     Row(
-        modifier = Modifier.padding(top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = DesignTokens.SpacingXSmall),
+        horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
     ) {
         if (showThinking) {
             CompactCheckChip(
@@ -107,7 +109,7 @@ internal fun AiModelInlineContent(state: AiModelInlineState) {
     }
 }
 
-/** Content-width checkbox chip, small enough to sit under a result row's subtitle. */
+/** Material 3 filter chip for an on/off model feature, small enough to sit under a result row's subtitle. */
 @Composable
 private fun CompactCheckChip(
     label: String,
@@ -115,30 +117,14 @@ private fun CompactCheckChip(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val view = LocalView.current
-    Row(
-        modifier =
-            Modifier
-                .clip(DesignTokens.ShapeFull)
-                .background(AppSettingChipStyle.containerColor(checked))
-                .border(AppSettingChipStyle.border(checked), DesignTokens.ShapeFull).toggleable(value = checked, role = Role.Checkbox) { value ->
-                    hapticToggle(view)()
-                    onCheckedChange(value)
-                }.padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (checked) {
-            Icon(
-                imageVector = MaterialSymbols.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = AppSettingChipStyle.labelColor(checked),
-        )
-    }
+    AppFilterChip(
+        selected = checked,
+        onClick = {
+            hapticToggle(view)()
+            onCheckedChange(!checked)
+        },
+        label = label,
+        style = AppFilterChipStyle.Tonal,
+        showSelectedCheck = true,
+    )
 }

@@ -1,6 +1,7 @@
 package com.tk.quicksearch.search.core
 
 import android.content.Intent
+import com.tk.quicksearch.search.appSettings.BooleanSettings
 import com.tk.quicksearch.search.data.appShortcutRepository.SearchTargetShortcutMode
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.appShortcutRepository.shortcutKey
@@ -16,9 +17,14 @@ import com.tk.quicksearch.search.models.FileType
 import com.tk.quicksearch.search.models.NoteInfo
 import com.tk.quicksearch.search.searchHistory.RecentSearchEntry
 import com.tk.quicksearch.search.other.OtherSearchItemRegistry
+import com.tk.quicksearch.search.noted.withoutQuickNoteWhileNoted
+import com.tk.quicksearch.search.data.NotesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SearchViewModelManagementApiDelegate internal constructor(
     private val scope: CoroutineScope,
@@ -41,6 +47,7 @@ class SearchViewModelManagementApiDelegate internal constructor(
     private val legacyPreferenceState: SearchViewModelLegacyPreferenceState,
     private val lockedAliasSearchSectionProvider: () -> SearchSection?,
     private val refreshRecentItems: () -> Unit,
+    private val refreshSecondarySearches: () -> Unit,
 ) {
     val folderManager by lazy {
         com.tk.quicksearch.search.folders.FolderManager(
@@ -66,6 +73,7 @@ class SearchViewModelManagementApiDelegate internal constructor(
 
     fun setAliasFileTypeFilter(fileType: FileType?) {
         historyDelegate.setAliasFileTypeFilter(fileType)
+        refreshSecondarySearches()
     }
 
     suspend fun refreshAppShortcutsAndAwait() {
@@ -139,12 +147,14 @@ class SearchViewModelManagementApiDelegate internal constructor(
         if (apps.isNotEmpty()) appManager().reorderPinnedApps(apps)
         if (shortcuts.isEmpty()) return
         val shortcutRank = shortcuts.withIndex().associate { (index, shortcut) -> shortcutKey(shortcut) to index }
+        var reordered: List<StaticShortcut> = emptyList()
         updateUiState { state ->
-            val reordered =
-                state.pinnedAppShortcuts.sortedBy { shortcutRank[shortcutKey(it)] ?: Int.MAX_VALUE }
-            userPreferences.setPinnedAppShortcutOrder(reordered.map { shortcutKey(it) })
-            state.copy(pinnedAppShortcuts = reordered)
+            state.pinnedAppShortcuts
+                .sortedBy { shortcutRank[shortcutKey(it)] ?: Int.MAX_VALUE }
+                .also { reordered = it }
+                .let { state.copy(pinnedAppShortcuts = it) }
         }
+        userPreferences.setPinnedAppShortcutOrder(reordered.map { shortcutKey(it) })
     }
 
     fun setAppNickname(appInfo: AppInfo, nickname: String?) = appManager().setAppNickname(appInfo, nickname)
@@ -175,23 +185,54 @@ class SearchViewModelManagementApiDelegate internal constructor(
         refreshRecentItems()
     }
 
+    /** Moves the contacts grid as one block, or just this contact's row when not compact. */
     fun movePinnedContact(contactInfo: ContactInfo, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedContacts.moveItem(
-                    item = contactInfo,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.contactId == b.contactId },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedContactOrder(reordered.map { it.contactId })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, contactInfo.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedContacts = reordered ?: state.pinnedContacts,
-                pinnedNonAppItemOrder = updatedOrder,
+        if (!compactPinnedContacts()) {
+            return movePinnedItem(
+                item = contactInfo,
+                nonAppKey = contactInfo.pinnedNonAppItemKey(),
+                moveUp = moveUp,
+                items = { pinnedContacts },
+                sameItem = { a, b -> a.contactId == b.contactId },
+                withItems = { copy(pinnedContacts = it) },
+                persistOrder = { reordered -> userPreferences.setPinnedContactOrder(reordered.map { it.contactId }) },
             )
         }
+        var updatedOrder: List<String>? = null
+        updateUiState { state ->
+            val currentOrder = state.completePinnedNonAppItemOrder()
+            val movedOrder = movePinnedOrderKey(currentOrder, contactInfo.pinnedNonAppItemKey(), moveUp)
+            if (movedOrder == currentOrder) {
+                state
+            } else {
+                updatedOrder = movedOrder
+                state.copy(pinnedNonAppItemOrder = movedOrder)
+            }
+        }
+        updatedOrder?.let(userPreferences::setPinnedNonAppItemOrder)
+    }
+
+    /** Saves the pinned contacts grid order after a drag, keeping the grid's place among other items. */
+    fun reorderPinnedContacts(orderedContacts: List<ContactInfo>) {
+        var reordered: List<ContactInfo>? = null
+        var updatedOrder: List<String>? = null
+        updateUiState { state ->
+            val orderedIds = orderedContacts.map { it.contactId }.distinct()
+            val orderIndex = orderedIds.withIndex().associate { it.value to it.index }
+            val contacts = state.pinnedContacts.sortedBy { orderIndex[it.contactId] ?: Int.MAX_VALUE }
+            val currentOrder = state.completePinnedNonAppItemOrder()
+            val groupedOrder =
+                pinnedOrderWithContactsGrouped(currentOrder, contacts.map { it.pinnedNonAppItemKey() })
+            if (contacts == state.pinnedContacts && groupedOrder == state.pinnedNonAppItemOrder) {
+                state
+            } else {
+                reordered = contacts
+                updatedOrder = groupedOrder
+                state.copy(pinnedContacts = contacts, pinnedNonAppItemOrder = groupedOrder)
+            }
+        }
+        reordered?.let { contacts -> userPreferences.setPinnedContactOrder(contacts.map { it.contactId }) }
+        updatedOrder?.let(userPreferences::setPinnedNonAppItemOrder)
     }
 
     fun excludeContact(contactInfo: ContactInfo) = contactManager().excludeContact(contactInfo)
@@ -242,24 +283,16 @@ class SearchViewModelManagementApiDelegate internal constructor(
         refreshRecentItems()
     }
 
-    fun movePinnedFile(deviceFile: DeviceFile, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedFiles.moveItem(
-                    item = deviceFile,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.uri.toString() == b.uri.toString() },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedFileOrder(reordered.map { it.uri.toString() })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, deviceFile.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedFiles = reordered ?: state.pinnedFiles,
-                pinnedNonAppItemOrder = updatedOrder,
-            )
-        }
-    }
+    fun movePinnedFile(deviceFile: DeviceFile, moveUp: Boolean) =
+        movePinnedItem(
+            item = deviceFile,
+            nonAppKey = deviceFile.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedFiles },
+            sameItem = { a, b -> a.uri.toString() == b.uri.toString() },
+            withItems = { copy(pinnedFiles = it) },
+            persistOrder = { reordered -> userPreferences.setPinnedFileOrder(reordered.map { it.uri.toString() }) },
+        )
 
     fun excludeFile(deviceFile: DeviceFile) = fileManager().excludeFile(deviceFile)
 
@@ -301,24 +334,16 @@ class SearchViewModelManagementApiDelegate internal constructor(
         refreshRecentItems()
     }
 
-    fun movePinnedSetting(setting: DeviceSetting, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedSettings.moveItem(
-                    item = setting,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.id == b.id },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedSettingOrder(reordered.map { it.id })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, setting.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedSettings = reordered ?: state.pinnedSettings,
-                pinnedNonAppItemOrder = updatedOrder,
-            )
-        }
-    }
+    fun movePinnedSetting(setting: DeviceSetting, moveUp: Boolean) =
+        movePinnedItem(
+            item = setting,
+            nonAppKey = setting.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedSettings },
+            sameItem = { a, b -> a.id == b.id },
+            withItems = { copy(pinnedSettings = it) },
+            persistOrder = { reordered -> userPreferences.setPinnedSettingOrder(reordered.map { it.id }) },
+        )
 
     fun excludeSetting(setting: DeviceSetting) = settingsManager().excludeSetting(setting)
 
@@ -348,24 +373,16 @@ class SearchViewModelManagementApiDelegate internal constructor(
         removePinnedNonAppItem(event.pinnedNonAppItemKey())
     }
 
-    fun movePinnedCalendarEvent(event: CalendarEventInfo, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedCalendarEvents.moveItem(
-                    item = event,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.eventId == b.eventId },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedCalendarEventOrder(reordered.map { it.eventId })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, event.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedCalendarEvents = reordered ?: state.pinnedCalendarEvents,
-                pinnedNonAppItemOrder = updatedOrder,
-            )
-        }
-    }
+    fun movePinnedCalendarEvent(event: CalendarEventInfo, moveUp: Boolean) =
+        movePinnedItem(
+            item = event,
+            nonAppKey = event.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedCalendarEvents },
+            sameItem = { a, b -> a.eventId == b.eventId },
+            withItems = { copy(pinnedCalendarEvents = it) },
+            persistOrder = { reordered -> userPreferences.setPinnedCalendarEventOrder(reordered.map { it.eventId }) },
+        )
 
     fun excludeCalendarEvent(event: CalendarEventInfo) = calendarManager().excludeItem(event)
 
@@ -388,24 +405,16 @@ class SearchViewModelManagementApiDelegate internal constructor(
         removePinnedNonAppItem(reminder.pinnedNonAppItemKey())
     }
 
-    fun movePinnedReminder(reminder: ReminderInfo, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedReminders.moveItem(
-                    item = reminder,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.reminderId == b.reminderId },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedReminderOrder(reordered.map { it.reminderId })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, reminder.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedReminders = reordered ?: state.pinnedReminders,
-                pinnedNonAppItemOrder = updatedOrder,
-            )
-        }
-    }
+    fun movePinnedReminder(reminder: ReminderInfo, moveUp: Boolean) =
+        movePinnedItem(
+            item = reminder,
+            nonAppKey = reminder.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedReminders },
+            sameItem = { a, b -> a.reminderId == b.reminderId },
+            withItems = { copy(pinnedReminders = it) },
+            persistOrder = { reordered -> userPreferences.setPinnedReminderOrder(reordered.map { it.reminderId }) },
+        )
 
     fun pinNote(noteInfo: NoteInfo) {
         scope.launch(Dispatchers.IO) {
@@ -424,39 +433,43 @@ class SearchViewModelManagementApiDelegate internal constructor(
         }
     }
 
-    fun movePinnedNote(noteInfo: NoteInfo, moveUp: Boolean) {
+    fun movePinnedNote(noteInfo: NoteInfo, moveUp: Boolean) =
+        movePinnedItem(
+            item = noteInfo,
+            nonAppKey = noteInfo.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedNotes },
+            sameItem = { a, b -> a.noteId == b.noteId },
+            withItems = { copy(pinnedNotes = it) },
+            persistOrder = { reordered -> notesRepository().setPinnedNoteOrder(reordered.map { it.noteId }) },
+        )
+
+    suspend fun stageDeleteNote(noteInfo: NoteInfo): NoteInfo? {
+        val deleted =
+            withContext(Dispatchers.IO) { notesRepository().stageDelete(noteInfo.noteId) } ?: return null
+        // Drop the row right away; the refresh below reloads both lists from storage.
         updateUiState { state ->
-            val reordered =
-                state.pinnedNotes.moveItem(
-                    item = noteInfo,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> a.noteId == b.noteId },
-                )
-            if (reordered != null) {
-                notesRepository().setPinnedNoteOrder(reordered.map { it.noteId })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, noteInfo.pinnedNonAppItemKey(), moveUp)
             state.copy(
-                pinnedNotes = reordered ?: state.pinnedNotes,
-                pinnedNonAppItemOrder = updatedOrder,
+                noteResults = state.noteResults.filterNot { it.noteId == deleted.noteId },
+                pinnedNotes = state.pinnedNotes.filterNot { it.noteId == deleted.noteId },
             )
         }
-    }
-
-    fun stageDeleteNote(noteInfo: NoteInfo): NoteInfo? {
-        val deleted = notesRepository().stageDelete(noteInfo.noteId) ?: return null
         refreshNotesState()
         return deleted
     }
 
     fun undoDeleteNote(noteId: Long) {
-        notesRepository().undoDelete(noteId)
-        refreshNotesState()
+        scope.launch(Dispatchers.IO) {
+            notesRepository().undoDelete(noteId)
+            refreshNotesState()
+        }
     }
 
     fun finalizeDeleteNote(noteId: Long) {
-        notesRepository().finalizeDelete(noteId)
-        refreshNotesState()
+        scope.launch(Dispatchers.IO) {
+            notesRepository().finalizeDelete(noteId)
+            refreshNotesState()
+        }
     }
 
     fun setNoteTrigger(noteInfo: NoteInfo, trigger: ResultTrigger?) {
@@ -478,24 +491,16 @@ class SearchViewModelManagementApiDelegate internal constructor(
         refreshRecentItems()
     }
 
-    fun movePinnedAppShortcut(shortcut: StaticShortcut, moveUp: Boolean) {
-        updateUiState { state ->
-            val reordered =
-                state.pinnedAppShortcuts.moveItem(
-                    item = shortcut,
-                    moveUp = moveUp,
-                    sameItem = { a, b -> shortcutKey(a) == shortcutKey(b) },
-                )
-            if (reordered != null) {
-                userPreferences.setPinnedAppShortcutOrder(reordered.map { shortcutKey(it) })
-            }
-            val updatedOrder = movePinnedNonAppItem(state, shortcut.pinnedNonAppItemKey(), moveUp)
-            state.copy(
-                pinnedAppShortcuts = reordered ?: state.pinnedAppShortcuts,
-                pinnedNonAppItemOrder = updatedOrder,
-            )
-        }
-    }
+    fun movePinnedAppShortcut(shortcut: StaticShortcut, moveUp: Boolean) =
+        movePinnedItem(
+            item = shortcut,
+            nonAppKey = shortcut.pinnedNonAppItemKey(),
+            moveUp = moveUp,
+            items = { pinnedAppShortcuts },
+            sameItem = { a, b -> shortcutKey(a) == shortcutKey(b) },
+            withItems = { copy(pinnedAppShortcuts = it) },
+            persistOrder = { reordered -> userPreferences.setPinnedAppShortcutOrder(reordered.map { shortcutKey(it) }) },
+        )
 
     fun excludeAppShortcut(shortcut: StaticShortcut) = appShortcutManager().excludeShortcut(shortcut)
 
@@ -532,40 +537,63 @@ class SearchViewModelManagementApiDelegate internal constructor(
     fun getAppShortcutTrigger(shortcutId: String): ResultTrigger? =
         userPreferences.getAppShortcutTrigger(shortcutId)
 
+    // Updaters run under the state lock on the caller's thread, so they only compute; the
+    // preference writes follow once the lock is released.
     private fun appendPinnedNonAppItem(key: String) {
+        var updatedOrder: List<String>? = null
         updateUiState { state ->
             if (key in state.pinnedNonAppItemOrder) {
                 state
             } else {
-                val updatedOrder = state.pinnedNonAppItemOrder + key
-                userPreferences.setPinnedNonAppItemOrder(updatedOrder)
-                state.copy(pinnedNonAppItemOrder = updatedOrder)
+                (state.pinnedNonAppItemOrder + key)
+                    .also { updatedOrder = it }
+                    .let { state.copy(pinnedNonAppItemOrder = it) }
             }
         }
+        updatedOrder?.let(userPreferences::setPinnedNonAppItemOrder)
     }
 
     private fun removePinnedNonAppItem(key: String) {
+        var updatedOrder: List<String>? = null
         updateUiState { state ->
             if (key !in state.pinnedNonAppItemOrder) {
                 state
             } else {
-                val updatedOrder = state.pinnedNonAppItemOrder.filterNot { it == key }
-                userPreferences.setPinnedNonAppItemOrder(updatedOrder)
-                state.copy(pinnedNonAppItemOrder = updatedOrder)
+                state.pinnedNonAppItemOrder.filterNot { it == key }
+                    .also { updatedOrder = it }
+                    .let { state.copy(pinnedNonAppItemOrder = it) }
             }
         }
+        updatedOrder?.let(userPreferences::setPinnedNonAppItemOrder)
     }
 
-    private fun movePinnedNonAppItem(
-        state: SearchUiState,
-        key: String,
+    /** Moves [item] within its pinned list and within the mixed pinned order, then saves both. */
+    private fun <T> movePinnedItem(
+        item: T,
+        nonAppKey: String,
         moveUp: Boolean,
-    ): List<String> {
-        val currentOrder = state.completePinnedNonAppItemOrder()
-        val updatedOrder = currentOrder.moveItem(key, moveUp) { a, b -> a == b } ?: currentOrder
-        userPreferences.setPinnedNonAppItemOrder(updatedOrder)
-        return updatedOrder
+        items: SearchUiState.() -> List<T>,
+        sameItem: (T, T) -> Boolean,
+        withItems: SearchUiState.(List<T>) -> SearchUiState,
+        persistOrder: (List<T>) -> Unit,
+    ) {
+        var reordered: List<T>? = null
+        var updatedOrder: List<String>? = null
+        updateUiState { state ->
+            val movedItems = state.items().moveItem(item = item, moveUp = moveUp, sameItem = sameItem)
+            val currentOrder = state.completePinnedNonAppItemOrder()
+            // Steps over the pinned contacts grid as a whole when Home shows one.
+            val movedOrder = movePinnedOrderKey(currentOrder, nonAppKey, moveUp, compactPinnedContacts())
+            reordered = movedItems
+            updatedOrder = movedOrder
+            state.withItems(movedItems ?: state.items()).copy(pinnedNonAppItemOrder = movedOrder)
+        }
+        reordered?.let(persistOrder)
+        updatedOrder?.let(userPreferences::setPinnedNonAppItemOrder)
     }
+
+    private fun compactPinnedContacts(): Boolean =
+        userPreferences.isBooleanSettingEnabled(BooleanSettings.COMPACT_PINNED_CONTACTS.setting)
 
     fun removeExcludedAppShortcut(shortcut: StaticShortcut) =
         appShortcutManager().removeExcludedShortcut(shortcut)
@@ -661,29 +689,54 @@ class SearchViewModelManagementApiDelegate internal constructor(
         refreshNotesState()
     }
 
+    private val refreshNotesLock = Any()
+    private var refreshNotesJob: Job? = null
+
+    /**
+     * Reloads notes on IO and applies them; reads happen before the state lock is taken. A newer
+     * refresh replaces one still running, so an older read never lands last.
+     */
     private fun refreshNotesState() {
-        val repository = notesRepository()
-        val allNotes = repository.getAllNotes()
-        val pinnedIds = repository.getPinnedNoteIds()
-        val pinnedNotes =
-            allNotes
-                .filter { pinnedIds.contains(it.noteId) }
-                .sortedByPinnedOrder(repository.getPinnedNoteOrder()) { it.noteId }
-        updateUiState { state ->
-            val refreshedResults =
-                if (state.query.isBlank()) {
-                    allNotes
-                } else {
-                    repository.searchNotes(
-                        query = state.query,
-                        includeContent =
-                            state.detectedAliasSearchSection == SearchSection.NOTES,
-                    )
+        synchronized(refreshNotesLock) {
+            refreshNotesJob?.cancel()
+            refreshNotesJob =
+                scope.launch(Dispatchers.IO) {
+                    val repository = notesRepository()
+                    val allNotes = repository.getAllNotes()
+                    val pinnedIds = repository.getPinnedNoteIds()
+                    val pinnedNotes =
+                        allNotes
+                            .filter { pinnedIds.contains(it.noteId) }
+                            .sortedByPinnedOrder(repository.getPinnedNoteOrder()) { it.noteId }
+                    val snapshot = resultsStateProvider()
+                    val query = snapshot.query
+                    val isNotesAlias = snapshot.detectedAliasSearchSection == SearchSection.NOTES
+                    val refreshedResults =
+                        (
+                            if (query.isBlank()) {
+                                allNotes
+                            } else {
+                                repository.searchNotes(
+                                    query = query,
+                                    includeContent = isNotesAlias,
+                                    resultLimit =
+                                        if (isNotesAlias) {
+                                            NotesRepository.ALIAS_SEARCH_RESULT_LIMIT
+                                        } else {
+                                            NotesRepository.SEARCH_RESULT_LIMIT
+                                        },
+                                )
+                            }
+                        ).withoutQuickNoteWhileNoted(repository)
+                    ensureActive()
+                    updateUiState { state ->
+                        state.copy(
+                            // The query moved on while reading; its own search fills the results.
+                            noteResults = if (state.query == query) refreshedResults else state.noteResults,
+                            pinnedNotes = pinnedNotes,
+                        )
+                    }
                 }
-            state.copy(
-                noteResults = refreshedResults,
-                pinnedNotes = pinnedNotes,
-            )
         }
     }
 

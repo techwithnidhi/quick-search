@@ -6,21 +6,22 @@ import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.tools.aiTools.ConfirmedDictionaryQuery
 import com.tk.quicksearch.tools.aiTools.CurrencyConversionIntentParser
 import com.tk.quicksearch.tools.aiTools.CurrencyConverterHandler
+import com.tk.quicksearch.tools.aiTools.CurrencyConversionModelResult
 import com.tk.quicksearch.tools.aiTools.DictionaryHandler
 import com.tk.quicksearch.tools.aiTools.DictionaryIntentParser
 import com.tk.quicksearch.tools.aiTools.WorldClockHandler
 import com.tk.quicksearch.tools.aiTools.WorldClockIntentParser
-import com.tk.quicksearch.tools.aiTools.WorldClockNotRecognizedException
+import com.tk.quicksearch.tools.aiTools.ConfirmedWorldClockQuery
 import com.tk.quicksearch.tools.aiTools.ConfirmedWeatherQuery
 import com.tk.quicksearch.tools.aiTools.WeatherHandler
 import com.tk.quicksearch.tools.aiTools.WeatherIntentParser
-import com.tk.quicksearch.tools.calculator.CalculatorHandler
-import com.tk.quicksearch.tools.colorVisualizer.ColorVisualizerHandler
-import com.tk.quicksearch.tools.dateCalculator.DateCalculatorHandler
-import com.tk.quicksearch.tools.unitConverter.UnitConverterHandler
+import com.tk.quicksearch.tools.inlineSearch.SearchToolType
+import com.tk.quicksearch.tools.inlineSearch.detectInlineSearchTool
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class ToolAliasState(
@@ -32,25 +33,27 @@ internal data class ToolAliasState(
     val lockedCustomToolId: String? = null,
 )
 
+/** How long typing must pause before the world clock card looks up the place. */
+private const val WORLD_CLOCK_TYPING_PAUSE_MS = 500L
+
 internal class SearchToolCoordinator(
     private val appContext: Context,
     private val scope: CoroutineScope,
     private val workerDispatcher: CoroutineDispatcher,
     private val userPreferences: UserAppPreferences,
-    private val calculatorHandler: CalculatorHandler,
-    private val unitConverterHandler: UnitConverterHandler,
-    private val dateCalculatorHandler: DateCalculatorHandler,
-    private val colorVisualizerHandler: ColorVisualizerHandler,
     private val currencyConverterHandler: CurrencyConverterHandler,
     private val worldClockHandler: WorldClockHandler,
     private val dictionaryHandler: DictionaryHandler,
     private val weatherHandler: WeatherHandler,
     private val toolAliasStateProvider: () -> ToolAliasState,
     private val hasApiKeyProvider: () -> Boolean,
+    private val currentResultsProvider: () -> SearchResultsState,
     private val currentQueryProvider: () -> String,
     private val clearInformationCardsExcept: (SearchViewModel.ActiveInformationCard) -> Unit,
     private val updateResultsState: ((SearchResultsState) -> SearchResultsState) -> Unit,
     private val showToast: (Int) -> Unit,
+    /** Puts text in the search bar, as if typed; results only draw for a non-blank query. */
+    private val setQuery: (String) -> Unit,
 ) {
     private var currencyConversionJob: Job? = null
     private var currencyConversionQueryVersion: Long = 0L
@@ -87,70 +90,16 @@ internal class SearchToolCoordinator(
         }
 
         val toolAliasState = toolAliasStateProvider()
-        val toolMode = toolAliasState.lockedToolMode
-        if (toolMode != null) {
-            return when (toolMode) {
-                SearchToolType.CALCULATOR ->
-                    calculatorHandler.processQuery(
-                        query = trimmedQuery,
-                        forceCalculatorMode = true,
-                    )
-
-                SearchToolType.UNIT_CONVERTER ->
-                    unitConverterHandler.processQuery(
-                        query = trimmedQuery,
-                        forceUnitConverterMode = true,
-                    )
-
-                SearchToolType.DATE_CALCULATOR ->
-                    dateCalculatorHandler.processQuery(
-                        query = trimmedQuery,
-                        forceDateCalculatorMode = true,
-                    )
-
-                SearchToolType.COLOR_VISUALIZER ->
-                    colorVisualizerHandler.processQuery(
-                        query = trimmedQuery,
-                        forceColorVisualizerMode = true,
-                    )
-            }
+        toolAliasState.lockedToolMode?.let { tool ->
+            return tool.evaluateInMode(trimmedQuery)
         }
 
         if (detectedTarget != null || detectedAliasSearchSection != null) {
             return CalculatorState()
         }
 
-        val calculatorResult =
-            calculatorHandler.processQuery(
-                query = trimmedQuery,
-                forceCalculatorMode = false,
-            )
-        if (calculatorResult.result != null) {
-            return calculatorResult
-        }
-
-        val unitConverterResult =
-            unitConverterHandler.processQuery(
-                query = trimmedQuery,
-                forceUnitConverterMode = false,
-            )
-        if (unitConverterResult.result != null) {
-            return unitConverterResult
-        }
-
-        val colorVisualizerResult =
-            colorVisualizerHandler.processQuery(
-                query = trimmedQuery,
-                forceColorVisualizerMode = false,
-            )
-        if (colorVisualizerResult.colorArgb != null) {
-            return colorVisualizerResult
-        }
-
-        return dateCalculatorHandler.processQuery(
-            query = trimmedQuery,
-            forceDateCalculatorMode = false,
-        )
+        return detectInlineSearchTool(trimmedQuery, userPreferences::isBooleanSettingEnabled)
+            ?: CalculatorState()
     }
 
     fun scheduleCurrencyConversion(trimmedQuery: String, showingTool: Boolean) {
@@ -193,6 +142,43 @@ internal class SearchToolCoordinator(
             }
             return
         }
+        if (currentResultsProvider().currencyConverterState.status == CurrencyConverterStatus.Idle) {
+            showCachedCurrencyConversion(trimmedQuery)
+        }
+    }
+
+    /**
+     * The conversion for [trimmedQuery] from rates already in memory, or null. The query coordinator
+     * publishes it in the same state update as the new query: a separate later update leaves one
+     * frame with the query but no result, which reserves the "Get Currency Value" slot and makes
+     * the search bar jump.
+     */
+    fun cachedCurrencyConversionState(trimmedQuery: String, showingTool: Boolean): CurrencyConverterState? {
+        if (showingTool || trimmedQuery.isBlank()) return null
+        val lockedAlias = toolAliasStateProvider().lockedCurrencyConverterAlias
+        if (!userPreferences.isCurrencyConverterEnabled() && !lockedAlias) return null
+        if (!lockedAlias && !CurrencyConversionIntentParser.isCandidate(trimmedQuery)) return null
+        val confirmed = CurrencyConversionIntentParser.parseConfirmed(trimmedQuery) ?: return null
+        return currencyConverterHandler.convertWithFreshMemoryRates(confirmed)?.toSuccessState(trimmedQuery)
+    }
+
+    /** Shows the answer without the "Get Currency Value" tap when fresh rates are stored on disk. */
+    private fun showCachedCurrencyConversion(trimmedQuery: String) {
+        val confirmed = CurrencyConversionIntentParser.parseConfirmed(trimmedQuery) ?: return
+        val version = ++currencyConversionQueryVersion
+        currencyConversionJob =
+            scope.launch(workerDispatcher) {
+                val cached = currencyConverterHandler.convertWithFreshCachedRates(confirmed) ?: return@launch
+                if (version != currencyConversionQueryVersion) return@launch
+                if (currentQueryProvider().trim() != trimmedQuery) return@launch
+                updateResultsState { s ->
+                    if (s.currencyConverterState.status != CurrencyConverterStatus.Idle) {
+                        s
+                    } else {
+                        s.copy(currencyConverterState = cached.toSuccessState(trimmedQuery))
+                    }
+                }
+            }
     }
 
     fun executeCurrencyConversion() {
@@ -231,19 +217,7 @@ internal class SearchToolCoordinator(
                 apiResult.fold(
                     onSuccess = { parsed ->
                         updateResultsState { s ->
-                            s.copy(
-                                currencyConverterState =
-                                    CurrencyConverterState(
-                                        status = CurrencyConverterStatus.Success,
-                                        convertedAmount = parsed.convertedAmount,
-                                        targetCurrencyCode = parsed.targetCurrencyCode,
-                                        targetCurrencyName = parsed.targetCurrencyName,
-                                        sourceAmount = parsed.sourceAmount,
-                                        sourceCurrencyCode = parsed.sourceCurrencyCode,
-                                        ratesFetchedAtMillis = parsed.ratesFetchedAtMillis,
-                                        activeQuery = trimmedQuery,
-                                    ),
-                            )
+                            s.copy(currencyConverterState = parsed.toSuccessState(trimmedQuery))
                         }
                     },
                     onFailure = { e ->
@@ -263,13 +237,19 @@ internal class SearchToolCoordinator(
             }
     }
 
+    /**
+     * Shows the world clock card by itself once typing pauses. The lookup runs on the device, so
+     * it needs no tap, but waits so the card doesn't jump between places on every keystroke.
+     */
     fun scheduleWorldClock(trimmedQuery: String, showingTool: Boolean) {
         worldClockJob?.cancel()
         val aliasState = toolAliasStateProvider()
         val lockedWorldClockAlias = aliasState.lockedWorldClockAlias
-        val hasApiKey = hasApiKeyProvider()
-
-        if ((!userPreferences.isWorldClockEnabled() && !lockedWorldClockAlias) || !hasApiKey) {
+        val canUseWorldClock = userPreferences.isWorldClockEnabled() || lockedWorldClockAlias
+        val isCandidate =
+            trimmedQuery.isNotBlank() &&
+                (lockedWorldClockAlias || WorldClockIntentParser.parseConfirmed(trimmedQuery) != null)
+        if (!canUseWorldClock || showingTool || !isCandidate) {
             updateResultsState { s ->
                 if (s.worldClockState.status == WorldClockStatus.Idle) {
                     s
@@ -279,51 +259,56 @@ internal class SearchToolCoordinator(
             }
             return
         }
-        if (showingTool || trimmedQuery.isBlank()) {
-            updateResultsState { s ->
-                if (s.worldClockState.status == WorldClockStatus.Idle) {
-                    s
-                } else {
-                    s.copy(worldClockState = WorldClockState())
-                }
+        if (currentResultsProvider().worldClockState.activeQuery == trimmedQuery) return
+        worldClockJob =
+            scope.launch {
+                // Loads the places while typing pauses, so Enter can tell an unknown place at once.
+                launch(workerDispatcher) { worldClockHandler.preload() }
+                delay(WORLD_CLOCK_TYPING_PAUSE_MS)
+                // Cleared first so the lookup doesn't cancel the job it runs in.
+                worldClockJob = null
+                executeWorldClockLookup()
             }
-            return
-        }
-        val matchesCandidate =
-            if (lockedWorldClockAlias) {
-                trimmedQuery.isNotBlank()
-            } else {
-                WorldClockIntentParser.isCandidate(trimmedQuery)
-            }
-        if (!matchesCandidate) {
-            updateResultsState { s ->
-                if (s.worldClockState.status == WorldClockStatus.Idle) {
-                    s
-                } else {
-                    s.copy(worldClockState = WorldClockState())
-                }
-            }
-            return
-        }
     }
+
+    /**
+     * Enter on a world clock query: shows its card now and returns true, or returns false when it
+     * names no known place, so the query is handled like any other.
+     */
+    fun submitWorldClockQuery(): Boolean {
+        val trimmedQuery = currentQueryProvider().trim()
+        val worldClockState = currentResultsProvider().worldClockState
+        if (worldClockState.activeQuery == trimmedQuery) {
+            return worldClockState.status != WorldClockStatus.Idle
+        }
+        val confirmed = confirmedWorldClockQuery(trimmedQuery) ?: return false
+        // "<place> time" is often no place at all ("screen time"), so it claims Enter only once
+        // the place is known; otherwise the query is searched as usual.
+        if (confirmed.exactPlaceOnly) {
+            if (!worldClockHandler.isKnownPlace(confirmed)) return false
+        } else if (worldClockHandler.isUnknownPlace(confirmed)) {
+            return false
+        }
+        executeWorldClockLookup()
+        return true
+    }
+
+    private fun confirmedWorldClockQuery(trimmedQuery: String): ConfirmedWorldClockQuery? =
+        if (toolAliasStateProvider().lockedWorldClockAlias) {
+            WorldClockIntentParser.parseAliasConfirmed(trimmedQuery)
+        } else {
+            WorldClockIntentParser.parseConfirmed(trimmedQuery)
+        }
 
     fun executeWorldClockLookup() {
         val trimmedQuery = currentQueryProvider().trim()
         if (trimmedQuery.isBlank()) return
 
         val aliasState = toolAliasStateProvider()
-        if ((!userPreferences.isWorldClockEnabled() && !aliasState.lockedWorldClockAlias) ||
-            !hasApiKeyProvider()
-        ) {
-            return
-        }
+        if (!userPreferences.isWorldClockEnabled() && !aliasState.lockedWorldClockAlias) return
 
         val confirmed =
-            if (aliasState.lockedWorldClockAlias) {
-                WorldClockIntentParser.parseAliasConfirmed(trimmedQuery)
-            } else {
-                WorldClockIntentParser.parseConfirmed(trimmedQuery)
-            }
+            confirmedWorldClockQuery(trimmedQuery)
                 ?: run {
                     updateResultsState { s -> s.copy(worldClockState = WorldClockState()) }
                     return
@@ -334,69 +319,31 @@ internal class SearchToolCoordinator(
         worldClockJob?.cancel()
         worldClockJob =
             scope.launch(workerDispatcher) {
-                updateResultsState { s ->
-                    s.copy(
-                        worldClockState =
-                            WorldClockState(
-                                status = WorldClockStatus.Loading,
-                                activeQuery = trimmedQuery,
-                            ),
-                    )
-                }
-                val apiResult = worldClockHandler.convert(confirmed)
+                // No loading state: the lookup is local, so a spinner would only flash.
+                val place = worldClockHandler.resolve(confirmed)
                 if (version != worldClockQueryVersion) return@launch
                 if (currentQueryProvider().trim() != trimmedQuery) return@launch
-                apiResult.fold(
-                    onSuccess = { (parsed, modelId) ->
-                        updateResultsState { s ->
-                            s.copy(
-                                worldClockState =
-                                    WorldClockState(
-                                        status = WorldClockStatus.Success,
-                                        worldClockText = parsed.worldClockText,
-                                        sourceTimeText = parsed.sourceTimeText,
-                                        placeText = parsed.placeText,
-                                        timeZoneText = parsed.timeZoneText,
-                                        activeQuery = trimmedQuery,
-                                        usedModelId = modelId,
-                                        llmProviderId = userPreferences.getWorldClockProviderId(),
-                                    ),
-                            )
-                        }
-                    },
-                    onFailure = { e ->
-                        if (e is WorldClockNotRecognizedException) {
-                            val msg = appContext.getString(R.string.world_clock_error_not_recognized)
-                            updateResultsState { s ->
-                                s.copy(
-                                    worldClockState =
-                                        WorldClockState(
-                                            status = WorldClockStatus.Error,
-                                            errorMessage = msg,
-                                            activeQuery = trimmedQuery,
-                                        ),
-                                )
-                            }
-                            return@fold
-                        }
-                        val msg = e.message ?: appContext.getString(R.string.direct_search_error_generic)
-                        updateResultsState { s ->
-                            s.copy(
-                                worldClockState =
-                                    WorldClockState(
-                                        status = WorldClockStatus.Error,
-                                        errorMessage = msg,
-                                        activeQuery = trimmedQuery,
-                                    ),
-                            )
-                        }
-                    },
-                )
+                // An unknown place shows no card or error. Its query stays recorded, with no
+                // status, so the search screen treats it as an ordinary query.
+                val worldClockState =
+                    if (place != null) {
+                        WorldClockState(
+                            status = WorldClockStatus.Success,
+                            zoneId = place.zoneId,
+                            placeText = place.placeText,
+                            timeZoneText = place.timeZoneText,
+                            activeQuery = trimmedQuery,
+                        )
+                    } else {
+                        WorldClockState(activeQuery = trimmedQuery)
+                    }
+                updateResultsState { s -> s.copy(worldClockState = worldClockState) }
             }
     }
 
     fun scheduleDictionaryLookup(trimmedQuery: String, showingTool: Boolean) {
         dictionaryJob?.cancel()
+        if (currentResultsProvider().dictionaryState.status == DictionaryStatus.Idle) return
         val aliasState = toolAliasStateProvider()
         val lockedDictionaryAlias = aliasState.lockedDictionaryAlias
 
@@ -511,13 +458,16 @@ internal class SearchToolCoordinator(
 
     fun scheduleWeatherLookup(trimmedQuery: String, showingTool: Boolean) {
         weatherJob?.cancel()
+        if (currentResultsProvider().weatherState.status == WeatherStatus.Idle) return
         val aliasState = toolAliasStateProvider()
         val canUseWeather =
-            (userPreferences.isWeatherEnabled() || aliasState.lockedWeatherAlias) &&
-                hasApiKeyProvider()
+            userPreferences.isWeatherEnabled() || aliasState.lockedWeatherAlias
         val isCandidate =
             aliasState.lockedWeatherAlias || WeatherIntentParser.isCandidate(trimmedQuery)
-        if (!canUseWeather || showingTool || !isCandidate) {
+        // A card for an earlier query is stale once the text changes ("weather" -> "weather in
+        // Herndon"), so it gives way to the "Get weather for …" button.
+        val isStale = currentResultsProvider().weatherState.activeQuery != trimmedQuery
+        if (!canUseWeather || showingTool || !isCandidate || isStale) {
             updateResultsState { state ->
                 if (state.weatherState.status == WeatherStatus.Idle) state
                 else state.copy(weatherState = WeatherState())
@@ -525,14 +475,29 @@ internal class SearchToolCoordinator(
         }
     }
 
+    /**
+     * Entering the weather alias with nothing after it shows the home location's weather right
+     * away. The location goes into the search bar, as the "Weather in …" button did, because
+     * results only draw for a non-blank query. Deferred so it doesn't re-enter the query change
+     * that locked the alias.
+     */
+    fun runHomeWeatherForBlankAlias() {
+        if (!isBlankWeatherAlias() || userPreferences.getWeatherLocation().isBlank()) return
+        scope.launch(Dispatchers.Main) {
+            if (!isBlankWeatherAlias()) return@launch
+            val home = userPreferences.getWeatherLocation().takeIf { it.isNotBlank() } ?: return@launch
+            setQuery(home)
+            executeWeatherLookup()
+        }
+    }
+
+    private fun isBlankWeatherAlias(): Boolean =
+        toolAliasStateProvider().lockedWeatherAlias && currentQueryProvider().isBlank()
+
     fun executeWeatherLookup() {
         val trimmedQuery = currentQueryProvider().trim()
         val aliasState = toolAliasStateProvider()
-        if ((!userPreferences.isWeatherEnabled() && !aliasState.lockedWeatherAlias) ||
-            !hasApiKeyProvider()
-        ) {
-            return
-        }
+        if (!userPreferences.isWeatherEnabled() && !aliasState.lockedWeatherAlias) return
         val confirmed =
             if (aliasState.lockedWeatherAlias) {
                 ConfirmedWeatherQuery(
@@ -549,30 +514,23 @@ internal class SearchToolCoordinator(
         clearInformationCardsExcept(SearchViewModel.ActiveInformationCard.WEATHER)
         val version = ++weatherQueryVersion
         weatherJob?.cancel()
+        // Set before launching so the "Get weather" button never shows between the tap and the card.
+        updateResultsState { state ->
+            state.copy(weatherState = WeatherState(status = WeatherStatus.Loading, activeQuery = trimmedQuery))
+        }
         weatherJob =
             scope.launch(workerDispatcher) {
-                updateResultsState { state ->
-                    state.copy(
-                        weatherState = WeatherState(
-                            status = WeatherStatus.Loading,
-                            activeQuery = trimmedQuery,
-                        ),
-                    )
-                }
                 val apiResult = weatherHandler.getWeather(confirmed)
                 if (version != weatherQueryVersion) return@launch
                 if (currentQueryProvider().trim() != trimmedQuery) return@launch
                 apiResult.fold(
-                    onSuccess = { (parsed, modelId) ->
+                    onSuccess = { report ->
                         updateResultsState { state ->
                             state.copy(
                                 weatherState = WeatherState(
                                     status = WeatherStatus.Success,
-                                    location = parsed.location,
-                                    summary = parsed.summary,
+                                    report = report,
                                     activeQuery = trimmedQuery,
-                                    usedModelId = modelId,
-                                    llmProviderId = userPreferences.getWeatherProviderId(),
                                 ),
                             )
                         }
@@ -593,3 +551,15 @@ internal class SearchToolCoordinator(
             }
     }
 }
+
+private fun CurrencyConversionModelResult.toSuccessState(activeQuery: String): CurrencyConverterState =
+    CurrencyConverterState(
+        status = CurrencyConverterStatus.Success,
+        convertedAmount = convertedAmount,
+        targetCurrencyCode = targetCurrencyCode,
+        targetCurrencyName = targetCurrencyName,
+        sourceAmount = sourceAmount,
+        sourceCurrencyCode = sourceCurrencyCode,
+        ratesFetchedAtMillis = ratesFetchedAtMillis,
+        activeQuery = activeQuery,
+    )

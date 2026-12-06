@@ -8,6 +8,10 @@
     <uses-feature
         android:name="android.hardware.telephony.calling"
         android:required="false" />
+    <!-- RECORD_AUDIO would otherwise make Play require a microphone; voice search is optional. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
 
     <!-- Network Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -48,6 +52,8 @@
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Voice search in the search bar (SpeechRecognizer); without it the system voice screen opens. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Storage Permissions -->
     <uses-permission
@@ -61,6 +67,10 @@
         tools:ignore="ScopedStorage" />
 
     <queries>
+        <!-- Lets SpeechRecognizer find the device's speech recognition service on Android 11+. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -92,13 +102,14 @@
         <activity
             android:name=".customInfo.CustomInfoActivity"
             android:exported="false"
-            android:theme="@style/Theme.QuickSearch.SettingsOpaque" />
+            android:theme="@style/Theme.QuickSearch" />
         <activity
             android:name=".appNotifications.AppNotificationsActivity"
             android:exported="false"
-            android:theme="@style/Theme.QuickSearch.SettingsOpaque" />
+            android:theme="@style/Theme.QuickSearch" />
         <receiver android:name=".customInfo.CustomInfoAlarmReceiver" android:exported="false" />
         <service android:name=".customInfo.CustomInfoJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
+        <service android:name=".settings.autoBackup.AutoBackupJobService" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
 
         <receiver
             android:name=".search.data.AppCatalogChangeReceiver"
@@ -140,7 +151,7 @@
         </activity>
 
         <!-- Main Activity: handles every other entry point (share, web search,
-             ASSIST, process text, file view, app-icon launches from another
+             ASSIST/VOICE_COMMAND, process text, file view, app-icon launches from another
              launcher via the activity-aliases below). Keeps the translucent
              theme so it can sit on top of the previous app where appropriate. -->
         <activity
@@ -153,6 +164,8 @@
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.ASSIST" />
+                <!-- Sent by the Accessibility Menu's Assistant button, among others. -->
+                <action android:name="android.intent.action.VOICE_COMMAND" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -161,10 +174,6 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="com.tk.quicksearch.action.OPEN_NOTIFICATION_HISTORY" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="com.tk.quicksearch.action.OPEN_MANAGE_APPS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
@@ -366,6 +375,244 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
 
+        <activity-alias
+            android:name=".app.MainActivityAliasLavenderLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_lavender_light"
+            android:roundIcon="@mipmap/ic_launcher_lavender_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasLavenderDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_lavender_dark"
+            android:roundIcon="@mipmap/ic_launcher_lavender_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasTealLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_teal_light"
+            android:roundIcon="@mipmap/ic_launcher_teal_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasTealDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_teal_dark"
+            android:roundIcon="@mipmap/ic_launcher_teal_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasAmberLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_amber_light"
+            android:roundIcon="@mipmap/ic_launcher_amber_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasAmberDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_amber_dark"
+            android:roundIcon="@mipmap/ic_launcher_amber_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasIndigoLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_indigo_light"
+            android:roundIcon="@mipmap/ic_launcher_indigo_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasIndigoDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_indigo_dark"
+            android:roundIcon="@mipmap/ic_launcher_indigo_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasSlateLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_slate_light"
+            android:roundIcon="@mipmap/ic_launcher_slate_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasSlateDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_slate_dark"
+            android:roundIcon="@mipmap/ic_launcher_slate_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasRoseLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rose_light"
+            android:roundIcon="@mipmap/ic_launcher_rose_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasRoseDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rose_dark"
+            android:roundIcon="@mipmap/ic_launcher_rose_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasMochaLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mocha_light"
+            android:roundIcon="@mipmap/ic_launcher_mocha_light"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".app.MainActivityAliasMochaDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mocha_dark"
+            android:roundIcon="@mipmap/ic_launcher_mocha_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
         <!-- Search Activities -->
         <!-- The overlay gets its own task so launching it from another app
              (notch tap, edge gesture) doesn't bring the main app task forward
@@ -437,6 +684,14 @@
             android:theme="@style/Theme.QuickSearch" />
 
         <activity
+            android:name=".widgets.searchWidget.AssistantLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.QuickSearch" />
+
+        <activity
             android:name=".widgets.customButtonsWidget.WidgetActionActivity"
             android:exported="false"
             android:excludeFromRecents="true"
@@ -458,6 +713,26 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.speedbump"
+            android:theme="@style/Theme.QuickSearch" />
+
+        <!-- Unlock screen for locked apps opened outside Quick Search; started by the
+             accessibility service in its own task above the app. -->
+        <activity
+            android:name=".search.apps.appLock.AppLockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.applock"
+            android:theme="@style/Theme.QuickSearch" />
+
+        <!-- An At a Glance widget's reply sheet for App notifications; own task so closing returns to the launcher. -->
+        <activity
+            android:name=".appNotifications.AppNotificationReplyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.QuickSearch" />
 
         <activity
@@ -570,6 +845,39 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/countdown_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.worldClockWidget.WorldClockWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_world_clock_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/world_clock_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.remindersWidget.RemindersWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_reminders_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/reminders_widget_info" />
         </receiver>
 
         <receiver

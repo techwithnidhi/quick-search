@@ -1,8 +1,8 @@
 package com.tk.quicksearch.search.folders
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.ui.semantics.Role
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,13 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,11 +42,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.tk.quicksearch.R
+import com.tk.quicksearch.search.apps.AppGridPressedScale
 import com.tk.quicksearch.search.apps.AppLabelText
 import com.tk.quicksearch.search.apps.DraggedPinnedAppAlpha
 import com.tk.quicksearch.search.apps.DraggedPinnedAppScale
@@ -57,21 +57,27 @@ import com.tk.quicksearch.search.apps.TopResultIndicatorBottomPadding
 import com.tk.quicksearch.search.apps.TopResultIndicatorTopPadding
 import com.tk.quicksearch.search.apps.rememberAppIcon
 import com.tk.quicksearch.search.apps.rememberPinnedGridDragModifier
-import com.tk.quicksearch.search.core.AppIconShape
+import com.tk.quicksearch.search.apps.AppIconShape
 import com.tk.quicksearch.search.data.appShortcutRepository.rememberShortcutIcon
 import com.tk.quicksearch.search.data.preferences.UiPreferences
 import com.tk.quicksearch.search.apps.swipeGestures.AppSwipeDirection
 import com.tk.quicksearch.search.apps.swipeGestures.AppSwipeGestures
 import com.tk.quicksearch.search.apps.swipeGestures.rememberSwipeActions
 import com.tk.quicksearch.search.apps.swipeGestures.swipeGestures
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import com.tk.quicksearch.shared.ui.components.AppDropdownMenu
-import com.tk.quicksearch.shared.ui.components.AppDropdownMenuDefaults
+import com.tk.quicksearch.shared.ui.components.AppDropdownMenuDivider
 import com.tk.quicksearch.shared.ui.components.AppDropdownMenuItem
+import com.tk.quicksearch.shared.ui.components.ItemMenuRow
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
-import com.tk.quicksearch.shared.ui.theme.LocalAppIsDarkTheme
+import com.tk.quicksearch.shared.ui.theme.homeTextColor
 import com.tk.quicksearch.shared.util.hapticConfirm
+import com.tk.quicksearch.shared.ui.theme.AppMotion
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private const val FolderPreviewSlotCount = 4
 // Four icons in a 2×2 grid whose corners just fit inside the round backdrop.
@@ -79,20 +85,17 @@ private const val FolderPreviewIconScale = 0.34f
 private const val FolderPreviewGapScale = 0.03f
 private const val FolderMergeTargetScale = 1.12f
 private val FolderBorderWidth = 1.dp
-private const val FolderBorderAlpha = 0.25f
-private const val FolderBackdropDarkWallpaperAlpha = 0.55f
-private const val FolderBackdropLightWallpaperAlpha = 0.65f
+// Matches the app icon in an app's long-press menu header.
 
 /** Folders are always round, whatever the app icon shape. */
-internal val FolderBackdropShape: Shape = CircleShape
+internal val FolderBackdropShape: Shape = AppShapes.full
 
 @Composable
 internal fun folderBackdropColor(showWallpaperBackground: Boolean, color: Int? = null): Color =
         when {
             color != null -> folderColorBackdrop(color, showWallpaperBackground)
             !showWallpaperBackground -> MaterialTheme.colorScheme.surfaceContainerHighest
-            LocalAppIsDarkTheme.current -> Color.Black.copy(alpha = FolderBackdropDarkWallpaperAlpha)
-            else -> Color.White.copy(alpha = FolderBackdropLightWallpaperAlpha)
+            else -> AppColors.FolderWallpaperBackdrop
         }
 
 /**
@@ -120,6 +123,7 @@ internal fun FolderGridItem(
         onPinnedDragStart: (() -> Unit)? = null,
         onPinnedDrag: ((Float, Float) -> Unit)? = null,
         onPinnedDragEnd: ((Boolean) -> Unit)? = null,
+        onMoveToWidgetsPanel: (() -> Unit)? = null,
 ) {
     val view = LocalView.current
     val sizeScale = UiPreferences.appIconSizeScale(appIconSizeStep)
@@ -137,7 +141,15 @@ internal fun FolderGridItem(
             }
     var showOptions by remember { mutableStateOf(false) }
     var isLocalDragging by remember { mutableStateOf(false) }
+    var isHeld by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val showDraggedPresentation = isDragging || isLocalDragging
+    val pressScale by animateFloatAsState(
+        targetValue = if ((isPressed || isHeld) && !showDraggedPresentation && !isMergeTarget) AppGridPressedScale else 1f,
+        animationSpec = AppMotion.fastSpatial(),
+        label = "gridIconPressScale",
+    )
     val tileScale by
             animateFloatAsState(
                     targetValue =
@@ -146,13 +158,13 @@ internal fun FolderGridItem(
                                 isMergeTarget -> FolderMergeTargetScale
                                 else -> 1f
                             },
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = AppMotion.dragFeedback(),
                     label = "folderTileScale",
             )
     val dragAlpha by
             animateFloatAsState(
                     targetValue = if (showDraggedPresentation) DraggedPinnedAppAlpha else 1f,
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    animationSpec = AppMotion.dragFeedback(),
                     label = "folderTileDragAlpha",
             )
     val dragModifier =
@@ -164,6 +176,7 @@ internal fun FolderGridItem(
                     onPinnedDragStart = onPinnedDragStart,
                     onPinnedDrag = onPinnedDrag,
                     onPinnedDragEnd = onPinnedDragEnd,
+                    onHoldChange = { isHeld = it },
             )
     val isDraggable = onPinnedDragStart != null && onPinnedDrag != null && onPinnedDragEnd != null
     val clickModifier =
@@ -171,12 +184,16 @@ internal fun FolderGridItem(
                 Modifier
             } else {
                 Modifier.combinedClickable(
+                        role = Role.Button,
+                        interactionSource = interactionSource,
+                        indication = ripple(color = homeTextColor()),
                         onClick = {
                             if (!showOptions) {
                                 hapticConfirm(view)()
                                 onClick()
                             }
                         },
+                        onLongClickLabel = stringResource(R.string.desc_show_options),
                         onLongClick = { showOptions = true },
                 )
             }
@@ -214,10 +231,10 @@ internal fun FolderGridItem(
                     modifier =
                             Modifier.requiredSize(iconSurfaceSize)
                                     .graphicsLayer {
-                                        scaleX = tileScale
-                                        scaleY = tileScale
+                                        scaleX = tileScale * pressScale
+                                        scaleY = tileScale * pressScale
                                     }
-                                    .clip(DesignTokens.ShapeLarge)
+                                    .clip(AppShapes.large)
                                     .swipeGestures(folder.folder.gridKey)
                                     .then(dragModifier)
                                     .then(clickModifier)
@@ -248,62 +265,113 @@ internal fun FolderGridItem(
             }
             if (showLabel) {
                 AppLabelText(
-                        appName = folder.name,
+                        appName = folderLabel,
                         isOverlayPresentation = isOverlayPresentation,
                 )
             }
         }
 
-        FolderOptionsDropdown(
-                folderKey = folder.folder.gridKey,
-                folderLabel = folderLabel,
+        val dismissOptions = { showOptions = false }
+        FolderItemMenu(
+                folder = folder,
                 expanded = showOptions,
-                onDismiss = { showOptions = false },
+                onDismiss = dismissOptions,
                 onDelete = onDelete,
+                rows =
+                        listOfNotNull(
+                                onMoveToWidgetsPanel?.let { move ->
+                                    moveFolderToWidgetsPanelRow(onDismiss = dismissOptions, onMove = move)
+                                },
+                        ),
         )
     }
 }
 
-/** Long-press options for a folder tile: its Swipe Up / Swipe Down actions, and Delete. */
+/**
+ * Long-press menu for a folder tile: the same compact dropdown as calendar events, anchored to the
+ * tile, with the folder's Swipe Up / Swipe Down actions ([showSwipeGestures]), [rows] such as
+ * moving the folder, and Delete.
+ */
 @Composable
-private fun FolderOptionsDropdown(
-        folderKey: String,
-        folderLabel: String,
+internal fun FolderItemMenu(
+        folder: ResolvedAppFolder,
         expanded: Boolean,
         onDismiss: () -> Unit,
         onDelete: () -> Unit,
+        rows: List<ItemMenuRow>,
+        showSwipeGestures: Boolean = true,
 ) {
+    val folderKey = folder.folder.gridKey
+    val folderLabel = folder.name.ifBlank { stringResource(R.string.excluded_item_type_folder) }
     val (swipeUpAction, swipeDownAction) = rememberSwipeActions(folderKey)
-    AppDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismiss,
-            offset = DpOffset(x = 0.dp, y = 8.dp),
-            containerColor = AppDropdownMenuDefaults.itemMenuContainerColor,
-    ) {
-        listOf(
-                Triple(AppSwipeDirection.UP, R.string.settings_gesture_swipe_up, swipeUpAction),
-                Triple(AppSwipeDirection.DOWN, R.string.settings_gesture_swipe_down, swipeDownAction),
-        ).forEach { (direction, labelRes, assignedAction) ->
-            AppDropdownMenuItem(
-                    text = stringResource(labelRes),
-                    icon = if (direction == AppSwipeDirection.UP) MaterialSymbols.SwipeUp else MaterialSymbols.SwipeDown,
-                    iconTint = if (assignedAction != null) AppColors.ItemMenuActiveIconTint else null,
+    val swipeItems =
+            if (showSwipeGestures) {
+                listOf(
+                        Triple(AppSwipeDirection.UP, R.string.settings_gesture_swipe_up, swipeUpAction),
+                        Triple(AppSwipeDirection.DOWN, R.string.settings_gesture_swipe_down, swipeDownAction),
+                ).map { (direction, labelRes, assignedAction) ->
+                    ItemMenuRow(
+                            label = stringResource(labelRes),
+                            icon = {
+                                Icon(
+                                        imageVector =
+                                                if (direction == AppSwipeDirection.UP) {
+                                                    MaterialSymbols.SwipeUp
+                                                } else {
+                                                    MaterialSymbols.SwipeDown
+                                                },
+                                        contentDescription = null,
+                                        tint =
+                                                if (assignedAction != null) {
+                                                    AppColors.ItemMenuActiveIconTint
+                                                } else {
+                                                    LocalContentColor.current
+                                                },
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                AppSwipeGestures.requestPicker(folderKey, folderLabel, direction)
+                            },
+                    )
+                }
+            } else {
+                emptyList()
+            }
+    val deleteItem =
+            ItemMenuRow(
+                    label = stringResource(R.string.dialog_delete),
+                    icon = { Icon(imageVector = MaterialSymbols.DeleteOutline, contentDescription = null) },
                     onClick = {
                         onDismiss()
-                        AppSwipeGestures.requestPicker(folderKey, folderLabel, direction)
+                        onDelete()
                     },
+                    destructive = true,
+            )
+    AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        (swipeItems + rows + deleteItem).forEachIndexed { index, item ->
+            if (index > 0) AppDropdownMenuDivider()
+            AppDropdownMenuItem(
+                    text = item.label,
+                    leadingIcon = item.icon,
+                    onClick = item.onClick,
+                    destructive = item.destructive,
             )
         }
-        AppDropdownMenuItem(
-                text = stringResource(R.string.dialog_delete),
-                icon = MaterialSymbols.Delete,
-                onClick = {
-                    onDismiss()
-                    onDelete()
-                },
-        )
     }
 }
+
+/** The folder menu's "Move to Widget Panel" row. */
+@Composable
+internal fun moveFolderToWidgetsPanelRow(onDismiss: () -> Unit, onMove: () -> Unit): ItemMenuRow =
+        ItemMenuRow(
+                label = stringResource(R.string.widget_move_to_panel),
+                icon = { Icon(imageVector = MaterialSymbols.Widgets, contentDescription = null) },
+                onClick = {
+                    onDismiss()
+                    onMove()
+                },
+        )
 
 /** Round folder backdrop with a 2×2 preview of the first four member icons. */
 @Composable
@@ -325,7 +393,7 @@ internal fun FolderPreviewIcon(
                             .background(folderBackdropColor(showWallpaperBackground, color))
                             .border(
                                     width = FolderBorderWidth,
-                                    color = Color.White.copy(alpha = FolderBorderAlpha),
+                                    color = AppColors.FolderTileBorder,
                                     shape = FolderBackdropShape,
                             ),
             contentAlignment = Alignment.Center,
@@ -349,7 +417,7 @@ internal fun FolderPreviewIcon(
 }
 
 @Composable
-private fun FolderPreviewMemberIcon(
+internal fun FolderPreviewMemberIcon(
         member: AppFolderMember,
         size: Dp,
         iconPackPackage: String?,

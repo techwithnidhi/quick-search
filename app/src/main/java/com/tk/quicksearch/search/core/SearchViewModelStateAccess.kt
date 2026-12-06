@@ -1,5 +1,9 @@
 package com.tk.quicksearch.search.core
 
+import com.tk.quicksearch.app.LauncherAppIcon
+import com.tk.quicksearch.search.apps.AppIconShape
+
+
 internal class SearchViewModelStartupState {
     var pendingNavigationClear: Boolean = false
     var isStartupComplete: Boolean = false
@@ -28,12 +32,6 @@ internal class SearchViewModelPreferencesStateAccess(
         get() = state.showFolders
         set(value) {
             state.showFolders = value
-        }
-
-    override var filePreviewsEnabled: Boolean
-        get() = state.filePreviewsEnabled
-        set(value) {
-            state.filePreviewsEnabled = value
         }
 
     override var showSystemFiles: Boolean
@@ -178,6 +176,12 @@ internal class SearchViewModelPreferencesStateAccess(
         get() = state.amoledThemeEnabled
         set(value) {
             state.amoledThemeEnabled = value
+        }
+
+    override var searchChromeBlurEnabled: Boolean
+        get() = state.searchChromeBlurEnabled
+        set(value) {
+            state.searchChromeBlurEnabled = value
         }
 
     override var maskUnsupportedIconPackIcons: Boolean

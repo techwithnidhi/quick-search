@@ -1,17 +1,16 @@
 package com.tk.quicksearch.search.apps.appLock
 
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Bundle
-import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.tk.quicksearch.R
-import com.tk.quicksearch.shared.util.cachedDefaultHomeAppStatus
 import java.lang.ref.WeakReference
 
 /**
@@ -52,7 +51,7 @@ object AppLockGate {
     }
 
     fun isProtected(context: Context, packageName: String): Boolean =
-        context.cachedDefaultHomeAppStatus() && AppLock.isLocked(context, packageName)
+        AppLock.isLocked(context, packageName)
 
     /** Runs [action] right away for unlocked apps, otherwise only after biometric authentication. */
     fun runAfterUnlock(
@@ -71,8 +70,11 @@ object AppLockGate {
             context.getString(R.string.app_lock_prompt_unlock, appName?.takeIf { it.isNotBlank() } ?: appLabel(context, packageName)),
             BiometricManager.Authenticators.BIOMETRIC_WEAK,
             onCancelled,
-            action,
-        )
+        ) {
+            // Already unlocked here, so Extend App Lock shouldn't ask again as the app opens.
+            AppLockLaunchWatcher.allowLaunchFromQuickSearch(packageName)
+            action()
+        }
     }
 
     /** Like [runAfterUnlock] for actions that may open any of [packageNames]; one prompt covers them. */
@@ -107,7 +109,7 @@ object AppLockGate {
                 ?: resumedActivity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
         if (activity == null) {
             // Fail closed: without an activity to host the prompt the locked app stays shut.
-            Toast.makeText(context, R.string.app_lock_unavailable, Toast.LENGTH_SHORT).show()
+            AppMessages.show(context, R.string.app_lock_unavailable)
             onCancelled()
             return
         }

@@ -25,33 +25,53 @@ class WidgetPanelGridLayoutTest {
     private fun List<PanelWidgetInfo>.byId(id: Int) = first { it.appWidgetId == id }
 
     @Test
-    fun `dragging a short widget below a tall one reorders without gaps`() {
-        // Full-width stack: A (3 rows) on top, B (5 rows) below.
+    fun `dropping into empty space keeps the gaps and leaves other widgets alone`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 2, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 5, columnSpan = 4, rowSpan = 2)
+
+        val result = moveWidgetToCell(listOf(a, b), appWidgetId = 1, targetColumn = 2, targetRow = 2)
+
+        assertEquals(2, result.byId(1).column)
+        assertEquals(2, result.byId(1).row)
+        assertEquals(b, result.byId(2))
+    }
+
+    @Test
+    fun `the bottom widget can move down to leave space above it`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 2, columnSpan = 4, rowSpan = 3)
+
+        val result = moveWidgetToCell(listOf(a, b), appWidgetId = 2, targetColumn = 0, targetRow = 6)
+
+        assertEquals(0, result.byId(1).row)
+        assertEquals(6, result.byId(2).row)
+        assertEquals(7, checkNotNull(moveWidgetByStep(result, 2, columnDelta = 0, rowDelta = 1)).byId(2).row)
+    }
+
+    @Test
+    fun `resolving a layout keeps empty rows between widgets`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 4, columnSpan = 4, rowSpan = 2)
+
+        val result = resolveWidgetGridLayout(listOf(a, b), emptyMap())
+
+        assertEquals(4, result.byId(2).row)
+    }
+
+    @Test
+    fun `a covered widget moves to the nearest free rows in its column`() {
         val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 3)
         val b = widget(id = 2, column = 0, row = 3, columnSpan = 4, rowSpan = 5)
 
-        // Drag A's top past B's center (B center row = 3 + 5/2 ≈ 5).
         val result = moveWidgetToCell(listOf(a, b), appWidgetId = 1, targetColumn = 0, targetRow = 6)
 
-        // B should now be on top starting at row 0, A directly beneath it with no gap.
-        assertEquals(0, result.byId(2).row)
-        assertEquals(5, result.byId(1).row)
+        assertEquals(6, result.byId(1).row)
+        assertEquals(1, result.byId(2).row)
+        assertNoOverlaps(result)
     }
 
     @Test
-    fun `dragging a tall widget above a short one reorders without gaps`() {
-        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 3)
-        val b = widget(id = 2, column = 0, row = 3, columnSpan = 4, rowSpan = 5)
-
-        // Drag B up above A's center (A center ≈ 1).
-        val result = moveWidgetToCell(listOf(a, b), appWidgetId = 2, targetColumn = 0, targetRow = 0)
-
-        assertEquals(0, result.byId(2).row)
-        assertEquals(5, result.byId(1).row)
-    }
-
-    @Test
-    fun `equal-height vertical reorder still swaps`() {
+    fun `equal-size widgets swap`() {
         val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
         val b = widget(id = 2, column = 0, row = 2, columnSpan = 4, rowSpan = 2)
 
@@ -62,34 +82,74 @@ class WidgetPanelGridLayoutTest {
     }
 
     @Test
-    fun `small vertical drag that does not pass a center leaves order unchanged`() {
-        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 3)
-        val b = widget(id = 2, column = 0, row = 3, columnSpan = 4, rowSpan = 5)
+    fun `a full-width widget dragged up on a full page stays up`() {
+        val above = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 4)
+        val note = widget(id = 2, column = 0, row = 4, columnSpan = 4, rowSpan = 2)
+        val widgets = listOf(above, note)
 
-        // Target row 1: A center = 1 + 3/2 ≈ 2, still above B center ≈ 5.
-        val result = moveWidgetToCell(listOf(a, b), appWidgetId = 1, targetColumn = 0, targetRow = 1)
+        val moved = moveWidgetToCell(widgets, appWidgetId = 2, targetColumn = 0, targetRow = 3, pageRows = 6)
+        val resolved = resolveWidgetGridLayout(moved, emptyMap(), pageRows = 6)
 
-        assertEquals(0, result.byId(1).row)
-        assertEquals(3, result.byId(2).row)
+        assertEquals(0, resolved.byId(2).row)
+        assertEquals(2, resolved.byId(1).row)
+        assertNoOverlaps(resolved)
     }
 
     @Test
-    fun `dragging one of a side-by-side pair does not collapse the other`() {
-        // Two half-width widgets sharing the top row, plus one full-width below.
+    fun `a full-width widget dragged up past a side-by-side pair on a full page stays up`() {
+        val left = widget(id = 1, column = 0, row = 0, columnSpan = 2, rowSpan = 2)
+        val right = widget(id = 2, column = 2, row = 0, columnSpan = 2, rowSpan = 2)
+        val note = widget(id = 3, column = 0, row = 2, columnSpan = 4, rowSpan = 2)
+
+        val moved = moveWidgetToCell(listOf(left, right, note), appWidgetId = 3, targetColumn = 0, targetRow = 1, pageRows = 4)
+        val resolved = resolveWidgetGridLayout(moved, emptyMap(), pageRows = 4)
+
+        assertEquals(0, resolved.byId(3).row)
+        assertEquals(2, resolved.byId(1).row)
+        assertEquals(2, resolved.byId(2).row)
+        assertNoOverlaps(resolved)
+    }
+
+    @Test
+    fun `a full-width widget dragged down on a full page stays down`() {
+        val note = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val below = widget(id = 2, column = 0, row = 2, columnSpan = 4, rowSpan = 4)
+
+        val moved = moveWidgetToCell(listOf(note, below), appWidgetId = 1, targetColumn = 0, targetRow = 1, pageRows = 6)
+        val resolved = resolveWidgetGridLayout(moved, emptyMap(), pageRows = 6)
+
+        assertEquals(4, resolved.byId(1).row)
+        assertEquals(0, resolved.byId(2).row)
+        assertNoOverlaps(resolved)
+    }
+
+    @Test
+    fun `an accessible move steps one row and can come back`() {
+        val first = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val second = widget(id = 2, column = 0, row = 4, columnSpan = 4, rowSpan = 2)
+        val widgets = listOf(first, second)
+
+        val moved = checkNotNull(moveWidgetByStep(widgets, first.appWidgetId, columnDelta = 0, rowDelta = 1))
+        assertEquals(1, moved.byId(first.appWidgetId).row)
+        assertEquals(4, moved.byId(second.appWidgetId).row)
+        assertEquals(null, moveWidgetByStep(widgets, first.appWidgetId, columnDelta = 0, rowDelta = -1))
+
+        val restored = moveWidgetByStep(moved, first.appWidgetId, columnDelta = 0, rowDelta = -1)
+        assertEquals(widgets, restored)
+    }
+
+    @Test
+    fun `dragging one of a side-by-side pair does not move the other`() {
         val left = widget(id = 1, column = 0, row = 0, columnSpan = 2, rowSpan = 2)
         val right = widget(id = 2, column = 2, row = 0, columnSpan = 2, rowSpan = 2)
         val bottom = widget(id = 3, column = 0, row = 2, columnSpan = 4, rowSpan = 2)
 
-        // Drag the left widget down past the bottom widget's center.
         val result =
             moveWidgetToCell(listOf(left, right, bottom), appWidgetId = 1, targetColumn = 0, targetRow = 3)
 
-        // The right widget must keep its own column — the pair does not collapse into a stack.
-        assertEquals(2, result.byId(2).column)
-        assertEquals(0, result.byId(2).row)
-        // The dragged (narrow) widget keeps its column and the layout stays gap-free.
+        assertEquals(right, result.byId(2))
         assertEquals(0, result.byId(1).column)
-        assertNoOverlapsOrGaps(result)
+        assertNoOverlaps(result)
     }
 
     @Test
@@ -97,31 +157,24 @@ class WidgetPanelGridLayoutTest {
         val left = widget(id = 1, column = 0, row = 0, columnSpan = 2, rowSpan = 2)
         val right = widget(id = 2, column = 2, row = 0, columnSpan = 2, rowSpan = 2)
 
-        // Drag the left widget into the right widget's column; both stay on the top row.
         val result =
             moveWidgetToCell(listOf(left, right), appWidgetId = 1, targetColumn = 2, targetRow = 0)
 
-        assertEquals(0, result.byId(1).row)
-        assertEquals(0, result.byId(2).row)
-        assertNoOverlapsOrGaps(result)
+        assertEquals(2, result.byId(1).column)
+        assertEquals(0, result.byId(2).column)
+        assertNoOverlaps(result)
     }
 
-    private fun assertNoOverlapsOrGaps(widgets: List<PanelWidgetInfo>) {
+    private fun assertNoOverlaps(widgets: List<PanelWidgetInfo>) {
         val occupied = mutableSetOf<Pair<Int, Int>>()
         widgets.forEach { w ->
             val col = w.column ?: 0
             val row = w.row ?: 0
-            val cSpan = w.columnSpan ?: 2
-            val rSpan = w.rowSpan ?: 2
-            for (c in col until col + cSpan) {
-                for (r in row until row + rSpan) {
+            for (c in col until col + (w.columnSpan ?: 2)) {
+                for (r in row until row + (w.rowSpan ?: 2)) {
                     assertTrue("overlap at ($c,$r)", occupied.add(c to r))
                 }
             }
-        }
-        val maxRow = occupied.maxOfOrNull { it.second } ?: return
-        for (r in 0..maxRow) {
-            assertTrue("empty row $r", occupied.any { it.second == r })
         }
     }
 
@@ -146,5 +199,120 @@ class WidgetPanelGridLayoutTest {
                 )
             assertTrue(result.column + result.columnSpan <= WIDGET_PANEL_GRID_COLUMNS)
         }
+    }
+
+    @Test
+    fun `widgets that don't fit on a page carry to the next page`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 3)
+        val b = widget(id = 2, column = 0, row = 3, columnSpan = 4, rowSpan = 3)
+
+        val result = resolveWidgetGridLayout(listOf(a, b), emptyMap(), pageRows = 4)
+
+        assertEquals(0, result.byId(1).pageOrZero())
+        assertEquals(1, result.byId(2).pageOrZero())
+        assertEquals(0, result.byId(2).row)
+    }
+
+    @Test
+    fun `resolving drops pages left empty`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 2)
+
+        val compacted = resolveWidgetGridLayout(listOf(a, b), emptyMap(), pageRows = 4)
+        val kept = resolveWidgetGridLayout(listOf(a, b), emptyMap(), pageRows = 4, compactPages = false)
+
+        assertEquals(1, compacted.byId(2).pageOrZero())
+        assertEquals(2, kept.byId(2).pageOrZero())
+    }
+
+    @Test
+    fun `widgets on different pages don't block each other`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 1)
+
+        val result = resolveWidgetGridLayout(listOf(a, b), emptyMap(), pageRows = 4)
+
+        assertEquals(0, result.byId(2).row)
+        assertEquals(1, result.byId(2).pageOrZero())
+        assertEquals(0, result.byId(1).row)
+    }
+
+    @Test
+    fun `moving a widget to another page places it there`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 2, columnSpan = 4, rowSpan = 2)
+
+        val result = moveWidgetToCell(listOf(a, b), appWidgetId = 2, targetColumn = 0, targetRow = 0, targetPage = 1)
+
+        assertEquals(1, result.byId(2).pageOrZero())
+        assertEquals(0, result.byId(2).row)
+        assertEquals(a, result.byId(1))
+    }
+
+    @Test
+    fun `a new widget goes on the current page when it fits, otherwise on a new page`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val fits = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val tooTall = widget(id = 3, column = 0, row = 0, columnSpan = 4, rowSpan = 3)
+
+        val placed = listOf(a, fits).withNewPanelWidgetPlaced(appWidgetId = 2, page = 0, pageRows = 4)
+        val overflowed = listOf(a, tooTall).withNewPanelWidgetPlaced(appWidgetId = 3, page = 0, pageRows = 4)
+
+        assertEquals(0, placed.byId(2).pageOrZero())
+        assertEquals(2, placed.byId(2).row)
+        assertEquals(1, overflowed.byId(3).pageOrZero())
+        assertEquals(0, overflowed.byId(3).row)
+    }
+
+    @Test
+    fun `dropping on the next page zone moves the widget to the next page's first free spot`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2)
+        val b = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 1)
+
+        val result =
+            listOf(a, b).withPanelWidgetMovedToPage(1, WidgetPanelPageZone.Next, currentPage = 0, pageRows = 4)
+
+        assertEquals(1, result.byId(1).pageOrZero())
+        assertEquals(2, result.byId(1).row)
+        assertEquals(b, result.byId(2))
+    }
+
+    @Test
+    fun `dropping on a full previous page inserts a new page before the current one`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 4)
+        val b = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 1)
+        val c = widget(id = 3, column = 0, row = 2, columnSpan = 4, rowSpan = 2).copy(panelPage = 1)
+
+        val result =
+            listOf(a, b, c).withPanelWidgetMovedToPage(2, WidgetPanelPageZone.Previous, currentPage = 1, pageRows = 4)
+
+        assertEquals(0, result.byId(1).pageOrZero())
+        assertEquals(1, result.byId(2).pageOrZero())
+        assertEquals(0, result.byId(2).row)
+        assertEquals(2, result.byId(3).pageOrZero())
+    }
+
+    @Test
+    fun `dropping on the new page zone starts a page after the current one`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 2, rowSpan = 2)
+        val b = widget(id = 2, column = 2, row = 0, columnSpan = 2, rowSpan = 2)
+
+        val result =
+            listOf(a, b).withPanelWidgetMovedToPage(2, WidgetPanelPageZone.NewPage, currentPage = 0, pageRows = 4)
+
+        assertEquals(0, result.byId(1).pageOrZero())
+        assertEquals(1, result.byId(2).pageOrZero())
+        assertEquals(0, result.byId(2).column)
+    }
+
+    @Test
+    fun `an empty first page stays while later empty pages close`() {
+        val a = widget(id = 1, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 1)
+        val b = widget(id = 2, column = 0, row = 0, columnSpan = 4, rowSpan = 2).copy(panelPage = 3)
+
+        val result = resolveWidgetGridLayout(listOf(a, b), emptyMap(), pageRows = 4)
+
+        assertEquals(1, result.byId(1).pageOrZero())
+        assertEquals(2, result.byId(2).pageOrZero())
     }
 }

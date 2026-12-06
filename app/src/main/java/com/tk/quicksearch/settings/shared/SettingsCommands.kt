@@ -1,22 +1,29 @@
 package com.tk.quicksearch.settings.shared
 
 import com.tk.quicksearch.search.appSettings.AppSettingsToggleKey
+import com.tk.quicksearch.search.appSettings.BooleanSetting
 import com.tk.quicksearch.search.core.AccentColorMode
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppIconShape
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.core.BackgroundSource
-import com.tk.quicksearch.search.core.LauncherAppIcon
+import com.tk.quicksearch.app.LauncherAppIcon
 import com.tk.quicksearch.search.core.HomeTextColor
 import com.tk.quicksearch.search.core.SearchBarStyle
 import com.tk.quicksearch.search.core.SearchSectionRegistry
 import com.tk.quicksearch.search.core.SearchSection
 import com.tk.quicksearch.search.core.SearchUiState
 import com.tk.quicksearch.search.core.SearchViewModel
+import com.tk.quicksearch.search.core.setBooleanSetting
 import com.tk.quicksearch.search.models.SecondaryRankingSignal
 
 sealed interface SettingsCommand {
+    data class SetBoolean(
+        val setting: BooleanSetting,
+        val enabled: Boolean,
+    ) : SettingsCommand
+
     data class Toggle(
         val key: AppSettingsToggleKey,
         val enabled: Boolean,
@@ -60,6 +67,8 @@ sealed interface SettingsCommand {
 
     data class SearchBarStyleSetting(val style: SearchBarStyle) : SettingsCommand
 
+    data class ResultCardStyleSetting(val style: com.tk.quicksearch.search.core.ResultCardStyle) : SettingsCommand
+
     data class WallpaperBackgroundAlpha(val alpha: Float) : SettingsCommand
 
     data class WallpaperBlurRadius(val radius: Float) : SettingsCommand
@@ -84,11 +93,17 @@ sealed interface SettingsCommand {
 
     data class AppIconShapeSetting(val shape: AppIconShape) : SettingsCommand
 
+    data class AppIconCornerPercent(val percent: Int) : SettingsCommand
+
+    /** Notification badges show the count (true) or a dot (false). */
+    data class NotificationCountsSetting(val enabled: Boolean) : SettingsCommand
+
     data class LauncherAppIconSetting(val icon: LauncherAppIcon) : SettingsCommand
 }
 
 internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
     when (command) {
+        is SettingsCommand.SetBoolean -> setBooleanSetting(command.setting, command.enabled)
         is SettingsCommand.Toggle -> {
             val sectionToggle = SearchSectionRegistry.sectionForToggle(command.key)
             if (sectionToggle != null) {
@@ -113,11 +128,9 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
                 AppSettingsToggleKey.SEARCH_ENGINE_COMPACT_MODE ->
                     setSearchEngineCompactMode(command.enabled)
                 AppSettingsToggleKey.SEARCH_ENGINE_ALIAS_SUFFIX ->
-                    setSearchEngineAliasSuffixEnabled(command.enabled)
-                AppSettingsToggleKey.CALCULATOR -> setCalculatorEnabled(command.enabled)
-                AppSettingsToggleKey.UNIT_CONVERTER -> setUnitConverterEnabled(command.enabled)
-                AppSettingsToggleKey.DATE_CALCULATOR -> setDateCalculatorEnabled(command.enabled)
-                AppSettingsToggleKey.COLOR_VISUALIZER -> setColorVisualizerEnabled(command.enabled)
+                    setAliasSuffixEnabled(command.enabled)
+                AppSettingsToggleKey.ALIAS_TRIGGER_AFTER_SPACE ->
+                    setAliasTriggerAfterSpaceEnabled(command.enabled)
                 AppSettingsToggleKey.APP_SUGGESTIONS -> setAppSuggestionsEnabled(command.enabled)
                 AppSettingsToggleKey.SHOW_ALL_APPS_BUTTON -> setShowAllAppsButton(command.enabled)
                 AppSettingsToggleKey.INCLUDE_NON_LAUNCHABLE_APPS_IN_SEARCH ->
@@ -147,7 +160,6 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
                         },
                     )
                 AppSettingsToggleKey.SHOW_FOLDERS -> setShowFolders(command.enabled)
-                AppSettingsToggleKey.FILE_PREVIEWS -> setFilePreviewsEnabled(command.enabled)
                 AppSettingsToggleKey.SHOW_SYSTEM_FILES -> setShowSystemFiles(command.enabled)
                 AppSettingsToggleKey.DIRECT_DIAL -> setDirectDialEnabled(command.enabled)
                 AppSettingsToggleKey.NUMBER_SEARCH -> setNumberSearchEnabled(command.enabled)
@@ -156,6 +168,7 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
                 AppSettingsToggleKey.THEMED_ICONS -> setThemedIconsEnabled(command.enabled)
                 AppSettingsToggleKey.DEVICE_THEME -> setDeviceThemeEnabled(command.enabled)
                 AppSettingsToggleKey.AMOLED_THEME -> setAmoledThemeEnabled(command.enabled)
+                AppSettingsToggleKey.SEARCH_CHROME_BLUR -> setSearchChromeBlurEnabled(command.enabled)
                 AppSettingsToggleKey.USE_SYSTEM_FONT -> setUseSystemFont(command.enabled)
                 AppSettingsToggleKey.CURRENCY_CONVERTER -> setCurrencyConverterEnabled(command.enabled)
                 AppSettingsToggleKey.WORLD_CLOCK -> setWorldClockEnabled(command.enabled)
@@ -163,13 +176,15 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
                 AppSettingsToggleKey.WEATHER -> setWeatherEnabled(command.enabled)
                 // Need a permission and live outside SearchUiState; see SearchRouteSettingActions.
                 AppSettingsToggleKey.APP_NOTIFICATIONS,
+                AppSettingsToggleKey.APP_LOCK_OUTSIDE_QUICK_SEARCH,
                 AppSettingsToggleKey.SPEED_BUMP_OUTSIDE_QUICK_SEARCH,
                 -> Unit
                 AppSettingsToggleKey.APPS_PER_ROW,
                 AppSettingsToggleKey.APP_RESULT_ROWS,
                 AppSettingsToggleKey.FONT_SIZE,
                 AppSettingsToggleKey.APP_ICON_SIZE,
-                AppSettingsToggleKey.HOME_TEXT_COLOR -> Unit
+                AppSettingsToggleKey.HOME_TEXT_COLOR,
+                AppSettingsToggleKey.ACCENT_COLOR -> Unit
                 AppSettingsToggleKey.SEARCH_APPS,
                 AppSettingsToggleKey.SEARCH_APP_SHORTCUTS,
                 AppSettingsToggleKey.SEARCH_CONTACTS,
@@ -203,6 +218,7 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
         is SettingsCommand.UseSystemFont -> setUseSystemFont(command.enabled)
         is SettingsCommand.HomeTextColorOverride -> setHomeTextColorOverride(command.color)
         is SettingsCommand.SearchBarStyleSetting -> setSearchBarStyle(command.style)
+        is SettingsCommand.ResultCardStyleSetting -> setResultCardStyle(command.style)
         is SettingsCommand.WallpaperBackgroundAlpha -> setWallpaperBackgroundAlpha(command.alpha)
         is SettingsCommand.WallpaperBlurRadius -> setWallpaperBlurRadius(command.radius)
         is SettingsCommand.OverlayThemeIntensity -> setOverlayThemeIntensity(command.intensity)
@@ -215,6 +231,8 @@ internal fun SearchViewModel.applySettingsCommand(command: SettingsCommand) {
         is SettingsCommand.IconPackPackageSetting -> setIconPackPackage(command.packageName)
         is SettingsCommand.ResetAllAppIcons -> resetAllAppIconsToDefault()
         is SettingsCommand.AppIconShapeSetting -> setAppIconShape(command.shape)
+        is SettingsCommand.AppIconCornerPercent -> setAppIconCornerPercent(command.percent)
+        is SettingsCommand.NotificationCountsSetting -> setNotificationCountsEnabled(command.enabled)
         is SettingsCommand.LauncherAppIconSetting -> setLauncherAppIcon(command.icon)
     }
 }
@@ -237,11 +255,8 @@ internal fun SearchUiState.isAppSettingToggleEnabled(toggleKey: AppSettingsToggl
         AppSettingsToggleKey.MIC_ICON -> searchBarStyle.showMicIcon
         AppSettingsToggleKey.APP_LABELS -> showAppLabels
         AppSettingsToggleKey.SEARCH_ENGINE_COMPACT_MODE -> isSearchEngineCompactMode
-        AppSettingsToggleKey.SEARCH_ENGINE_ALIAS_SUFFIX -> isSearchEngineAliasSuffixEnabled
-        AppSettingsToggleKey.CALCULATOR -> calculatorEnabled
-        AppSettingsToggleKey.UNIT_CONVERTER -> unitConverterEnabled
-        AppSettingsToggleKey.DATE_CALCULATOR -> dateCalculatorEnabled
-        AppSettingsToggleKey.COLOR_VISUALIZER -> colorVisualizerEnabled
+        AppSettingsToggleKey.SEARCH_ENGINE_ALIAS_SUFFIX -> isAliasSuffixEnabled
+        AppSettingsToggleKey.ALIAS_TRIGGER_AFTER_SPACE -> isAliasTriggerAfterSpaceEnabled
         AppSettingsToggleKey.APP_SUGGESTIONS -> appSuggestionsEnabled
         AppSettingsToggleKey.SHOW_ALL_APPS_BUTTON -> showAllAppsButton
         AppSettingsToggleKey.INCLUDE_NON_LAUNCHABLE_APPS_IN_SEARCH ->
@@ -260,7 +275,6 @@ internal fun SearchUiState.isAppSettingToggleEnabled(toggleKey: AppSettingsToggl
         AppSettingsToggleKey.AUTO_CLOSE_OVERLAY -> autoCloseOverlay
         AppSettingsToggleKey.CIRCULAR_APP_ICONS -> appIconShape == AppIconShape.CIRCLE
         AppSettingsToggleKey.SHOW_FOLDERS -> showFolders
-        AppSettingsToggleKey.FILE_PREVIEWS -> filePreviewsEnabled
         AppSettingsToggleKey.SHOW_SYSTEM_FILES -> showSystemFiles
         AppSettingsToggleKey.DIRECT_DIAL -> directDialEnabled
         AppSettingsToggleKey.NUMBER_SEARCH -> numberSearchEnabled
@@ -268,21 +282,23 @@ internal fun SearchUiState.isAppSettingToggleEnabled(toggleKey: AppSettingsToggl
         AppSettingsToggleKey.THEMED_ICONS -> themedIconsEnabled
         AppSettingsToggleKey.DEVICE_THEME -> deviceThemeEnabled
         AppSettingsToggleKey.AMOLED_THEME -> amoledThemeEnabled
+        AppSettingsToggleKey.SEARCH_CHROME_BLUR -> searchChromeBlurEnabled
         AppSettingsToggleKey.USE_SYSTEM_FONT -> useSystemFont
         AppSettingsToggleKey.CURRENCY_CONVERTER -> currencyConverterEnabled
-        // AI-backed tools read as off without an API key, matching the Tools settings page.
-        AppSettingsToggleKey.WORLD_CLOCK -> worldClockEnabled && hasApiKey
+        AppSettingsToggleKey.WORLD_CLOCK -> worldClockEnabled
         AppSettingsToggleKey.DICTIONARY -> dictionaryEnabled
-        AppSettingsToggleKey.WEATHER -> weatherEnabled && hasApiKey
+        AppSettingsToggleKey.WEATHER -> weatherEnabled
         // Read by rememberAppSettingToggleChecked, which follows their own stores.
         AppSettingsToggleKey.APP_NOTIFICATIONS,
+        AppSettingsToggleKey.APP_LOCK_OUTSIDE_QUICK_SEARCH,
         AppSettingsToggleKey.SPEED_BUMP_OUTSIDE_QUICK_SEARCH,
         -> false
         AppSettingsToggleKey.APPS_PER_ROW,
         AppSettingsToggleKey.APP_RESULT_ROWS,
         AppSettingsToggleKey.FONT_SIZE,
         AppSettingsToggleKey.APP_ICON_SIZE,
-        AppSettingsToggleKey.HOME_TEXT_COLOR -> false
+        AppSettingsToggleKey.HOME_TEXT_COLOR,
+        AppSettingsToggleKey.ACCENT_COLOR -> false
         AppSettingsToggleKey.SEARCH_APPS,
         AppSettingsToggleKey.SEARCH_APP_SHORTCUTS,
         AppSettingsToggleKey.SEARCH_CONTACTS,

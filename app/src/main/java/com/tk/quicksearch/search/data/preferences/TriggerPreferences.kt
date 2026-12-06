@@ -1,19 +1,36 @@
 package com.tk.quicksearch.search.data.preferences
 
 import com.tk.quicksearch.search.utils.SearchTextNormalizer
+import com.tk.quicksearch.searchEngines.AliasValidator
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import android.content.Context
+import android.content.SharedPreferences
 import com.tk.quicksearch.search.contacts.models.ContactCardAction
 
+/** [word] holds one trigger word, or several separated by commas ("yt,tube"); each one works. */
 data class ResultTrigger(
     val word: String,
     val triggerAfterSpace: Boolean,
-)
+) {
+    val words: List<String> get() = AliasValidator.splitAliasCodes(word)
+}
 
 class TriggerPreferences(
     context: Context,
 ) : BasePreferences(context) {
     private val customizationStore = SearchCustomizationStore(context)
+
+    init {
+        registerTriggerIndexListener(customizationStore)
+    }
+
+    /** Whether any item has a trigger; stops at the first one instead of building every map. */
+    fun hasAnyTrigger(): Boolean =
+        customizationStore.snapshot().any { (key, value) ->
+            key.startsWith(KEY_TRIGGER_COMMON_PREFIX) && readTriggerValue(value) != null
+        }
 
     /** Partitions every trigger category from one SharedPreferences snapshot. */
     fun getAllTriggerWordsById(): Map<String, String> {
@@ -60,6 +77,10 @@ class TriggerPreferences(
     private fun normalizeWord(word: String): String =
         SearchTextNormalizer.normalizeForSearch(word).trim().substringBefore(' ')
 
+    /** Every word of a possibly comma-separated trigger, normalized and deduplicated. */
+    private fun normalizeWords(word: String): List<String> =
+        AliasValidator.splitAliasCodes(word).map(::normalizeWord).filter { it.isNotBlank() }.distinct()
+
     private fun readTrigger(key: String): ResultTrigger? {
         val stored = customizationStore.getString(key) ?: return null
         return readTriggerValue(stored)
@@ -67,6 +88,16 @@ class TriggerPreferences(
 
     private fun readTriggerValue(stored: Any?): ResultTrigger? {
         if (stored !is String) return null
+        // Search reads every trigger on each keystroke and result rows read theirs on each
+        // recomposition; the stored strings rarely change, so parse each distinct one once.
+        parsedTriggers[stored]?.let { return it.trigger }
+        val parsed = parseTriggerValue(stored)
+        if (parsedTriggers.size >= MAX_PARSED_TRIGGERS) parsedTriggers.clear()
+        parsedTriggers[stored] = ParsedTrigger(parsed)
+        return parsed
+    }
+
+    private fun parseTriggerValue(stored: String): ResultTrigger? {
         return runCatching {
             val json = JSONObject(stored)
             val word = json.optString(KEY_WORD).trim()
@@ -85,9 +116,11 @@ class TriggerPreferences(
         key: String,
         trigger: ResultTrigger?,
     ) {
-        val word = trigger?.word?.let(::normalizeWord).orEmpty()
+        val word =
+            trigger?.word?.let(::normalizeWords).orEmpty().joinToString(AliasValidator.ALIAS_SEPARATOR.toString())
         if (word.isBlank()) {
             customizationStore.putString(key, null)
+            invalidateTriggerWordIndex()
             return
         }
         val json =
@@ -95,6 +128,7 @@ class TriggerPreferences(
                 .put(KEY_WORD, word)
                 .put(KEY_AFTER_SPACE, trigger?.triggerAfterSpace == true)
         customizationStore.putString(key, json.toString())
+        invalidateTriggerWordIndex()
     }
 
     fun getAllAppTriggers(): Map<String, ResultTrigger> =
@@ -242,16 +276,34 @@ class TriggerPreferences(
         val normalizedQuery = normalizeWord(query)
         if (normalizedQuery.isBlank()) return emptySet()
 
-        return customizationStore.snapshot().mapNotNull { (key, value) ->
-            if (!key.startsWith(prefix)) return@mapNotNull null
-            if (excludedPrefix != null && key.startsWith(excludedPrefix)) return@mapNotNull null
-            val trigger = readTriggerValue(value) ?: return@mapNotNull null
-            if (normalizeWord(trigger.word) == normalizedQuery) {
-                parseId(key.removePrefix(prefix))
-            } else {
-                null
+        return triggerWordIndex().mapNotNullTo(LinkedHashSet()) { (key, normalizedWord) ->
+            if (normalizedWord != normalizedQuery) return@mapNotNullTo null
+            if (!key.startsWith(prefix)) return@mapNotNullTo null
+            if (excludedPrefix != null && key.startsWith(excludedPrefix)) return@mapNotNullTo null
+            parseId(key.removePrefix(prefix))
+        }
+    }
+
+    /**
+     * Every stored trigger word as (preference key, normalized word); a key with several
+     * comma-separated words has one entry per word. Searches look triggers up on each
+     * query; this avoids copying the whole customization store (nicknames and aliases included)
+     * and re-normalizing every word each time. Rebuilt after any trigger write.
+     */
+    private fun triggerWordIndex(): List<Pair<String, String>> {
+        // Read the version before the data so a concurrent write always forces a rebuild later.
+        val version = triggerIndexVersion.get()
+        cachedTriggerWordIndex?.let { (cachedVersion, index) ->
+            if (cachedVersion == version) return index
+        }
+        val index =
+            customizationStore.snapshot().flatMap { (key, value) ->
+                if (!key.startsWith(KEY_TRIGGER_COMMON_PREFIX)) return@flatMap emptyList()
+                val trigger = readTriggerValue(value) ?: return@flatMap emptyList()
+                normalizeWords(trigger.word).map { key to it }
             }
-        }.toSet()
+        cachedTriggerWordIndex = version to index
+        return index
     }
 
     private fun contactActionTriggerKey(
@@ -260,7 +312,41 @@ class TriggerPreferences(
     ): String =
         "${BasePreferences.KEY_TRIGGER_CONTACT_ACTION_PREFIX}$contactId$KEY_SEPARATOR${action.toSerializedString()}"
 
+    private class ParsedTrigger(val trigger: ResultTrigger?)
+
     private companion object {
+        const val MAX_PARSED_TRIGGERS = 512
+        val parsedTriggers = ConcurrentHashMap<String, ParsedTrigger>()
+
+        // Process-wide: every instance reads the same customization store.
+        val triggerIndexVersion = AtomicLong()
+
+        @Volatile
+        var cachedTriggerWordIndex: Pair<Long, List<Pair<String, String>>>? = null
+
+        fun invalidateTriggerWordIndex() {
+            triggerIndexVersion.incrementAndGet()
+        }
+
+        // SharedPreferences holds listeners weakly, so keep a strong reference here. It catches
+        // trigger writes that bypass writeTrigger, such as a settings import.
+        val triggerIndexListener =
+            SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == null || key.startsWith(KEY_TRIGGER_COMMON_PREFIX)) invalidateTriggerWordIndex()
+            }
+
+        @Volatile
+        var triggerIndexListenerRegistered = false
+
+        fun registerTriggerIndexListener(store: SearchCustomizationStore) {
+            if (triggerIndexListenerRegistered) return
+            synchronized(this) {
+                if (triggerIndexListenerRegistered) return
+                store.registerChangeListener(triggerIndexListener)
+                triggerIndexListenerRegistered = true
+            }
+        }
+
         // Shared by every BasePreferences.KEY_TRIGGER_*_PREFIX.
         const val KEY_TRIGGER_COMMON_PREFIX = "trigger_"
         const val KEY_SEPARATOR = "|"

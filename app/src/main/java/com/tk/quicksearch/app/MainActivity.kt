@@ -1,7 +1,7 @@
 package com.tk.quicksearch.app
 
+import com.tk.quicksearch.search.searchScreen.setContentWithFrostedCards
 import com.tk.quicksearch.search.apps.appLock.AppLockGate
-import android.app.SearchManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
@@ -10,13 +10,14 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.view.WindowManager
+import android.graphics.PixelFormat
 import android.os.Trace
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,11 +26,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -43,19 +43,20 @@ import com.tk.quicksearch.app.navigation.SettingsNavigationMemory
 import com.tk.quicksearch.app.startup.StartupCoordinator
 import com.tk.quicksearch.pinnedNotifications.PinnedNotifications
 import com.tk.quicksearch.app.startup.StartupMode
-import com.tk.quicksearch.search.core.SearchEngine
+import com.tk.quicksearch.app.startup.StartupTrace
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.search.core.SearchTarget
 import com.tk.quicksearch.search.core.SearchViewModel
-import com.tk.quicksearch.search.core.AppThemeMode
 import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
 import com.tk.quicksearch.overlay.OverlayModeController
 import com.tk.quicksearch.search.searchScreen.LockScreenAccessibilityService
 import com.tk.quicksearch.settings.settingsDetailScreen.SettingsDetailType
-import com.tk.quicksearch.settings.settingsDetailScreen.NotesNavigationMemory
+import com.tk.quicksearch.settings.notesSettings.NotesNavigationMemory
 import com.tk.quicksearch.shared.ui.theme.QuickSearchTheme
 import com.tk.quicksearch.shared.util.AppLanguageManager
 import com.tk.quicksearch.search.data.preferences.BootstrapPreferences
 import com.tk.quicksearch.shared.util.CrashLogManager
+import com.tk.quicksearch.shared.util.isAssistantLaunch
 import com.tk.quicksearch.widgets.searchWidget.SearchWidget
 import com.tk.quicksearch.widgets.searchWidget.MicAction
 import com.tk.quicksearch.widgets.searchWidget.VoiceSearchHandler
@@ -67,6 +68,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.tk.quicksearch.shared.util.lockPortraitOrientationOnPhones
+import com.tk.quicksearch.shared.util.isDarkTheme
+import com.tk.quicksearch.shared.util.rememberBackgroundIsDark
 import com.tk.quicksearch.shared.util.setSystemBarsDark
 
 open class MainActivity : FragmentActivity() {
@@ -84,7 +87,6 @@ open class MainActivity : FragmentActivity() {
         const val ACTION_OPEN_NOTIFICATION_HISTORY =
             "com.tk.quicksearch.action.OPEN_NOTIFICATION_HISTORY"
         /** Public intent action that opens the Manage Apps screen. */
-        const val ACTION_OPEN_MANAGE_APPS = "com.tk.quicksearch.action.OPEN_MANAGE_APPS"
         /** Public intent action that opens the overlay, even when Overlay Mode is off. */
         const val ACTION_OPEN_OVERLAY = "com.tk.quicksearch.action.OPEN_OVERLAY"
         /** Public intent action that opens full-screen search, even when Overlay Mode is on. */
@@ -122,13 +124,12 @@ open class MainActivity : FragmentActivity() {
     private lateinit var userPreferences: UserAppPreferences
     private lateinit var startupCoordinator: StartupCoordinator
     private lateinit var voiceSearchHandler: VoiceSearchHandler
-    private val voiceInputLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            voiceSearchHandler.processVoiceInputResult(result, searchViewModel::onQueryChange)
-        }
+    private val pageBackdropTrimState = mutableIntStateOf(0)
+    internal val pageBackdropTrimVersion: Int get() = pageBackdropTrimState.intValue
     private val navigationRequest = mutableStateOf<NavigationRequest?>(null)
     // True when the overlay handed off to this activity, so leaving goes back to the overlay.
     private val returnToOverlay = mutableStateOf(false)
+    private val launchCover = LaunchTransitionCover(enabled = this !is HomeActivity)
     private var pendingSearchTargetShortcut: Pair<String, SearchTarget>? = null
     private var pendingContactActionPickerRequest: PendingContactActionPickerRequest? = null
     private var hasMainUiActivated = false
@@ -145,6 +146,7 @@ open class MainActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTrace.beginSurface(javaClass.simpleName)
         CrashLogManager.install(this)
         AppLockGate.trackActivities(application)
         Trace.beginSection(TRACE_ON_CREATE_ENTRY)
@@ -161,6 +163,13 @@ open class MainActivity : FragmentActivity() {
             UiSurfaceMemoryManager.onSurfaceCreated()
             isActivityInstanceTracked = true
             window.setBackgroundDrawable(null)
+            if (this !is HomeActivity) {
+                // Clearing the background leaves the window OPAQUE, and the renderer fixes its
+                // opacity when the window attaches, ignoring later setFormat calls. Choose
+                // TRANSLUCENT now so frames are cleared once the System wallpaper backdrop makes
+                // the root transparent; otherwise moving content leaves ghosted copies behind.
+                window.setFormat(PixelFormat.TRANSLUCENT)
+            }
 
             // Disable activity opening animation for instant appearance
             @Suppress("DEPRECATION")
@@ -177,6 +186,12 @@ open class MainActivity : FragmentActivity() {
             isFirstLaunchAtActivityStart =
                 !skipOnboardingForBaselineProfile && BootstrapPreferences.isFirstLaunch(this)
 
+            // Before the window attaches, so the first frame already has the wallpaper behind it.
+            updateSystemWallpaperWindowFlag(
+                canShowSystemWallpaperBackdrop &&
+                    searchViewModel.uiState.value.backgroundSource ==
+                    com.tk.quicksearch.search.core.BackgroundSource.SYSTEM_WALLPAPER,
+            )
             Trace.beginSection(TRACE_SET_CONTENT)
             try {
                 setupContent()
@@ -237,10 +252,20 @@ open class MainActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         LockScreenAccessibilityService.onAppSurfacePaused()
+        com.tk.quicksearch.shared.util.expireDefaultHomeAppStatusReuse()
     }
+
+    override fun onStart() {
+        super.onStart()
+        UiSurfaceMemoryManager.onSurfaceStarted()
+        launchCover.onStart(lifecycleScope)
+    }
+
+    override fun onEnterAnimationComplete() = super.onEnterAnimationComplete().also { launchCover.onEnterAnimationComplete() }
 
     override fun onStop() {
         super.onStop()
+        UiSurfaceMemoryManager.onSurfaceStopped()
         searchViewModel.handleOnStop()
     }
 
@@ -255,15 +280,18 @@ open class MainActivity : FragmentActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // UI_HIDDEN only means the user left the app; keep icons cached so they reappear instantly.
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW &&
-            level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
-        ) {
-            UiSurfaceMemoryManager.clearMemoryCaches()
+        // As the Home app, BACKGROUND too: every Home press would otherwise redecode icons and wallpaper.
+        val isHomeInBackground =
+            level == ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && this is HomeActivity && canShowSystemWallpaperBackdrop
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            pageBackdropTrimState.intValue++
+            if (!isHomeInBackground) UiSurfaceMemoryManager.clearMemoryCaches()
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
+        pageBackdropTrimState.intValue++
         UiSurfaceMemoryManager.clearMemoryCaches()
     }
 
@@ -272,7 +300,20 @@ open class MainActivity : FragmentActivity() {
             finish()
             return true
         }
+        if (event.isOpenSettingsShortcut()) {
+            navigationRequest.value = NavigationRequest(destination = RootDestination.Settings)
+            return true
+        }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data.add(quickSearchKeyboardShortcuts(this, includeOpenSettings = true))
     }
 
     private fun initializePreferences() {
@@ -295,8 +336,7 @@ open class MainActivity : FragmentActivity() {
             val isWidgetsPanelLaunch = intent?.action == ACTION_OPEN_WIDGETS_PANEL
             if (isWidgetsPanelLaunch) return false
             if (intent?.action == ACTION_OPEN_NOTIFICATION_HISTORY) return false
-            if (intent?.action == ACTION_OPEN_MANAGE_APPS) return false
-            val isAssistantLaunch = intent?.action == Intent.ACTION_ASSIST
+            val isAssistantLaunch = intent.isAssistantLaunch()
             val startVoiceForAssistant =
                 isAssistantLaunch && userPreferences.isAssistantLaunchVoiceModeEnabled()
             val startVoiceFromShortcut = isVoiceShortcutLaunch
@@ -314,7 +354,7 @@ open class MainActivity : FragmentActivity() {
                 startVoiceSearch =
                     startVoiceForAssistant || startVoiceFromShortcut || startVoiceFromWidget,
                 micAction = micAction,
-                initialQuery = extractTextFromIntent(intent),
+                initialQuery = extractQueryFromIntent(intent),
             )
             finish()
             return true
@@ -323,11 +363,11 @@ open class MainActivity : FragmentActivity() {
     }
 
     private fun initializeVoiceSearchHandler() {
-        voiceSearchHandler = VoiceSearchHandler(this, voiceInputLauncher)
+        voiceSearchHandler = VoiceSearchHandler(this, searchViewModel::onQueryChange)
     }
 
     private fun setupContent() {
-        setContent {
+        setContentWithFrostedCards {
             val rootStateFlow =
                 remember {
                     searchViewModel.uiState.map(MainRootState::from).distinctUntilChanged()
@@ -341,22 +381,22 @@ open class MainActivity : FragmentActivity() {
             LaunchedEffect(uiState.showStatusBar) {
                 updateStatusBarVisibility(showStatusBar = uiState.showStatusBar)
             }
-            val isSystemDarkTheme = isSystemInDarkTheme()
-            LaunchedEffect(isSystemDarkTheme, uiState.appThemeMode, uiState.launcherAppIcon) {
-                searchViewModel.onSystemDarkModeChanged(isDarkMode = isSystemDarkTheme)
-            }
-            val useDarkSystemBars =
-                when (uiState.appThemeMode) {
-                    AppThemeMode.LIGHT -> false
-                    AppThemeMode.DARK -> true
-                    AppThemeMode.SYSTEM -> isSystemDarkTheme
-                }
-            SideEffect { setSystemBarsDark(useDarkSystemBars) }
             val showsSystemWallpaperBackdrop =
                 canShowSystemWallpaperBackdrop &&
                     uiState.backgroundSource ==
                     com.tk.quicksearch.search.core.BackgroundSource.SYSTEM_WALLPAPER
             SideEffect { updateSystemWallpaperWindowFlag(showsSystemWallpaperBackdrop) }
+            // Every page here (Home, settings, notes) draws the same background, so the bars
+            // follow the wallpaper or custom image when one is applied, and the theme otherwise.
+            val themeIsDark = uiState.appThemeMode.isDarkTheme()
+            val backgroundIsDark =
+                rememberBackgroundIsDark(
+                    backgroundSource = uiState.backgroundSource,
+                    customImageUri = uiState.customImageUri,
+                    systemWallpaperShown = showsSystemWallpaperBackdrop,
+                )
+            val useDarkSystemBars = backgroundIsDark ?: themeIsDark
+            SideEffect { setSystemBarsDark(useDarkSystemBars) }
             QuickSearchTheme(
                 fontScaleMultiplier = uiState.fontScaleMultiplier,
                 useSystemFont = uiState.useSystemFont,
@@ -373,11 +413,11 @@ open class MainActivity : FragmentActivity() {
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(
+                            .then(
                                 if (showsSystemWallpaperBackdrop) {
-                                    Color.Transparent
+                                    launchCover.backdropModifier()
                                 } else {
-                                    MaterialTheme.colorScheme.background
+                                    Modifier.background(MaterialTheme.colorScheme.background)
                                 },
                             ),
                 ) {
@@ -483,7 +523,18 @@ open class MainActivity : FragmentActivity() {
         val flag = WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
         val isShowingWallpaper = window.attributes.flags and flag != 0
         if (showWallpaper == isShowingWallpaper) return
-        if (showWallpaper) window.addFlags(flag) else window.clearFlags(flag)
+        if (showWallpaper) {
+            // onCreate already picked TRANSLUCENT so the renderer clears frames; keep the
+            // surface format in step in case anything reset it.
+            window.setFormat(PixelFormat.TRANSLUCENT)
+            window.addFlags(flag)
+        } else {
+            window.clearFlags(flag)
+        }
+        // The translucent theme would otherwise leave the activity underneath (another launcher)
+        // visible through the transparent root. Android only infers occlusion from the wallpaper
+        // flag at some visibility updates, so state it: opaque while the wallpaper is the backdrop.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(!showWallpaper)
     }
 
     private fun updateRecentsVisibility(showInRecents: Boolean) {
@@ -503,42 +554,6 @@ open class MainActivity : FragmentActivity() {
                     appTaskId == taskId
                 }
         appTask?.setExcludeFromRecents(!showInRecents)
-    }
-
-    private fun extractTextFromIntent(intent: Intent?): String? {
-        if (intent == null) return null
-
-        val queryFromCommonExtras =
-            listOf(
-                    SearchManager.QUERY,
-                    Intent.EXTRA_TEXT,
-                    "query",
-                    "q",
-                    "text",
-                )
-                .asSequence()
-                // Callers put the query under any of these keys with any type, so read it untyped.
-                .mapNotNull { key ->
-                    @Suppress("DEPRECATION")
-                    intent.extras?.get(key)?.toString()?.trim()
-                }
-                .firstOrNull { it.isNotBlank() }
-
-        return when (intent.action) {
-            Intent.ACTION_PROCESS_TEXT ->
-                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()
-                    ?.takeIf { it.isNotBlank() }
-            Intent.ACTION_SEND ->
-                if (intent.type == "text/plain")
-                    intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.takeIf { it.isNotBlank() }
-                else null
-            Intent.ACTION_SEARCH,
-            Intent.ACTION_WEB_SEARCH,
-            Intent.ACTION_VIEW,
-            Intent.ACTION_MAIN,
-            -> queryFromCommonExtras
-            else -> null
-        }
     }
 
     private fun handleIntent(intent: Intent?) {
@@ -568,6 +583,10 @@ open class MainActivity : FragmentActivity() {
     }
 
     private fun handleIntentAfterImportClassification(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_FULL_SCREEN) {
+            searchViewModel.clearQuery()
+            navigationRequest.value = NavigationRequest(destination = RootDestination.Search)
+        }
 
         if (isHomeOrLauncherLaunch(intent)) {
             val activeSettingsDetail = SettingsNavigationMemory.getLastOpenedSettingsDetail()
@@ -584,7 +603,7 @@ open class MainActivity : FragmentActivity() {
             }
         }
 
-        val incomingText = extractTextFromIntent(intent)
+        val incomingText = extractQueryFromIntent(intent)
         if (incomingText != null) {
             searchViewModel.onQueryChange(incomingText)
         }
@@ -610,15 +629,8 @@ open class MainActivity : FragmentActivity() {
                     settingsDetailType = SettingsDetailType.NOTIFICATION_HISTORY,
                 )
         }
-        if (intent?.action == ACTION_OPEN_MANAGE_APPS) {
-            navigationRequest.value =
-                NavigationRequest(
-                    destination = RootDestination.Settings,
-                    settingsDetailType = SettingsDetailType.APP_MANAGEMENT,
-                )
-        }
         if (
-            intent?.action == Intent.ACTION_ASSIST &&
+            intent.isAssistantLaunch() &&
                 userPreferences.isAssistantLaunchVoiceModeEnabled()
         ) {
             voiceSearchHandler.handleMicAction(MicAction.DEFAULT_VOICE_SEARCH)
@@ -700,7 +712,6 @@ open class MainActivity : FragmentActivity() {
                     ?: MicAction.DEFAULT_VOICE_SEARCH
             voiceSearchHandler.handleMicAction(micAction)
         }
-        // ACTION_ASSIST can optionally start voice typing based on user preference.
     }
 
     private fun isHomeOrLauncherLaunch(intent: Intent?): Boolean {

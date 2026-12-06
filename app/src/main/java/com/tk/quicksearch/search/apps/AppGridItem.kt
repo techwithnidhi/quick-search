@@ -1,10 +1,9 @@
 package com.tk.quicksearch.search.apps
 
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.tk.quicksearch.search.apps.swipeGestures.appSwipeGestures
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -25,7 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import com.tk.quicksearch.shared.ui.theme.AppColors
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -33,8 +30,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.tk.quicksearch.search.apps.notificationDots.hasNotificationDot
-import com.tk.quicksearch.search.core.AppIconShape
+import com.tk.quicksearch.search.apps.notificationDots.NotificationBadges
+import com.tk.quicksearch.search.apps.AppIconShape
 import com.tk.quicksearch.app.startup.StartupTrace
 import com.tk.quicksearch.search.data.appShortcutRepository.StaticShortcut
 import com.tk.quicksearch.search.data.preferences.UiPreferences
@@ -44,6 +41,9 @@ import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.ui.theme.LocalAppIsDarkTheme
 import com.tk.quicksearch.shared.ui.theme.homeBackgroundIsDark
 import com.tk.quicksearch.search.folders.AppFolderMember
+import com.tk.quicksearch.shared.ui.theme.AppMotion
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -60,8 +60,7 @@ internal fun AppGridItem(
         appIconShape: AppIconShape = AppIconShape.DEFAULT,
         themedIconsEnabled: Boolean = true,
         showWallpaperBackground: Boolean = false,
-        notificationDotKeys: Set<String> = emptySet(),
-        showPinnedIndicators: Boolean = false,
+        notificationBadges: NotificationBadges = NotificationBadges.None,
         isDragging: Boolean = false,
         dragOffset: IntOffset? = null,
         onItemMeasured: (Int) -> Unit = {},
@@ -84,11 +83,11 @@ internal fun AppGridItem(
             }
     val primary = MaterialTheme.colorScheme.primary
     val indicatorFillBase =
-            if (indicatorUseLightFill) {
-                lerp(Color.White, primary, DesignTokens.PredictedSubmitHighlightAccentBlend)
-            } else {
-                lerp(Color.Black, primary, DesignTokens.PredictedSubmitHighlightAccentBlend)
-            }
+            lerp(
+                AppColors.indicatorBase(lightFill = indicatorUseLightFill),
+                primary,
+                DesignTokens.PredictedSubmitHighlightAccentBlend,
+            )
     val iconResult =
             rememberAppIcon(
                     packageName = appInfo.packageName,
@@ -128,6 +127,7 @@ internal fun AppGridItem(
     val indicatorAlpha by rememberPredictedSubmitIndicatorAlpha(isPredicted)
     val showTopResultIndicator = indicatorAlpha > 0f
     var isLocalDragging by remember { mutableStateOf(false) }
+    var isHeld by remember { mutableStateOf(false) }
     val showDraggedPresentation = isDragging || isLocalDragging
     val dragScale by animateFloatAsState(
             targetValue =
@@ -136,7 +136,7 @@ internal fun AppGridItem(
                         showDraggedPresentation -> DraggedPinnedAppScale
                         else -> 1f
                     },
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            animationSpec = AppMotion.dragFeedback(),
             label = "pinnedAppDragScale",
     )
     val dragAlpha by animateFloatAsState(
@@ -146,7 +146,7 @@ internal fun AppGridItem(
                         showDraggedPresentation -> DraggedPinnedAppAlpha
                         else -> 1f
                     },
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            animationSpec = AppMotion.dragFeedback(),
             label = "pinnedAppDragAlpha",
     )
     val dragModifier =
@@ -158,7 +158,10 @@ internal fun AppGridItem(
                     onPinnedDragStart = onPinnedDragStart,
                     onPinnedDrag = onPinnedDrag,
                     onPinnedDragEnd = onPinnedDragEnd,
-                    onHoldChange = onHoldChange,
+                    onHoldChange = { held ->
+                        isHeld = held
+                        onHoldChange?.invoke(held)
+                    },
             )
 
     Box(
@@ -191,7 +194,7 @@ internal fun AppGridItem(
                                         alpha =
                                                 TopResultIndicatorBackgroundAlpha * indicatorAlpha,
                                 ),
-                        shape = DesignTokens.ShapeLarge,
+                        shape = AppShapes.large,
                     )
                     .padding(
                         top = TopResultIndicatorTopPadding,
@@ -217,6 +220,7 @@ internal fun AppGridItem(
                             Modifier.appSwipeGestures(appInfo)
                                     .then(dragModifier),
                     clickGesturesEnabled = !isDraggable,
+                    isHeld = isHeld && !showDraggedPresentation,
                     appIconSurfaceSize = appIconSurfaceSize,
                     appIconSize = appIconSize,
                     appIconShape = appIconShape,
@@ -225,8 +229,8 @@ internal fun AppGridItem(
                     oneHandedMode = oneHandedMode,
                     themedIconsEnabled = themedIconsEnabled,
                     showWallpaperBackground = showWallpaperBackground,
-                    showPinnedIndicator = showPinnedIndicators && appState.isPinned,
-                    showNotificationDot = appInfo.hasNotificationDot(notificationDotKeys),
+                    notificationCount = notificationBadges.countFor(appInfo),
+                    showNotificationCount = notificationBadges.showCount,
                     folderPreviewMember =
                             AppFolderMember.App(appInfo).takeIf { isMergeTarget },
             )
@@ -234,6 +238,7 @@ internal fun AppGridItem(
                 AppLabelText(
                         appName = appInfo.appName,
                         isOverlayPresentation = appState.isOverlayPresentation,
+                        showFullName = appState.showFullAppName,
                 )
             }
         }

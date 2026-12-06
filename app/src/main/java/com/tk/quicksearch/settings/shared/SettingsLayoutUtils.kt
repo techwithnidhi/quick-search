@@ -3,6 +3,13 @@ package com.tk.quicksearch.settings.shared
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import com.tk.quicksearch.shared.ui.theme.DesignTokens
 import com.tk.quicksearch.shared.util.isLandscape
 import com.tk.quicksearch.shared.util.isTablet
 
@@ -20,3 +27,63 @@ fun Modifier.settingsContentWidth(): Modifier =
     } else {
         fillMaxWidth()
     }
+
+/**
+ * Clips a settings scroll viewport so cards scrolling past its top or bottom edge stay rounded.
+ * Each edge rounds only as content scrolls under it, growing to the full card radius, so the
+ * viewport has square corners at rest. Apply to the viewport that owns [scrollState], after the
+ * horizontal content padding and before its scroll modifier.
+ */
+fun Modifier.settingsScrollClip(scrollState: ScrollState): Modifier {
+    val shapes = ScrollEdgeShapeCache()
+    return graphicsLayer {
+        val maxRadius = DesignTokens.SegmentedListOuterCorner.toPx()
+        shape =
+            shapes.shapeFor(
+                top = scrollState.value.toFloat().coerceIn(0f, maxRadius),
+                bottom = (scrollState.maxValue - scrollState.value).toFloat().coerceIn(0f, maxRadius),
+            )
+        clip = true
+    }
+}
+
+/** Scroll-aware clipping for a lazy settings list. Apply to the list that owns [listState]. */
+fun Modifier.settingsScrollClip(listState: LazyListState): Modifier {
+    val shapes = ScrollEdgeShapeCache()
+    return graphicsLayer {
+        val maxRadius = DesignTokens.SegmentedListOuterCorner.toPx()
+        val top = if (listState.firstVisibleItemIndex == 0) {
+            listState.firstVisibleItemScrollOffset.toFloat().coerceIn(0f, maxRadius)
+        } else {
+            maxRadius
+        }
+        val layout = listState.layoutInfo
+        val lastVisible = layout.visibleItemsInfo.lastOrNull()
+        val bottom = when {
+            !listState.canScrollForward || lastVisible == null -> 0f
+            lastVisible.index < layout.totalItemsCount - 1 -> maxRadius
+            else -> {
+                val contentEnd = lastVisible.offset + lastVisible.size + layout.afterContentPadding
+                (contentEnd - layout.viewportEndOffset).toFloat().coerceIn(0f, maxRadius)
+            }
+        }
+        shape = shapes.shapeFor(top = top, bottom = bottom)
+        clip = true
+    }
+}
+
+/** Reuses the clip shape while the corner radii are unchanged, i.e. for most of a scroll. */
+private class ScrollEdgeShapeCache {
+    private var top = -1f
+    private var bottom = -1f
+    private var shape: Shape = RectangleShape
+
+    fun shapeFor(top: Float, bottom: Float): Shape {
+        if (top != this.top || bottom != this.bottom) {
+            this.top = top
+            this.bottom = bottom
+            shape = RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+        }
+        return shape
+    }
+}

@@ -1,5 +1,6 @@
 package com.tk.quicksearch.settings.settingsScreen
 
+import com.tk.quicksearch.shared.ui.components.AppMessages
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -8,11 +9,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,72 +22,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.tk.quicksearch.R
-import com.tk.quicksearch.search.core.SearchSection
-import com.tk.quicksearch.search.data.userAppPreferences.UserAppPreferences
-import com.tk.quicksearch.search.data.preferences.BasePreferences
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
+import com.tk.quicksearch.settings.autoBackup.AutoBackupStore
 import com.tk.quicksearch.shared.ui.components.AppAlertDialog
 import androidx.core.content.FileProvider
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.tk.quicksearch.search.data.bookmarks.BookmarkRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.components.AppTextButton
 
 /** Builds the export dialog's initial selection. Reads encrypted storage, so call off the main thread. */
 internal fun loadExportSelectionState(context: Context): ExportSelectionState {
-    val userPrefs = context.getSharedPreferences(BasePreferences.PREFS_NAME, Context.MODE_PRIVATE)
-    val hasPinnedItems =
-        listOf(
-            BasePreferences.KEY_PINNED,
-            BasePreferences.KEY_PINNED_CONTACT_IDS,
-            BasePreferences.KEY_PINNED_FILE_URIS,
-            BasePreferences.KEY_PINNED_SETTINGS,
-            BasePreferences.KEY_PINNED_CALENDAR_EVENT_IDS,
-            BasePreferences.KEY_PINNED_REMINDER_IDS,
-            BasePreferences.KEY_PINNED_APP_SHORTCUTS,
-        ).any { key ->
-            userPrefs.getStringSet(key, emptySet()).orEmpty().isNotEmpty()
-        }
-    val hasNotes =
-        FeatureFlags.isSearchSectionEnabled(SearchSection.NOTES) &&
-            run {
-                val notesJson = userPrefs.getString(BasePreferences.KEY_NOTES_DATA, null).orEmpty()
-                notesJson.isNotBlank() && notesJson != "[]"
-            }
-    val hasCustomCalendarEvents =
-        run {
-            val eventsJson = userPrefs.getString(BasePreferences.KEY_CUSTOM_CALENDAR_EVENTS_DATA, null).orEmpty()
-            eventsJson.isNotBlank() && eventsJson != "[]"
-        }
-    val hasReminders =
-        run {
-            val remindersJson = userPrefs.getString(BasePreferences.KEY_REMINDERS_DATA, null).orEmpty()
-            remindersJson.isNotBlank() && remindersJson != "[]"
-        }
-    val hasBookmarks = BookmarkRepository(context).hasBookmarks()
-    val searchHistoryEnabled = userPrefs.getBoolean(BasePreferences.KEY_RECENT_QUERIES_ENABLED, true)
-    val hasApiKeys = UserAppPreferences(context).hasAnyLlmApiKey()
-    return ExportSelectionState(
-        includePinnedItems = hasPinnedItems,
-        includeNotes = hasNotes,
-        includeCalendarEvents = hasCustomCalendarEvents,
-        includeReminders = hasReminders,
-        includeBookmarks = hasBookmarks,
-        includeSearchHistory = searchHistoryEnabled,
-        includeApiKeys = false,
-        showPinnedItemsOption = hasPinnedItems,
-        showNotesOption = hasNotes,
-        showCalendarEventsOption = hasCustomCalendarEvents,
-        showRemindersOption = hasReminders,
-        showBookmarksOption = hasBookmarks,
-        showSearchHistoryOption = searchHistoryEnabled,
-        showApiKeysOption = hasApiKeys,
-    )
+    val source = BackupSectionAvailability(context)
+    val available = SettingsBackupManager.ExportItem.selectableItems.filterTo(mutableSetOf()) { section ->
+        section.option?.isAvailable?.invoke(source) == true
+    }
+    // With an auto-backup scheduled, the drawer starts from what it saves, since changes here update it.
+    val scheduled = AutoBackupStore.refresh(context)
+    return if (scheduled != null) {
+        ExportSelectionState.forAvailable(available, scheduled.selectedItems)
+    } else {
+        ExportSelectionState.forAvailable(available)
+    }
 }
 
 internal fun defaultBackupFileName(): String {
@@ -114,10 +73,10 @@ internal fun exportSettingsToDownloads(
         withContext(Dispatchers.Main) {
             val uri = result.getOrNull()
             if (uri == null) {
-                Toast.makeText(context, R.string.settings_backup_export_failed, Toast.LENGTH_SHORT).show()
+                AppMessages.show(context, R.string.settings_backup_export_failed)
                 return@withContext
             }
-            Toast.makeText(context, R.string.settings_features_saved_to_downloads, Toast.LENGTH_SHORT).show()
+            AppMessages.show(context, R.string.settings_features_saved_to_downloads)
             val shareIntent =
                 Intent(Intent.ACTION_SEND).apply {
                     type = "application/octet-stream"
@@ -196,12 +155,7 @@ internal fun importSettingsFromUri(
                 } else {
                     R.string.settings_backup_import_failed
                 }
-            Toast
-                .makeText(
-                    context,
-                    context.getString(messageResId),
-                    Toast.LENGTH_SHORT,
-                ).show()
+            AppMessages.show(context, context.getString(messageResId))
             if (isSuccess) {
                 onSuccess()
             }
@@ -255,7 +209,7 @@ fun SettingsBackupFlow(
                 title = { Text(text = stringResource(R.string.settings_backup_import_warning_title)) },
                 text = { Text(text = stringResource(R.string.settings_backup_import_warning_message)) },
                 confirmButton = {
-                    TextButton(
+                    AppTextButton(
                         onClick = {
                             onRequestHandled()
                             importLauncher.launch(arrayOf("*/*"))
@@ -265,7 +219,7 @@ fun SettingsBackupFlow(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = onRequestHandled) {
+                    AppTextButton(onClick = onRequestHandled) {
                         Text(text = stringResource(R.string.dialog_cancel))
                     }
                 },

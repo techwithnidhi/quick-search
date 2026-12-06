@@ -1,5 +1,9 @@
 package com.tk.quicksearch.widgetsPanel
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.tk.quicksearch.search.notes.NoteLinkOutputTransformation
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -13,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,16 +35,20 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.tk.quicksearch.R
 import com.tk.quicksearch.search.data.NotesRepository
-import com.tk.quicksearch.search.notes.NotesTextUtils
+import com.tk.quicksearch.search.searchScreen.LocalFrostedCardSource
+import com.tk.quicksearch.search.searchScreen.frostedCardBackground
+import com.tk.quicksearch.search.searchScreen.shared.SearchResultCardDefaults
 import com.tk.quicksearch.shared.ui.theme.AppColors
 import com.tk.quicksearch.shared.ui.theme.DesignTokens
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 
@@ -50,21 +57,32 @@ private const val QUICK_NOTE_MINIMUM_CONTAINER_ALPHA = 0.78f
 private val QuickNoteHeight = 164.dp
 private val QuickNoteFocusedHeight = 280.dp
 
+// One queue for every Quick Note read and write, so a card reopened right after another closed
+// reads the text that closing save wrote.
+@OptIn(ExperimentalCoroutinesApi::class)
+private val quickNoteIoDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+// Saves made as the card leaves composition outlive it, and stay off the main thread.
+private val quickNoteSaveScope = CoroutineScope(SupervisorJob() + quickNoteIoDispatcher)
+
 @Composable
 internal fun CompactQuickNoteWidget(
     modifier: Modifier = Modifier,
     fitContentHeight: Boolean = false,
     onFocusChanged: (Boolean) -> Unit = {},
-    onDragStart: () -> Unit = {},
+    onDragStart: (() -> Unit)? = null,
     onDrag: (x: Float, y: Float) -> Unit = { _, _ -> },
     onDragEnd: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val repository = remember(context) { NotesRepository(context) }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val linkColor = AppColors.LinkColor
-    var bodyInput by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(""))
-    }
+    val bodyState = rememberTextFieldState()
+    val bodyText = bodyState.text.toString()
+    val linkHighlighter = remember(linkColor) { NoteLinkOutputTransformation(linkColor) }
     var baselineBody by rememberSaveable { mutableStateOf<String?>(null) }
     var quickNoteId by rememberSaveable { mutableStateOf(-1L) }
     var isFocused by rememberSaveable { mutableStateOf(false) }
@@ -82,63 +100,64 @@ internal fun CompactQuickNoteWidget(
         }
 
     LaunchedEffect(Unit) {
-        val note = withContext(Dispatchers.IO) { repository.getOrCreateQuickNote() }
+        val note = withContext(quickNoteIoDispatcher) { repository.getOrCreateQuickNote() }
         quickNoteId = note.noteId
-        bodyInput =
-            TextFieldValue(
-                annotatedString =
-                    NotesTextUtils.buildLinkHighlightedAnnotatedString(
-                        note.markdownContent,
-                        linkColor,
-                    ),
-                selection = TextRange(note.markdownContent.length),
-            )
+        bodyState.setTextAndPlaceCursorAtEnd(note.markdownContent)
         baselineBody = note.markdownContent
     }
 
-    LaunchedEffect(quickNoteId, bodyInput.text, baselineBody) {
+    LaunchedEffect(quickNoteId, bodyText, baselineBody) {
         val id = quickNoteId
         val baseline = baselineBody ?: return@LaunchedEffect
-        if (id <= 0L || bodyInput.text == baseline) return@LaunchedEffect
+        if (id <= 0L || bodyText == baseline) return@LaunchedEffect
         delay(QUICK_NOTE_SAVE_DELAY_MS)
-        withContext(Dispatchers.IO) {
+        withContext(quickNoteIoDispatcher) {
             repository.updateNote(
                 noteId = id,
                 title = context.getString(R.string.notes_quick_note_title),
-                markdownContent = bodyInput.text,
+                markdownContent = bodyText,
             )
         }
-        baselineBody = bodyInput.text
+        baselineBody = bodyText
     }
 
-    val currentBody by rememberUpdatedState(bodyInput.text)
+    val currentBody by rememberUpdatedState(bodyText)
     val currentBaseline by rememberUpdatedState(baselineBody)
     DisposableEffect(quickNoteId) {
         onDispose {
             val id = quickNoteId
             val baseline = currentBaseline
-            if (id > 0L && baseline != null && currentBody != baseline) {
-                repository.updateNote(
-                    noteId = id,
-                    title = context.getString(R.string.notes_quick_note_title),
-                    markdownContent = currentBody,
-                )
+            val body = currentBody
+            if (id > 0L && baseline != null && body != baseline) {
+                val title = context.getString(R.string.notes_quick_note_title)
+                quickNoteSaveScope.launch {
+                    runCatching { repository.updateNote(noteId = id, title = title, markdownContent = body) }
+                }
             }
         }
     }
 
+    // Over a frosted wallpaper the note matches search result cards: frost behind a lighter scrim.
+    val isFrosted = LocalFrostedCardSource.current?.isActive == true
     Surface(
-        modifier = surfaceModifier,
-        shape = DesignTokens.WidgetPanelCardShape,
+        modifier = surfaceModifier.frostedCardBackground(AppShapes.widgetPanelCard),
+        shape = AppShapes.widgetPanelCard,
         color =
-            AppColors.getSettingsCardContainerColor().let { containerColor ->
-                containerColor.copy(alpha = max(containerColor.alpha, QUICK_NOTE_MINIMUM_CONTAINER_ALPHA))
+            if (isFrosted) {
+                SearchResultCardDefaults.containerColor(
+                    showWallpaperBackground = true,
+                    overlayContainerColor = null,
+                )
+            } else {
+                AppColors.getSettingsCardContainerColor().let { containerColor ->
+                    containerColor.copy(alpha = max(containerColor.alpha, QUICK_NOTE_MINIMUM_CONTAINER_ALPHA))
+                }
             },
     ) {
         Column(
             modifier =
                 (if (fitContentHeight) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
-                    .padding(DesignTokens.CardHorizontalPadding),
+                    .padding(DesignTokens.SpacingLarge),
             verticalArrangement = Arrangement.spacedBy(DesignTokens.SpacingSmall),
         ) {
             Box(
@@ -146,16 +165,20 @@ internal fun CompactQuickNoteWidget(
                     Modifier
                         .fillMaxWidth()
                         .then(
-                            Modifier.pointerInput(Unit) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { onDragStart() },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        onDrag(dragAmount.x, dragAmount.y)
-                                    },
-                                    onDragEnd = onDragEnd,
-                                    onDragCancel = onDragEnd,
-                                )
+                            if (onDragStart == null) {
+                                Modifier
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { currentOnDragStart?.invoke() },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            currentOnDrag(dragAmount.x, dragAmount.y)
+                                        },
+                                        onDragEnd = { currentOnDragEnd() },
+                                        onDragCancel = { currentOnDragEnd() },
+                                    )
+                                }
                             },
                         ),
             ) {
@@ -165,19 +188,9 @@ internal fun CompactQuickNoteWidget(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            HorizontalDivider(color = AppColors.SettingsDivider)
             BasicTextField(
-                value = bodyInput,
-                onValueChange = {
-                    bodyInput =
-                        it.copy(
-                            annotatedString =
-                                NotesTextUtils.buildLinkHighlightedAnnotatedString(
-                                    it.text,
-                                    linkColor,
-                                ),
-                        )
-                },
+                state = bodyState,
+                outputTransformation = linkHighlighter,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -197,13 +210,15 @@ internal fun CompactQuickNoteWidget(
                         color = MaterialTheme.colorScheme.onSurface,
                     ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                decorationBox = { inner ->
-                    if (bodyInput.text.isBlank()) {
+                decorator = { inner ->
+                    if (bodyText.isBlank()) {
                         Text(
                             text = stringResource(R.string.notes_body_hint),
                             style = MaterialTheme.typography.bodyLarge,
+                            // Dimmed: the card is darker than a standard surface over the wallpaper,
+                            // so full onSurfaceVariant reads almost as bright as typed text.
                             color =
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = AppColors.ContentSecondaryAlpha),
                         )
                     }
                     inner()

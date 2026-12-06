@@ -4,17 +4,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.tk.quicksearch.search.core.*
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.AtAGlanceCard
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.AtAGlanceItems
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.AtAGlanceTitle
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.NowPlayingCard
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.NowPlayingGlance
 import com.tk.quicksearch.searchEngines.*
+import com.tk.quicksearch.searchEngines.SearchEngine
 import com.tk.quicksearch.searchEngines.compact.NoResultsSearchEngineCards
 import com.tk.quicksearch.search.webSuggestions.WebSuggestionsSection
 import com.tk.quicksearch.tools.aiTools.CurrencyConverterResult
-import com.tk.quicksearch.tools.colorVisualizer.ColorVisualizerResult
-import com.tk.quicksearch.tools.calculator.CalculatorResult
 import com.tk.quicksearch.tools.aiTools.DictionaryResult
 import com.tk.quicksearch.tools.aiSearch.AiSearchResult
 import com.tk.quicksearch.tools.aiTools.WorldClockResult
 import com.tk.quicksearch.tools.aiTools.WeatherResult
-import com.tk.quicksearch.search.searchScreen.InfoBanner
+import com.tk.quicksearch.search.searchScreen.components.InfoBanner
 import com.tk.quicksearch.search.searchScreen.renderSection
 import com.tk.quicksearch.search.searchScreen.PredictedSubmitTarget
 import com.tk.quicksearch.search.other.OtherSearchItemActionHandler
@@ -151,18 +155,10 @@ internal fun NonSectionLayoutItem(
 
             ItemPriorityConfig.ItemType.CALCULATOR_RESULT -> {
                 if (showCalculator) {
-                    if (state.calculatorState.toolType == com.tk.quicksearch.search.core.SearchToolType.COLOR_VISUALIZER) {
-                        ColorVisualizerResult(
-                            calculatorState = state.calculatorState,
-                            showWallpaperBackground = effectiveShowWallpaperBackground,
-                        )
-                    } else {
-                        CalculatorResult(
-                            calculatorState = state.calculatorState,
-                            showWallpaperBackground =
-                                effectiveShowWallpaperBackground,
-                        )
-                    }
+                    state.calculatorState.toolType.renderResult(
+                        state.calculatorState,
+                        effectiveShowWallpaperBackground,
+                    )
                 }
             }
 
@@ -182,10 +178,7 @@ internal fun NonSectionLayoutItem(
                 if (showWorldClock) {
                     WorldClockResult(
                             worldClockState = state.worldClockState,
-                            llmProviderId = state.worldClockState.llmProviderId
-                                    ?: state.aiSearchLlmProviderId,
                             showWallpaperBackground = effectiveShowWallpaperBackground,
-                            onGeminiModelInfoClick = onGeminiModelInfoClick,
                     )
                 }
             }
@@ -206,10 +199,10 @@ internal fun NonSectionLayoutItem(
                 if (showWeather) {
                     WeatherResult(
                         weatherState = state.weatherState,
-                        llmProviderId = state.weatherState.llmProviderId
-                            ?: state.aiSearchLlmProviderId,
                         showWallpaperBackground = effectiveShowWallpaperBackground,
-                        onGeminiModelInfoClick = onGeminiModelInfoClick,
+                        onSearchOnGoogle = { query ->
+                            onSearchTargetClick(query, SearchTarget.Engine(SearchEngine.GOOGLE))
+                        },
                     )
                 }
             }

@@ -33,7 +33,7 @@ import androidx.glance.unit.ColorProvider
 import com.tk.quicksearch.R
 import com.tk.quicksearch.media.AppSeekAction
 import com.tk.quicksearch.media.MediaCommand
-import com.tk.quicksearch.search.searchScreen.searchScreenLayout.CenteredOnCardNudge
+import com.tk.quicksearch.search.searchScreen.searchScreenLayout.glance.CenteredOnCardNudge
 import com.tk.quicksearch.shared.ui.icons.MaterialSymbols
 import com.tk.quicksearch.widgets.customButtonsWidget.CustomButtonsWidgetMediaAction
 import com.tk.quicksearch.widgets.mediaControlsWidget.MediaControlsOpenPlayerActivity
@@ -51,7 +51,7 @@ private object NowPlayingRowDimens {
     val ROW_TOP_PADDING = 12.dp
     val ROW_BOTTOM_PADDING = 8.dp
     val ART_SPACING = 12.dp
-    val DISMISS_BUTTON_SIZE = 28.dp
+    val DISMISS_BUTTON_SIZE = 48.dp
     val CONTROL_BUTTON_SIZE = 48.dp
     val CONTROL_ICON_SIZE = 24.dp
     val SECONDARY_CONTROL_ICON_SIZE = 21.dp
@@ -129,7 +129,7 @@ private fun seekControl(
     }
 
 /**
- * Home's Now Playing row: album art, the title with a close button, and the controls below. The
+ * Home's Now Playing row: album art, the title and artist with a close button, and the controls below. The
  * pair that suits the media (seeking for long media, track skipping otherwise) sits in outlined
  * circles beside play/pause, and the other pair is centered in the outer slots. [rowWidth] is the
  * width the row is laid out in, which centers the controls when there are no outer slots.
@@ -162,12 +162,20 @@ internal fun AtAGlanceWidgetNowPlayingRow(
         Spacer(modifier = GlanceModifier.width(NowPlayingRowDimens.ART_SPACING))
         Column(modifier = GlanceModifier.defaultWeight()) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = media.title.orEmpty(),
-                    modifier = GlanceModifier.defaultWeight().clickable(openAction, rippleOverride = android.R.color.transparent),
-                    style = TextStyle(color = colors.title, fontSize = AtAGlanceWidgetDimens.TITLE_FONT_SIZE * textScale),
-                    maxLines = 1,
-                )
+                Column(modifier = GlanceModifier.defaultWeight().clickable(openAction)) {
+                    Text(
+                        text = media.title.orEmpty(),
+                        style = TextStyle(color = colors.title, fontSize = AtAGlanceWidgetDimens.TITLE_FONT_SIZE * textScale),
+                        maxLines = 1,
+                    )
+                    media.subtitle?.let { subtitle ->
+                        Text(
+                            text = subtitle,
+                            style = TextStyle(color = colors.subtitle, fontSize = AtAGlanceWidgetDimens.SUBTITLE_FONT_SIZE * textScale),
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Box(
                     modifier =
                         GlanceModifier
@@ -177,7 +185,6 @@ internal fun AtAGlanceWidgetNowPlayingRow(
                                     actionRunCallback<AtAGlanceWidgetDismissAction>(
                                         AtAGlanceWidgetDismissAction.parameters(AtAGlanceWidgetDismissType.NOW_PLAYING),
                                     ),
-                                rippleOverride = android.R.color.transparent,
                             ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -207,7 +214,7 @@ private fun AlbumArt(
     val modifier =
         GlanceModifier
             .size(NowPlayingRowDimens.ALBUM_ART_SIZE)
-            .clickable(openAction, rippleOverride = android.R.color.transparent)
+            .clickable(openAction)
     if (art != null) {
         Image(provider = ImageProvider(art), contentDescription = null, modifier = modifier)
     } else {
@@ -334,7 +341,7 @@ private fun PlayPauseButton(
         modifier =
             GlanceModifier
                 .size(NowPlayingRowDimens.CONTROL_BUTTON_SIZE)
-                .clickable(commandAction(MediaCommand.PLAY_PAUSE), rippleOverride = android.R.color.transparent),
+                .clickable(commandAction(MediaCommand.PLAY_PAUSE)),
         contentAlignment = Alignment.Center,
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -364,7 +371,7 @@ private fun ControlButton(
         modifier =
             GlanceModifier
                 .size(NowPlayingRowDimens.CONTROL_BUTTON_SIZE)
-                .clickable(commandAction(control.command, control.customAction), rippleOverride = android.R.color.transparent),
+                .clickable(commandAction(control.command, control.customAction)),
         contentAlignment = Alignment.Center,
     ) {
         when (style) {

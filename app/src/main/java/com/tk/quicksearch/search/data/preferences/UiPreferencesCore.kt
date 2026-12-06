@@ -1,20 +1,19 @@
 package com.tk.quicksearch.search.data.preferences
 
 import android.content.Context
-import com.tk.quicksearch.search.core.AppIconShape
-import com.tk.quicksearch.search.core.AppSuggestionTabType
+import com.tk.quicksearch.search.apps.AppSuggestionTabType
 import com.tk.quicksearch.search.core.AccentColorMode
 import com.tk.quicksearch.search.core.BackgroundSource
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
-import com.tk.quicksearch.search.core.CallingApp
-import com.tk.quicksearch.search.core.LauncherAppIcon
-import com.tk.quicksearch.search.core.MessagingApp
 import com.tk.quicksearch.search.core.AppTheme
 import com.tk.quicksearch.search.core.SearchSection
 import com.tk.quicksearch.search.core.SearchSectionRegistry
 import com.tk.quicksearch.tools.aiSearch.AiSearchLlmProviderId
 
 open class UiPreferencesCore(context: Context) : BasePreferences(context) {
+    init {
+        migrateCompactLayoutPreference(prefs, appContext)
+    }
 
     // ============================================================================
     // UI Preferences
@@ -390,7 +389,6 @@ open class UiPreferencesCore(context: Context) : BasePreferences(context) {
 
     fun getPrimaryContactButton(): ContactButtonAction =
         readContactButton(UiPreferences.KEY_PRIMARY_CONTACT_BUTTON)
-            ?: readLegacyCallingApp()?.let(ContactButtonAction::fromCallingApp)
             ?: ContactButtonAction.CALL
 
     fun setPrimaryContactButton(action: ContactButtonAction) {
@@ -399,7 +397,6 @@ open class UiPreferencesCore(context: Context) : BasePreferences(context) {
 
     fun getSecondaryContactButton(): ContactButtonAction =
         readContactButton(UiPreferences.KEY_SECONDARY_CONTACT_BUTTON)
-            ?: readLegacyMessagingApp()?.let(ContactButtonAction::fromMessagingApp)
             ?: ContactButtonAction.SMS
 
     fun setSecondaryContactButton(action: ContactButtonAction) {
@@ -409,17 +406,6 @@ open class UiPreferencesCore(context: Context) : BasePreferences(context) {
     private fun readContactButton(key: String): ContactButtonAction? =
         prefs.getString(key, null)?.let { name ->
             ContactButtonAction.entries.firstOrNull { it.name == name }
-        }
-
-    // Values saved before the first/second button settings replaced the calling and messaging app choices.
-    private fun readLegacyCallingApp(): CallingApp? =
-        prefs.getString(UiPreferences.KEY_CALLING_APP, null)?.let { name ->
-            CallingApp.entries.firstOrNull { it.name == name }
-        }
-
-    private fun readLegacyMessagingApp(): MessagingApp? =
-        prefs.getString(UiPreferences.KEY_MESSAGING_APP, null)?.let { name ->
-            MessagingApp.entries.firstOrNull { it.name == name }
         }
 
     fun isFirstLaunch(): Boolean {
@@ -583,7 +569,7 @@ open class UiPreferencesCore(context: Context) : BasePreferences(context) {
                                             com.tk.quicksearch.search.core.SearchBarStyle.MIN_CORNER_RADIUS_DP,
                                             com.tk.quicksearch.search.core.SearchBarStyle.MAX_CORNER_RADIUS_DP,
                                     ),
-                    showMicIcon = prefs.getBoolean(UiPreferences.KEY_SEARCH_BAR_SHOW_MIC_ICON, false),
+                    showMicIcon = prefs.getBoolean(UiPreferences.KEY_SEARCH_BAR_SHOW_MIC_ICON, true),
             )
 
     fun setSearchBarStyle(style: com.tk.quicksearch.search.core.SearchBarStyle) {
@@ -598,6 +584,34 @@ open class UiPreferencesCore(context: Context) : BasePreferences(context) {
                     style.backgroundColorArgb?.let { putInt(UiPreferences.KEY_SEARCH_BAR_BACKGROUND_COLOR_ARGB, it) }
                             ?: remove(UiPreferences.KEY_SEARCH_BAR_BACKGROUND_COLOR_ARGB)
                 }
+                .apply()
+    }
+
+    fun getResultCardStyle(): com.tk.quicksearch.search.core.ResultCardStyle =
+            com.tk.quicksearch.search.core.ResultCardStyle(
+                    cornerRadiusDp =
+                            prefs.getFloat(
+                                            UiPreferences.KEY_RESULT_CARD_CORNER_RADIUS_DP,
+                                            com.tk.quicksearch.search.core.ResultCardStyle.DEFAULT_CORNER_RADIUS_DP,
+                                    )
+                                    .coerceIn(
+                                            com.tk.quicksearch.search.core.ResultCardStyle.MIN_CORNER_RADIUS_DP,
+                                            com.tk.quicksearch.search.core.ResultCardStyle.MAX_CORNER_RADIUS_DP,
+                                    ),
+                    transparency =
+                            prefs.getFloat(
+                                            UiPreferences.KEY_RESULT_CARD_TRANSPARENCY,
+                                            com.tk.quicksearch.search.core.ResultCardStyle.DEFAULT_TRANSPARENCY,
+                                    )
+                                    .coerceIn(0f, 1f),
+                    blurEnabled = prefs.getBoolean(UiPreferences.KEY_RESULT_CARD_BLUR_ENABLED, true),
+            )
+
+    fun setResultCardStyle(style: com.tk.quicksearch.search.core.ResultCardStyle) {
+        prefs.edit()
+                .putFloat(UiPreferences.KEY_RESULT_CARD_CORNER_RADIUS_DP, style.cornerRadiusDp)
+                .putFloat(UiPreferences.KEY_RESULT_CARD_TRANSPARENCY, style.transparency)
+                .putBoolean(UiPreferences.KEY_RESULT_CARD_BLUR_ENABLED, style.blurEnabled)
                 .apply()
     }
 

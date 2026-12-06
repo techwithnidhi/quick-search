@@ -1,5 +1,7 @@
 package com.tk.quicksearch.widgets.noteWidget
 
+import androidx.compose.ui.platform.LocalContext
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -37,7 +39,7 @@ fun NoteWidgetPreview(
     wallpaperBitmap: ImageBitmap?,
 ) {
     val note = rememberWidgetNote(state.noteId)
-    val colors = NoteWidgetColors.forWidget(state, isSystemDark = isSystemInDarkTheme())
+    val colors = NoteWidgetColors.forWidget(state, isSystemDark = isSystemInDarkTheme(), LocalContext.current)
     val fontScale = LocalDensity.current.fontScale
 
     Box(
@@ -46,7 +48,7 @@ fun NoteWidgetPreview(
                 .fillMaxWidth()
                 // Explicit height: paint() without intrinsic sizing expands to the max constraints.
                 .height(NoteWidgetDimens.PREVIEW_HEIGHT + PreviewWallpaperPadding * 2)
-                .clip(DesignTokens.ShapeLarge)
+                .clip(AppShapes.large)
                 .then(
                     wallpaperBitmap?.let { bitmap ->
                         Modifier.paint(

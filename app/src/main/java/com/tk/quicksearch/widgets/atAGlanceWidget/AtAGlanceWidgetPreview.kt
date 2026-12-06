@@ -1,5 +1,6 @@
 package com.tk.quicksearch.widgets.atAGlanceWidget
 
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -53,7 +54,7 @@ fun AtAGlanceWidgetPreview(
     launcherContentScale: Float = 1f,
 ) {
     val context = LocalContext.current
-    val colors = NoteWidgetColors.forWidget(state, isSystemDark = isSystemInDarkTheme())
+    val colors = NoteWidgetColors.forWidget(state, isSystemDark = isSystemInDarkTheme(), LocalContext.current)
     // The app's font size setting scales this screen's text, but launchers draw the widget at the
     // system font scale only, so the preview drops the app's multiplier to match. Some launchers
     // also shrink the widget's content to their grid, so the rows are scaled the same way.
@@ -65,7 +66,7 @@ fun AtAGlanceWidgetPreview(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(DesignTokens.ShapeLarge),
+                .clip(AppShapes.large),
         contentAlignment = Alignment.Center,
     ) {
         // Drawn behind at the card's size, so the preview is only as tall as its rows.
@@ -122,8 +123,10 @@ private fun PreviewRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = AtAGlanceWidgetDimens.ROW_VERTICAL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PreviewIcon(row.icon, colors)
-        Spacer(modifier = Modifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
+        row.icon?.let { icon ->
+            PreviewIcon(icon, colors)
+            Spacer(modifier = Modifier.width(AtAGlanceWidgetDimens.ICON_TEXT_SPACING))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = row.title,
@@ -191,8 +194,8 @@ private fun PreviewIcon(
                 colorFilter = if (appIcon == null) ColorFilter.tint(colors.body) else null,
             )
         }
-        // The sample rows have no battery row.
-        is AtAGlanceWidgetIcon.Battery -> Unit
+        // The sample rows have no battery or navigation row.
+        is AtAGlanceWidgetIcon.Battery, is AtAGlanceWidgetIcon.Maneuver -> Unit
     }
 }
 

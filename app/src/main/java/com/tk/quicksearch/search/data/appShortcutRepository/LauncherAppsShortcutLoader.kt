@@ -9,7 +9,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.util.Log
-import com.tk.quicksearch.search.data.PrivateSpaceProfile
+import com.tk.quicksearch.search.apps.privateSpace.PrivateSpaceProfile
 import java.util.Locale
 
 /**
@@ -87,11 +87,14 @@ fun loadShortcutsViaLauncherApps(
         }
 
     val labelCache = mutableMapOf<String, String>()
+    val userSerialCache = mutableMapOf<android.os.UserHandle, Long>()
     val results = mutableListOf<StaticShortcut>()
     val convertFailReasons = mutableMapOf<String, Int>()
     var rawTotal = 0
     var droppedDisabled = 0
     var droppedConversion = 0
+    var droppedInactiveActivity = 0
+    val launchableActivityCache = mutableMapOf<Pair<String, UserHandle>, Set<android.content.ComponentName>>()
 
     for (userHandle in profiles) {
         val fetchResult =
@@ -108,6 +111,10 @@ fun loadShortcutsViaLauncherApps(
                 droppedDisabled++
                 continue
             }
+            if (!isAttachedToLaunchableActivity(launcherApps, info, launchableActivityCache)) {
+                droppedInactiveActivity++
+                continue
+            }
             val failureReason = StringBuilder()
             val converted =
                 convertShortcutInfo(
@@ -116,6 +123,7 @@ fun loadShortcutsViaLauncherApps(
                     launcherApps = launcherApps,
                     info = info,
                     labelCache = labelCache,
+                    userSerialCache = userSerialCache,
                     failureReason = failureReason,
                 )
             if (converted == null) {
@@ -132,7 +140,7 @@ fun loadShortcutsViaLauncherApps(
     val filtered = filterShortcuts(results, packageManager, context)
     Log.d(
         TAG,
-        "summary: raw=$rawTotal disabled=$droppedDisabled convertFail=$droppedConversion " +
+        "summary: raw=$rawTotal disabled=$droppedDisabled inactiveActivity=$droppedInactiveActivity convertFail=$droppedConversion " +
             "converted=$beforeFilter postFilter=${filtered.size} queryFlags=0x${queryFlags.toString(16)}",
     )
     if (convertFailReasons.isNotEmpty()) {
@@ -146,12 +154,36 @@ fun loadShortcutsViaLauncherApps(
     )
 }
 
+/**
+ * Apps like YouTube declare the same manifest shortcuts on several activity aliases (alternate
+ * app icons), of which only one is enabled as a launcher entry at a time. The system still
+ * publishes shortcuts for every alias, so keep only shortcuts attached to an activity that is
+ * currently launchable, like launchers do. Shortcuts without an activity, or packages whose
+ * launchable activities can't be resolved, are kept.
+ */
+private fun isAttachedToLaunchableActivity(
+    launcherApps: LauncherApps,
+    info: ShortcutInfo,
+    cache: MutableMap<Pair<String, UserHandle>, Set<android.content.ComponentName>>,
+): Boolean {
+    val activity = info.activity ?: return true
+    val launchable =
+        cache.getOrPut(info.`package` to info.userHandle) {
+            kotlin.runCatching {
+                launcherApps.getActivityList(info.`package`, info.userHandle)
+                    .mapTo(mutableSetOf()) { it.componentName }
+            }.getOrDefault(emptySet())
+        }
+    return launchable.isEmpty() || activity in launchable
+}
+
 private fun convertShortcutInfo(
     context: Context,
     packageManager: PackageManager,
     launcherApps: LauncherApps,
     info: ShortcutInfo,
     labelCache: MutableMap<String, String>,
+    userSerialCache: MutableMap<android.os.UserHandle, Long>,
     failureReason: StringBuilder = StringBuilder(),
 ): StaticShortcut? {
     val packageName = info.`package`
@@ -180,10 +212,12 @@ private fun convertShortcutInfo(
     // publisher-visible intent happens to be available. This is the only reliable launch
     // path for shortcuts whose target activity is non-exported (most dynamic shortcuts).
     val userSerial =
-        kotlin.runCatching {
-            val um = context.getSystemService(Context.USER_SERVICE) as android.os.UserManager
-            um.getSerialNumberForUser(info.userHandle)
-        }.getOrDefault(-1L)
+        userSerialCache.getOrPut(info.userHandle) {
+            kotlin.runCatching {
+                val um = context.getSystemService(Context.USER_SERVICE) as android.os.UserManager
+                um.getSerialNumberForUser(info.userHandle)
+            }.getOrDefault(-1L)
+        }
 
     val sentinelIntent =
         Intent(ACTION_LAUNCHER_APPS_SHORTCUT).apply {

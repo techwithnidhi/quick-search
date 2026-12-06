@@ -51,6 +51,8 @@ object WallpaperUtils {
     @Volatile
     private var cachedWallpaperAppearance: ImageAppearance? = null
     @Volatile
+    private var cachedWallpaperAppearanceId: Int? = null
+    @Volatile
     private var cachedOverlayCustomAppearanceUri: String? = null
     @Volatile
     private var cachedOverlayCustomAppearance: ImageAppearance? = null
@@ -228,6 +230,7 @@ object WallpaperUtils {
         cachedOverlayCustomDivisor = 1
         cachedOverlayCustomAppearanceUri = null
         cachedOverlayCustomAppearance = null
+        StartupBackgroundPreview.release()
     }
 
     /**
@@ -414,15 +417,10 @@ object WallpaperUtils {
         }
     }
 
+    /** Shares the decode [StartupBackgroundPreview] may already have started during activity creation. */
     suspend fun loadStartupBackgroundPreviewBitmap(
         previewPath: String?,
-    ): Bitmap? =
-        withContext(Dispatchers.IO) {
-            val normalized = previewPath?.trim()?.takeIf { it.isNotEmpty() } ?: return@withContext null
-            val file = File(normalized)
-            if (!file.exists() || !file.isFile) return@withContext null
-            runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-        }
+    ): Bitmap? = StartupBackgroundPreview.load(previewPath)
 
     suspend fun saveStartupBackgroundPreview(
         context: Context,
@@ -468,6 +466,8 @@ object WallpaperUtils {
             if (preview != sourceBitmap) {
                 preview.recycle()
             }
+            // The file at this path changed; a previously decoded preview is now stale.
+            StartupBackgroundPreview.release()
 
             if (writeSucceeded) file.absolutePath else null
         }
@@ -505,10 +505,13 @@ object WallpaperUtils {
     }
 
     private suspend fun getWallpaperAppearance(context: Context): ImageAppearance? {
-        cachedWallpaperAppearance?.let { return it }
+        // Without a wallpaper-changed receiver running, the id is what notices a new wallpaper.
+        val currentId = withContext(Dispatchers.IO) { getCurrentSystemWallpaperId(context) }
+        fun isCurrent(id: Int?) = currentId == null || id == currentId
+        cachedWallpaperAppearance?.takeIf { isCurrent(cachedWallpaperAppearanceId) }?.let { return it }
         // Analysis samples the image down to a few dozen pixels, so a thumbnail is enough.
         val bitmap =
-            cachedBitmap
+            cachedBitmap?.takeIf { isCurrent(cachedSystemWallpaperId) }
                 ?: withContext(Dispatchers.IO) {
                     loadUncachedWallpaperBitmap(context, divisor = WALLPAPER_THUMBNAIL_DIVISOR)
                 }
@@ -517,6 +520,7 @@ object WallpaperUtils {
             ImageAppearanceUtils.analyze(bitmap)
         }.also { appearance ->
             cachedWallpaperAppearance = appearance
+            cachedWallpaperAppearanceId = currentId
         }
     }
 

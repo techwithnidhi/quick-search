@@ -5,7 +5,6 @@ import com.tk.quicksearch.search.core.SearchTarget
 import com.tk.quicksearch.search.core.SearchViewModel
 import com.tk.quicksearch.search.data.appShortcutRepository.SearchTargetShortcutMode
 import com.tk.quicksearch.searchEngines.AliasHandler
-import com.tk.quicksearch.settings.settingsDetailScreen.AiBackedToolConfigId
 import com.tk.quicksearch.settings.appShortcutsSettings.AppShortcutSource
 import com.tk.quicksearch.settings.shared.applySettingsCommand
 
@@ -58,7 +57,6 @@ internal fun buildSettingsScreenCallbacks(
         onDeleteCustomSearchEngine = viewModel::deleteCustomSearchEngine,
         onToggleFileType = viewModel::setFileTypeEnabled,
         onToggleFolders = viewModel::setShowFolders,
-        onToggleFilePreviews = viewModel::setFilePreviewsEnabled,
         onToggleSystemFiles = viewModel::setShowSystemFiles,
         onSetFolderWhitelistPatterns = viewModel::setFolderWhitelistPatterns,
         onSetFolderBlacklistPatterns = viewModel::setFolderBlacklistPatterns,
@@ -70,7 +68,6 @@ internal fun buildSettingsScreenCallbacks(
         onToggleOverlayMode = handlers.onToggleOverlayMode,
         onDismissOverlayAssistantTip = viewModel::dismissOverlayAssistantTip,
         setAliasCode = viewModel::setAlias,
-        setAliasEnabled = viewModel::setAliasEnabled,
         onSetPrimaryContactButton = viewModel::setPrimaryContactButton,
         onSetSecondaryContactButton = viewModel::setSecondaryContactButton,
         onWallpaperBackgroundAlphaChange = viewModel::setWallpaperBackgroundAlpha,
@@ -99,18 +96,9 @@ internal fun buildSettingsScreenCallbacks(
         onToggleSection = handlers.onToggleSection,
         onToggleSearchEngineCompactMode = viewModel::setSearchEngineCompactMode,
         onSetSearchEngineCompactRowCount = viewModel::setSearchEngineCompactRowCount,
-        onToggleSearchEngineAliasSuffixEnabled = viewModel::setSearchEngineAliasSuffixEnabled,
+        onToggleAliasSuffixEnabled = viewModel::setAliasSuffixEnabled,
         onToggleAliasTriggerAfterSpaceEnabled = viewModel::setAliasTriggerAfterSpaceEnabled,
         onSetAmazonDomain = viewModel::setAmazonDomain,
-        onSetCalculatorAlias = { code ->
-            viewModel.setAlias(AliasHandler.CALCULATOR_ALIAS_FEATURE_ID, code)
-        },
-        onSetUnitConverterAlias = { code ->
-            viewModel.setAlias(AliasHandler.UNIT_CONVERTER_ALIAS_FEATURE_ID, code)
-        },
-        onSetDateCalculatorAlias = { code ->
-            viewModel.setAlias(AliasHandler.DATE_CALCULATOR_ALIAS_FEATURE_ID, code)
-        },
         onSetCurrencyConverterAlias = { code ->
             viewModel.setAlias(AliasHandler.CURRENCY_CONVERTER_ALIAS_FEATURE_ID, code)
         },
@@ -123,10 +111,6 @@ internal fun buildSettingsScreenCallbacks(
         onSetSearchSectionAlias = { targetId, code ->
             viewModel.setAlias(targetId, code)
         },
-        onToggleCalculator = viewModel::setCalculatorEnabled,
-        onToggleUnitConverter = viewModel::setUnitConverterEnabled,
-        onToggleDateCalculator = viewModel::setDateCalculatorEnabled,
-        onToggleColorVisualizer = viewModel::setColorVisualizerEnabled,
         onToggleCurrencyConverter = viewModel::setCurrencyConverterEnabled,
         onToggleWorldClock = viewModel::setWorldClockEnabled,
         onToggleDictionary = viewModel::setDictionaryEnabled,
@@ -174,8 +158,8 @@ internal fun buildSettingsScreenCallbacks(
         onDeleteCustomAppShortcut = viewModel::deleteCustomAppShortcut,
         onLaunchDeviceSetting = viewModel::openSetting,
         onLaunchCalendarEvent = viewModel::openCalendarEvent,
-        onRequestAppUninstall = viewModel::requestUninstall,
-        onOpenAppInfo = viewModel::openAppInfo,
+        onHideCalendarEvent = viewModel::excludeCalendarEvent,
+        onUnhideCalendarEvent = viewModel::removeExcludedCalendarEvent,
         onAddHomeScreenWidget = handlers.onAddHomeScreenWidget,
         onAddQuickSettingsTile = handlers.onAddQuickSettingsTile,
         onSetDefaultAssistant = handlers.onSetDefaultAssistant,

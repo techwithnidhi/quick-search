@@ -2,69 +2,92 @@ package com.tk.quicksearch.search.data.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Small preference store for search indexes that are enumerated as a group.
  *
- * Values are copied once from the legacy central preference file and dual-written for one release
- * so existing backups and downgrades remain compatible. Startup/query scans then copy only this
- * bounded index instead of notes, images, and unrelated UI settings.
+ * Nicknames, triggers and alias codes live here. Backups put them in the central preference
+ * file, and [syncAfterImport] moves restored values into the index.
  */
-internal class SearchCustomizationStore(context: Context) {
+internal class SearchCustomizationStore private constructor(context: Context, upgradeIndex: Boolean) {
+    constructor(context: Context) : this(context, upgradeIndex = true)
+
     private val appContext = context.applicationContext
     private val indexedPrefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val legacyPrefs =
         appContext.getSharedPreferences(BasePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     init {
-        ensureMigrated()
+        if (upgradeIndex) upgradeDualWrittenIndex()
     }
+
+    /** The backing preferences instance, so process-wide caches can tell when it was replaced. */
+    val preferencesIdentity: Any get() = indexedPrefs
 
     fun snapshot(): Map<String, *> = indexedPrefs.all.filterKeys { it != KEY_SCHEMA_VERSION }
 
-    fun getString(key: String): String? =
-        indexedPrefs.getString(key, null) ?: legacyPrefs.getString(key, null)?.also { value ->
-            indexedPrefs.edit().putString(key, value).apply()
-        }
+    fun registerChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        indexedPrefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun getString(key: String): String? = indexedPrefs.getString(key, null)
 
     fun putString(
         key: String,
         value: String?,
     ) {
-        val indexedEditor = indexedPrefs.edit()
-        val legacyEditor = legacyPrefs.edit()
+        // Skip writes that change nothing, so they don't invalidate caches keyed on [version].
         if (value == null) {
-            indexedEditor.remove(key)
-            legacyEditor.remove(key)
-        } else {
-            indexedEditor.putString(key, value)
-            legacyEditor.putString(key, value)
+            if (!indexedPrefs.contains(key)) return
+        } else if (indexedPrefs.getString(key, null) == value) {
+            return
         }
+        val indexedEditor = indexedPrefs.edit()
+        if (value == null) indexedEditor.remove(key) else indexedEditor.putString(key, value)
+        // apply() updates the in-memory map before returning, so a reader that sees the new
+        // version also reads the new value.
         indexedEditor.apply()
-        legacyEditor.apply()
+        markChanged()
     }
 
-    private fun ensureMigrated() {
-        if (indexedPrefs.getInt(KEY_SCHEMA_VERSION, 0) >= SCHEMA_VERSION) return
+    private fun upgradeDualWrittenIndex() {
+        if (indexedPrefs.getInt(KEY_SCHEMA_VERSION, 0) != DUAL_WRITTEN_SCHEMA) return
         synchronized(migrationLock) {
-            if (indexedPrefs.getInt(KEY_SCHEMA_VERSION, 0) >= SCHEMA_VERSION) return
-            val editor = indexedPrefs.edit()
-            legacyPrefs.all.forEach { (key, value) ->
-                if (value is String && isIndexedKey(key)) editor.putString(key, value)
+            if (indexedPrefs.getInt(KEY_SCHEMA_VERSION, 0) != DUAL_WRITTEN_SCHEMA) return
+            // Schema 1 dual-wrote both files, so the index already holds the current values;
+            // only copy what it lacks, then drop the legacy copies.
+            val legacyKeys = legacyPrefs.all.filterKeys(::isIndexedKey)
+            val indexEditor = indexedPrefs.edit()
+            legacyKeys.forEach { (key, value) ->
+                if (value is String && !indexedPrefs.contains(key)) indexEditor.putString(key, value)
             }
-            editor.putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION).commit()
+            if (!indexEditor.putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION).commit()) return
+            markChanged()
+            if (legacyKeys.isNotEmpty()) {
+                legacyPrefs.edit().apply { legacyKeys.keys.forEach(::remove) }.commit()
+            }
         }
     }
 
-    private fun isIndexedKey(key: String): Boolean =
-        INDEXED_PREFIXES.any(key::startsWith)
-
-    private companion object {
+    companion object {
         const val PREFS_NAME = "search_customization_index"
-        const val KEY_SCHEMA_VERSION = "schema_version"
-        const val SCHEMA_VERSION = 1
-        val migrationLock = Any()
-        val INDEXED_PREFIXES =
+        private const val KEY_SCHEMA_VERSION = "schema_version"
+        private const val DUAL_WRITTEN_SCHEMA = 1
+        private const val SCHEMA_VERSION = 2
+        private val migrationLock = Any()
+        private val writeVersion = AtomicLong()
+
+        /**
+         * Process-wide count of writes to the index. Every write goes through this class, so
+         * caches compare it instead of copying and diffing the whole store.
+         */
+        val version: Long get() = writeVersion.get()
+
+        fun markChanged() {
+            writeVersion.incrementAndGet()
+        }
+        private val INDEXED_PREFIXES =
             listOf(
                 BasePreferences.KEY_ALIAS_CODE_PREFIX,
                 BasePreferences.KEY_NICKNAME_APP_PREFIX,
@@ -78,5 +101,33 @@ internal class SearchCustomizationStore(context: Context) {
                 BasePreferences.KEY_TRIGGER_SETTING_PREFIX,
                 BasePreferences.KEY_TRIGGER_NOTE_PREFIX,
             )
+
+        fun isIndexedKey(key: String): Boolean = INDEXED_PREFIXES.any(key::startsWith)
+
+        /**
+         * Backups carry these keys in the central preference file. After a restore wrote them
+         * there, move them into the index so they replace the current values. A full restore
+         * replaces everything, so it also drops index entries the backup doesn't have.
+         */
+        fun syncAfterImport(
+            context: Context,
+            fullRestore: Boolean,
+        ) {
+            val store = SearchCustomizationStore(context, upgradeIndex = false)
+            synchronized(migrationLock) {
+                val imported = store.legacyPrefs.all.filterKeys(::isIndexedKey)
+                val indexEditor = store.indexedPrefs.edit()
+                if (fullRestore) store.snapshot().keys.forEach(indexEditor::remove)
+                imported.forEach { (key, value) ->
+                    if (value is String) indexEditor.putString(key, value)
+                }
+                indexEditor.putInt(KEY_SCHEMA_VERSION, SCHEMA_VERSION)
+                if (!indexEditor.commit()) error("Failed to import search customizations")
+                markChanged()
+                if (imported.isNotEmpty()) {
+                    store.legacyPrefs.edit().apply { imported.keys.forEach(::remove) }.commit()
+                }
+            }
+        }
     }
 }

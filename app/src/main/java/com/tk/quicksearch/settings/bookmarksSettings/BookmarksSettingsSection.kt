@@ -1,11 +1,18 @@
 package com.tk.quicksearch.settings.bookmarksSettings
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.tk.quicksearch.settings.shared.settingsScrollClip
+import androidx.compose.ui.semantics.Role
+import com.tk.quicksearch.shared.ui.components.AppMessages
+import com.tk.quicksearch.shared.ui.components.AppIconButton
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +23,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import com.tk.quicksearch.shared.ui.components.AppLoadingIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,7 +51,8 @@ import com.tk.quicksearch.search.data.bookmarks.BookmarkRepository
 import com.tk.quicksearch.search.data.bookmarks.BookmarkUrls
 import com.tk.quicksearch.search.models.BookmarkInfo
 import com.tk.quicksearch.settings.appShortcutsSettings.shortcutMatchPriority
-import com.tk.quicksearch.settings.shared.SettingsCard
+import com.tk.quicksearch.shared.ui.components.SegmentedTile
+import com.tk.quicksearch.shared.ui.components.SegmentedTileRow
 import com.tk.quicksearch.shared.ui.components.AppAlertDialog
 import com.tk.quicksearch.shared.ui.components.AppUndoSnackbarPopup
 import com.tk.quicksearch.shared.ui.components.rememberUndoSnackbarController
@@ -58,6 +63,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.tk.quicksearch.shared.ui.components.TonalIconBadge
 
 private const val EXPORT_FILE_NAME = "bookmarks.html"
 
@@ -106,7 +112,7 @@ fun BookmarksSettingsSection(
                 val message =
                     withContext(Dispatchers.IO) { importBookmarksFile(context, repository, uri, defaultBrowser) }
                 isImporting = false
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                AppMessages.show(context, message, long = true)
             }
         }
 
@@ -115,7 +121,7 @@ fun BookmarksSettingsSection(
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 val message = withContext(Dispatchers.IO) { exportBookmarksFile(context, repository, uri) }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                AppMessages.show(context, message, long = true)
             }
         }
 
@@ -151,40 +157,52 @@ fun BookmarksSettingsSection(
         // With nothing saved, importing is the main way in, so it gets a card; otherwise it lives in
         // the header's menu.
         if (bookmarks.isEmpty()) {
-            SettingsCard(modifier = Modifier.fillMaxWidth().padding(bottom = DesignTokens.SectionTopPadding)) {
+            SegmentedTile(
+                index = 0,
+                count = 1,
+                modifier = Modifier.padding(bottom = DesignTokens.SpacingMedium),
+            ) {
                 BookmarkImportRow(isImporting = isImporting, onClick = launchImport)
             }
         }
-        SettingsCard(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
             if (displayed.isEmpty()) {
-                Text(
-                    text =
-                        stringResource(
-                            if (bookmarks.isEmpty()) R.string.bookmarks_empty else R.string.bookmarks_no_matches,
-                        ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(DesignTokens.SpacingLarge),
-                )
+                SegmentedTile(index = 0, count = 1) {
+                    Text(
+                        text =
+                            stringResource(
+                                if (bookmarks.isEmpty()) R.string.bookmarks_empty else R.string.bookmarks_no_matches,
+                            ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(DesignTokens.SpacingLarge),
+                    )
+                }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = screenHeight)) {
+                val listState = rememberLazyListState()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = screenHeight).settingsScrollClip(listState),
+                    verticalArrangement = Arrangement.spacedBy(DesignTokens.SegmentedListGap),
+                ) {
                     itemsIndexed(items = displayed, key = { _, bookmark -> bookmark.bookmarkId }) { index, bookmark ->
-                        BookmarkManagementRow(
-                            bookmark = bookmark,
-                            onClick = { editorTarget = BookmarkEditorTarget.Existing(bookmark) },
-                            onDelete = {
-                                scope.launch {
-                                    val deleted =
-                                        withContext(Dispatchers.IO) { repository.deleteForUndo(bookmark.bookmarkId) }
-                                            ?: return@launch
-                                    undoSnackbar.show(deletedMessage, MaterialSymbols.Delete) {
-                                        scope.launch(Dispatchers.IO) { repository.restore(deleted) }
+                        SegmentedTile(index = index, count = displayed.size) {
+                            BookmarkManagementRow(
+                                bookmark = bookmark,
+                                onClick = { editorTarget = BookmarkEditorTarget.Existing(bookmark) },
+                                onDelete = {
+                                    scope.launch {
+                                        val deleted =
+                                            withContext(Dispatchers.IO) { repository.deleteForUndo(bookmark.bookmarkId) }
+                                                ?: return@launch
+                                        undoSnackbar.show(deletedMessage, MaterialSymbols.DeleteOutline) {
+                                            scope.launch(Dispatchers.IO) { repository.restore(deleted) }
+                                        }
                                     }
-                                }
-                            },
-                        )
-                        if (index < displayed.lastIndex) HorizontalDivider(color = AppColors.SettingsDivider)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -196,23 +214,15 @@ fun BookmarksSettingsSection(
     if (showDeleteAllConfirm) {
         AppAlertDialog(
             onDismissRequest = { showDeleteAllConfirm = false },
+            confirmLabel = stringResource(R.string.dialog_delete),
+            onConfirm = {
+                showDeleteAllConfirm = false
+                scope.launch(Dispatchers.IO) { repository.deleteAll() }
+            },
+            dismissLabel = stringResource(R.string.dialog_cancel),
+            destructive = true,
             title = { Text(stringResource(R.string.bookmarks_delete_all_title)) },
             text = { Text(stringResource(R.string.bookmarks_delete_all_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteAllConfirm = false
-                        scope.launch(Dispatchers.IO) { repository.deleteAll() }
-                    },
-                ) {
-                    Text(text = stringResource(R.string.dialog_delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteAllConfirm = false }) {
-                    Text(text = stringResource(R.string.dialog_cancel))
-                }
-            },
         )
     }
 
@@ -265,39 +275,23 @@ private fun BookmarkImportRow(
     isImporting: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clickable(enabled = !isImporting, onClick = onClick)
-                .padding(horizontal = DesignTokens.CardHorizontalPadding, vertical = DesignTokens.CardVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(DesignTokens.ItemRowSpacing),
-    ) {
-        Box(modifier = Modifier.size(DesignTokens.IconSize), contentAlignment = Alignment.Center) {
+    SegmentedTileRow(
+        title = stringResource(R.string.bookmarks_import_title),
+        description = stringResource(R.string.bookmarks_import_desc),
+        modifier = Modifier.clickable(role = Role.Button, enabled = !isImporting, onClick = onClick),
+        leading = {
             if (isImporting) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Box(modifier = Modifier.size(DesignTokens.Spacing40), contentAlignment = Alignment.Center) {
+                    AppLoadingIndicator(
+                        modifier = Modifier.size(DesignTokens.IconSizeSmall),
+                    )
+                }
             } else {
-                Icon(
-                    imageVector = MaterialSymbols.Download,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(DesignTokens.IconSize),
-                )
+                TonalIconBadge(icon = MaterialSymbols.Download)
             }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.bookmarks_import_title),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.bookmarks_import_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+        },
+        verticalAlignment = Alignment.Top,
+    )
 }
 
 @Composable
@@ -309,13 +303,19 @@ private fun BookmarkManagementRow(
     Row(
         modifier =
             Modifier.fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(start = DesignTokens.CardHorizontalPadding, end = DesignTokens.SpacingXSmall)
-                .padding(vertical = DesignTokens.CardVerticalPadding),
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = DesignTokens.SpacingLarge, vertical = DesignTokens.SpacingLarge),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(DesignTokens.ItemRowSpacing),
+        horizontalArrangement = Arrangement.spacedBy(DesignTokens.SpacingLarge),
     ) {
-        BookmarkFavicon(bookmark = bookmark, size = DesignTokens.IconSize)
+        Box(
+            modifier = Modifier.size(DesignTokens.Spacing40)
+                .clip(AppShapes.full)
+                .background(AppColors.AccentTintTonal),
+            contentAlignment = Alignment.Center,
+        ) {
+            BookmarkFavicon(bookmark = bookmark, size = DesignTokens.IconSize)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = bookmark.name,
@@ -326,13 +326,13 @@ private fun BookmarkManagementRow(
             )
             Text(
                 text = BookmarkUrls.displayHost(bookmark.url),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onDelete) {
+        AppIconButton(onClick = onDelete, tooltip = stringResource(R.string.dialog_delete)) {
             Icon(
                 imageVector = MaterialSymbols.DeleteOutline,
                 contentDescription = stringResource(R.string.dialog_delete),

@@ -1,6 +1,7 @@
 package com.tk.quicksearch.search.core
 
 import com.tk.quicksearch.search.contacts.models.ContactButtonAction
+import com.tk.quicksearch.tools.aiSearch.LlmModelSelection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -12,15 +13,10 @@ internal interface SearchViewModelSearchEngineApi {
 
     fun setAlias(targetId: String, code: String) = searchEngineApiDelegate.setAlias(targetId, code)
 
-    fun setAliasEnabled(target: SearchTarget, enabled: Boolean) =
-        searchEngineApiDelegate.setAliasEnabled(target, enabled)
-
     fun getAlias(target: SearchTarget): String = searchEngineApiDelegate.getAlias(target)
 
     fun getAlias(targetId: String, defaultCode: String = ""): String =
         searchEngineApiDelegate.getAlias(targetId, defaultCode)
-
-    fun isAliasEnabled(target: SearchTarget): Boolean = searchEngineApiDelegate.isAliasEnabled(target)
 
     fun setSectionEnabled(section: SearchSection, enabled: Boolean) =
         searchEngineApiDelegate.setSectionEnabled(section, enabled)
@@ -40,14 +36,14 @@ internal interface SearchViewModelSearchEngineApi {
     fun dismissAccessibilityPermissionDisclaimer() =
         searchEngineApiDelegate.dismissAccessibilityPermissionDisclaimer()
 
-    fun showReleaseNotes() = searchEngineApiDelegate.showReleaseNotes()
 
     fun requestAiSearch(query: String) = searchEngineApiDelegate.requestAiSearch(query)
 
-    fun setShowStartSearchingOnOnboarding(show: Boolean) =
-        searchEngineApiDelegate.setShowStartSearchingOnOnboarding(show)
+    /** Reads the models last checked in the multi-model picker. Call off Main. */
+    fun getMultiModelSelections(): List<LlmModelSelection> = searchEngineApiDelegate.getMultiModelSelections()
 
-    fun onSearchEngineOnboardingDismissed() = searchEngineApiDelegate.onSearchEngineOnboardingDismissed()
+    fun requestMultiModelAiSearch(query: String, selections: List<LlmModelSelection>) =
+        searchEngineApiDelegate.requestMultiModelAiSearch(query, selections)
 
     fun getEnabledSearchTargets(): List<SearchTarget> = searchEngineApiDelegate.getEnabledSearchTargets()
 
@@ -107,15 +103,10 @@ class SearchViewModelSearchEngineApiDelegate internal constructor(
 
     fun setAlias(targetId: String, code: String) = aliasHandler().setAlias(targetId, code)
 
-    fun setAliasEnabled(target: SearchTarget, enabled: Boolean) =
-        aliasHandler().setAliasEnabled(target, enabled)
-
     fun getAlias(target: SearchTarget): String = aliasHandler().getAlias(target)
 
     fun getAlias(targetId: String, defaultCode: String): String =
         aliasHandler().getAlias(targetId, defaultCode)
-
-    fun isAliasEnabled(target: SearchTarget): Boolean = aliasHandler().isAliasEnabled(target)
 
     fun setSectionEnabled(section: SearchSection, enabled: Boolean) =
         sectionManager().setSectionEnabled(section, enabled)
@@ -138,26 +129,15 @@ class SearchViewModelSearchEngineApiDelegate internal constructor(
         releaseNotesHandler().dismissAccessibilityPermissionDisclaimer()
     }
 
-    fun showReleaseNotes() {
-        releaseNotesHandler().showReleaseNotes()
-    }
-
     fun requestAiSearch(query: String) = aiSearchHandler().requestAiSearch(query)
 
-    fun setShowStartSearchingOnOnboarding(show: Boolean) {
-        updateConfigState { it.copy(showStartSearchingOnOnboarding = show) }
-    }
+    fun getMultiModelSelections(): List<LlmModelSelection> = userPreferences.getMultiModelSelections()
 
-    fun onSearchEngineOnboardingDismissed() {
-        updateConfigState {
-            it.copy(
-                showSearchEngineOnboarding = false,
-                showStartSearchingOnOnboarding = false,
-            )
-        }
-        scope.launch(Dispatchers.IO) {
-            userPreferences.setHasSeenSearchEngineOnboarding(true)
-        }
+    /** Remembers [selections] for next time, then asks all of them [query] at once. */
+    fun requestMultiModelAiSearch(query: String, selections: List<LlmModelSelection>) {
+        if (selections.isEmpty()) return
+        scope.launch(Dispatchers.IO) { userPreferences.setMultiModelSelections(selections) }
+        aiSearchHandler().requestMultiModelAiSearch(query, selections)
     }
 
     fun getEnabledSearchTargets(): List<SearchTarget> = searchEngineManager().getEnabledSearchTargets()

@@ -1,15 +1,16 @@
 package com.tk.quicksearch.search.data
 
 import android.content.Context
+import com.tk.quicksearch.reminders.ReminderRepeat
 import com.tk.quicksearch.reminders.ReminderScheduler
-import com.tk.quicksearch.search.data.preferences.CalendarPreferences
-import com.tk.quicksearch.search.data.preferences.NicknamePreferences
 import com.tk.quicksearch.search.data.preferences.ReminderPreferences
+import com.tk.quicksearch.search.glance.GlanceTiming
 import com.tk.quicksearch.search.models.ReminderInfo
 import com.tk.quicksearch.search.noted.NotedGlanceTasks
 import com.tk.quicksearch.search.utils.SearchRankingUtils
 import com.tk.quicksearch.search.utils.SearchTextNormalizer
-import java.time.Instant
+import com.tk.quicksearch.shared.time.ScheduleRepeat
+import com.tk.quicksearch.widgets.utils.requestRemindersWidgetsRefresh
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,52 +28,6 @@ class ReminderRepository(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = ReminderPreferences(appContext)
 
-    init {
-        // TODO: Remove this migration once most users have updated past the release that added reminders.
-        migrateCustomCalendarEvents()
-    }
-
-    /**
-     * Calendar events created inside Quick Search are replaced by reminders. Moves them, with their pinned
-     * state, into reminders and clears the old store. Hidden events come back visible, since reminders
-     * can't be hidden. A no-op once that store is empty, and it
-     * also picks up events restored from an older backup.
-     */
-    private fun migrateCustomCalendarEvents() {
-        val calendarPreferences = CalendarPreferences(appContext)
-        if (calendarPreferences.getCustomEventsJson().isBlank()) return
-        // Several repositories can be created at once; the lock keeps events from migrating twice.
-        synchronized(lock) {
-            val raw = calendarPreferences.getCustomEventsJson()
-            if (raw.isBlank()) return
-            migrateCustomCalendarEvents(calendarPreferences, raw)
-        }
-    }
-
-    private fun migrateCustomCalendarEvents(calendarPreferences: CalendarPreferences, raw: String) {
-        val events = parseLegacyCustomEvents(raw)
-        val pinnedEventIds = calendarPreferences.getPinnedEventIds()
-        val nicknamePreferences = NicknamePreferences(appContext)
-        val nowMillis = System.currentTimeMillis()
-        val zoneId = ZoneId.systemDefault()
-
-        val migrated =
-            events.map { event ->
-                val reminder =
-                    legacyCustomEventToReminder(event, preferences.nextReminderId(), nowMillis, zoneId)
-                if (event.eventId in pinnedEventIds) preferences.pinReminder(reminder.reminderId)
-                calendarPreferences.unpinEvent(event.eventId)
-                calendarPreferences.removeExcludedEvent(event.eventId)
-                nicknamePreferences.setCalendarEventNickname(event.eventId, null)
-                reminder
-            }
-        if (migrated.isNotEmpty()) {
-            mutate { reminders -> reminders + migrated }
-            migrated.forEach { ReminderScheduler.schedule(appContext, it, nowMillis) }
-        }
-        calendarPreferences.setCustomEventsJson("")
-    }
-
     fun getAllReminders(): List<ReminderInfo> = readReminders()
 
     fun getReminderById(reminderId: Long): ReminderInfo? =
@@ -87,6 +42,7 @@ class ReminderRepository(context: Context) {
     fun searchReminders(
         query: String,
         includePastReminders: Boolean,
+        resultLimit: Int = Int.MAX_VALUE,
     ): List<ReminderInfo> {
         val normalizedQuery = SearchTextNormalizer.normalizeForSearch(query.trim())
         if (normalizedQuery.isBlank()) return emptyList()
@@ -99,6 +55,7 @@ class ReminderRepository(context: Context) {
                 if (SearchRankingUtils.isOtherMatch(priority)) null else reminder to priority
             }
             .sortedWith(compareBy<Pair<ReminderInfo, Int>> { it.second }.thenBy { it.first.dueMillis })
+            .take(resultLimit)
             .map { it.first }
             .toList()
     }
@@ -138,13 +95,18 @@ class ReminderRepository(context: Context) {
             .take(limit)
     }
 
-    /** [getUpcomingReminders] with Noted's upcoming tasks mixed in while "Use Noted" is on. */
+    /** [getUpcomingReminders] with Noted's upcoming tasks mixed in while "Noted Integration" is on. */
     fun getUpcomingRemindersAndNotedTasks(limit: Int): List<ReminderInfo> =
         (getUpcomingReminders(limit) + NotedGlanceTasks.upcomingAsReminders(appContext, limit))
             .sortedBy { it.dueMillis }
             .take(limit)
 
-    fun createReminder(title: String, date: LocalDate, timeMinutes: Int?): ReminderInfo {
+    fun createReminder(
+        title: String,
+        date: LocalDate,
+        timeMinutes: Int?,
+        repeat: ScheduleRepeat? = null,
+    ): ReminderInfo {
         lateinit var reminder: ReminderInfo
         mutate { reminders ->
             reminder =
@@ -153,6 +115,7 @@ class ReminderRepository(context: Context) {
                     title = title.trim(),
                     date = date,
                     timeMinutes = timeMinutes,
+                    repeat = repeat,
                 )
             reminders + reminder
         }
@@ -165,6 +128,7 @@ class ReminderRepository(context: Context) {
         title: String,
         date: LocalDate,
         timeMinutes: Int?,
+        repeat: ScheduleRepeat? = getReminderById(reminderId)?.repeat,
     ): ReminderInfo? {
         val before = getReminderById(reminderId)
         val updated =
@@ -174,6 +138,7 @@ class ReminderRepository(context: Context) {
                     title = title.trim(),
                     date = date,
                     timeMinutes = timeMinutes,
+                    repeat = repeat,
                     // A new time is a new occurrence, so it may surface on Home again.
                     isDismissedFromHome = reminder.isDismissedFromHome && !scheduleChanged,
                     dismissedFromHomeDate = reminder.dismissedFromHomeDate.takeUnless { scheduleChanged },
@@ -197,7 +162,13 @@ class ReminderRepository(context: Context) {
         preferences.unpinReminder(reminderId)
     }
 
-    fun setDone(reminderId: Long, isDone: Boolean): ReminderInfo? {
+    /**
+     * Marks the reminder done or not. A repeating reminder isn't finished by Done: it moves to its
+     * next date and stays open.
+     */
+    fun setDone(reminderId: Long, isDone: Boolean, nowMillis: Long = System.currentTimeMillis()): ReminderInfo? {
+        val repeat = getReminderById(reminderId)?.repeat
+        if (isDone && repeat != null) return moveToNextOccurrence(reminderId, repeat, nowMillis)
         val updated = updateOne(reminderId) { it.copy(isDone = isDone) } ?: return null
         if (isDone) {
             clearSnooze(reminderId)
@@ -206,6 +177,23 @@ class ReminderRepository(context: Context) {
         } else {
             ReminderScheduler.schedule(appContext, updated)
         }
+        return updated
+    }
+
+    private fun moveToNextOccurrence(reminderId: Long, repeat: ScheduleRepeat, nowMillis: Long): ReminderInfo? {
+        val updated =
+            updateOne(reminderId) { reminder ->
+                reminder.copy(
+                    date = ReminderRepeat.nextDate(reminder, repeat, nowMillis),
+                    isDone = false,
+                    isDismissedFromHome = false,
+                    dismissedFromHomeDate = null,
+                )
+            } ?: return null
+        clearSnooze(reminderId)
+        preferences.setHomeHiddenUntil(reminderId, null)
+        ReminderScheduler.cancelNotification(appContext, reminderId)
+        ReminderScheduler.schedule(appContext, updated, nowMillis)
         return updated
     }
 
@@ -323,9 +311,16 @@ class ReminderRepository(context: Context) {
             writeReminders(transform(readReminders()))
         }
         notifyChanged()
+        requestRemindersWidgetsRefresh(appContext)
     }
 
-    private fun readReminders(): List<ReminderInfo> = parseReminders(preferences.getRemindersJson())
+    private fun readReminders(): List<ReminderInfo> {
+        val raw = preferences.getRemindersJson()
+        // Preferences hand back the same string until the next write, so this is usually an
+        // identity check; only a changed value is parsed again.
+        parsedCache?.let { (cachedRaw, reminders) -> if (cachedRaw === raw || cachedRaw == raw) return reminders }
+        return parseReminders(raw).also { parsedCache = raw to it }
+    }
 
     private fun writeReminders(reminders: List<ReminderInfo>) {
         preferences.setRemindersJson(serializeReminders(reminders))
@@ -333,6 +328,12 @@ class ReminderRepository(context: Context) {
 
     companion object {
         const val SNOOZE_MILLIS = 30L * 60L * 1000L
+
+        /** Most reminders a regular search returns; the collapsed card shows only the first. */
+        const val SEARCH_RESULT_LIMIT = 25
+
+        /** The last reminders JSON read and its parsed reminders, shared by every repository. */
+        @Volatile private var parsedCache: Pair<String, List<ReminderInfo>>? = null
 
         /** When [reminder] joins At a Glance: from the morning for an undated one, else ahead of its time. */
         fun glanceVisibleFromMillis(reminder: ReminderInfo): Long =
@@ -360,11 +361,8 @@ class ReminderRepository(context: Context) {
         private const val FIELD_DONE = "done"
         private const val FIELD_DISMISSED_FROM_HOME = "dismissedFromHome"
         private const val FIELD_DISMISSED_FROM_HOME_DATE = "dismissedFromHomeDate"
-
-        private const val LEGACY_FIELD_EVENT_ID = "eventId"
-        private const val LEGACY_FIELD_TITLE = "title"
-        private const val LEGACY_FIELD_DATE_TIME_MILLIS = "dateTimeMillis"
-        private const val LEGACY_FIELD_ALL_DAY = "allDay"
+        private const val FIELD_REPEAT_INTERVAL = "repeatInterval"
+        private const val FIELD_REPEAT_UNIT = "repeatUnit"
 
         private val lock = Any()
         private val _changes = MutableStateFlow(0)
@@ -401,6 +399,7 @@ class ReminderRepository(context: Context) {
                         obj.optString(FIELD_DISMISSED_FROM_HOME_DATE)
                             .takeIf { it.isNotBlank() }
                             ?.let { value -> runCatching { LocalDate.parse(value) }.getOrNull() },
+                    repeat = ReminderRepeat.repeat(obj.optInt(FIELD_REPEAT_INTERVAL, 1), obj.optString(FIELD_REPEAT_UNIT)),
                 )
             }
         }
@@ -420,61 +419,15 @@ class ReminderRepository(context: Context) {
                             reminder.dismissedFromHomeDate?.let {
                                 put(FIELD_DISMISSED_FROM_HOME_DATE, it.toString())
                             }
+                            reminder.repeat?.let {
+                                put(FIELD_REPEAT_INTERVAL, it.interval)
+                                put(FIELD_REPEAT_UNIT, ReminderRepeat.unitName(it.unit))
+                            }
                         },
                 )
             }
             return array.toString()
         }
 
-        internal data class LegacyCustomEvent(
-            val eventId: Long,
-            val title: String,
-            val dateTimeMillis: Long,
-            val allDay: Boolean,
-        )
-
-        internal fun parseLegacyCustomEvents(raw: String): List<LegacyCustomEvent> {
-            val array = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-            return (0 until array.length()).mapNotNull { index ->
-                val obj = array.optJSONObject(index) ?: return@mapNotNull null
-                val eventId = obj.optLong(LEGACY_FIELD_EVENT_ID, 0L)
-                val title = obj.optString(LEGACY_FIELD_TITLE).orEmpty()
-                val dateTimeMillis = obj.optLong(LEGACY_FIELD_DATE_TIME_MILLIS, 0L)
-                if (eventId == 0L || title.isBlank() || dateTimeMillis <= 0L) return@mapNotNull null
-                LegacyCustomEvent(
-                    eventId = eventId,
-                    title = title,
-                    dateTimeMillis = dateTimeMillis,
-                    allDay = obj.optBoolean(LEGACY_FIELD_ALL_DAY, true),
-                )
-            }
-        }
-
-        /**
-         * All-day events become reminders without a time. Events already in the past are marked done and
-         * kept off Home, so the migration doesn't surface a pile of overdue reminders.
-         */
-        internal fun legacyCustomEventToReminder(
-            event: LegacyCustomEvent,
-            reminderId: Long,
-            nowMillis: Long,
-            zoneId: ZoneId,
-        ): ReminderInfo {
-            val dateTime = Instant.ofEpochMilli(event.dateTimeMillis).atZone(zoneId)
-            val reminder =
-                ReminderInfo(
-                    reminderId = reminderId,
-                    title = event.title.trim(),
-                    date = dateTime.toLocalDate(),
-                    timeMinutes = if (event.allDay) null else dateTime.hour * 60 + dateTime.minute,
-                )
-            val isPast =
-                if (event.allDay) {
-                    reminder.date.isBefore(Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate())
-                } else {
-                    reminder.dueMillis(zoneId) <= nowMillis
-                }
-            return if (isPast) reminder.copy(isDone = true, isDismissedFromHome = true) else reminder
-        }
     }
 }

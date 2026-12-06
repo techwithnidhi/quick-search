@@ -1,6 +1,7 @@
 package com.tk.quicksearch.search.core
 
-import com.tk.quicksearch.shared.featureFlags.FeatureFlags
+import com.tk.quicksearch.shared.util.isLikelyWebUrl
+
 
 internal class SearchVisibilityStateResolver {
     fun apply(state: SearchUiState): SearchUiState =
@@ -28,7 +29,7 @@ internal class SearchVisibilityStateResolver {
             state.query.isBlank() &&
                 state.recentApps.isEmpty() &&
                 state.pinnedApps.isEmpty() &&
-                state.appFolders.isEmpty() ->
+                state.appFolders.all { it.inWidgetsPanel } ->
                 ScreenVisibilityState.Empty
             else -> ScreenVisibilityState.Content
         }
@@ -43,7 +44,7 @@ internal class SearchVisibilityStateResolver {
                 val hasContent =
                     state.recentApps.isNotEmpty() ||
                         state.pinnedApps.isNotEmpty() ||
-                        state.appFolders.isNotEmpty() ||
+                        state.appFolders.any { !it.inWidgetsPanel } ||
                         (state.showAllAppsButton && state.allApps.any { it.hasLaunchIntent })
                 if (hasContent) {
                     AppsSectionVisibility.ShowingResults(hasPinned = state.pinnedApps.isNotEmpty())
@@ -186,9 +187,6 @@ internal class SearchVisibilityStateResolver {
         }
 
     private fun computeNotesSectionVisibility(state: SearchUiState): NotesSectionVisibility {
-        if (!FeatureFlags.isSearchSectionEnabled(SearchSection.NOTES)) {
-            return NotesSectionVisibility.Hidden
-        }
         val sectionEnabled = isSectionEnabledForCurrentQuery(state, SearchSection.NOTES)
         return when {
             !sectionEnabled -> NotesSectionVisibility.Hidden

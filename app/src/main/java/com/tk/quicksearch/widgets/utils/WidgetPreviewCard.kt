@@ -1,5 +1,9 @@
 package com.tk.quicksearch.widgets.utils
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.tk.quicksearch.shared.ui.theme.AppShapes
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -44,7 +46,6 @@ import com.tk.quicksearch.widgets.mediaControlsWidget.MediaControlsWidgetPreview
 import com.tk.quicksearch.widgets.noteWidget.NoteWidgetPreview
 import com.tk.quicksearch.widgets.atAGlanceWidget.AtAGlanceWidgetPreview
 import com.tk.quicksearch.widgets.searchWidget.MicAction
-import kotlin.math.floor
 
 /** The home screen wallpaper to draw widget previews on, or null without wallpaper access. */
 @Composable
@@ -80,7 +81,6 @@ fun WidgetPreviewCard(
     launcherContentScale: Float = 1f,
 ) {
     val previewState = state.enforceVariantConstraints(widgetVariant)
-    val context = LocalContext.current
     val wallpaperBitmap = rememberWidgetPreviewWallpaper()
     if (widgetVariant == WidgetVariant.MEDIA_CONTROLS) {
         MediaControlsWidgetPreview(state = previewState, wallpaperBitmap = wallpaperBitmap)
@@ -98,6 +98,25 @@ fun WidgetPreviewCard(
         )
         return
     }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        SearchBarWidgetPreview(
+            previewState = previewState,
+            widgetVariant = widgetVariant,
+            wallpaperBitmap = wallpaperBitmap,
+            measuredWidth = maxWidth - PREVIEW_WALLPAPER_HORIZONTAL_PADDING * 2,
+        )
+    }
+}
+
+/** The search bar and Custom Buttons previews; [measuredWidth] is the room the bar gets on screen. */
+@Composable
+private fun SearchBarWidgetPreview(
+    previewState: WidgetPreferences,
+    widgetVariant: WidgetVariant,
+    wallpaperBitmap: ImageBitmap?,
+    measuredWidth: androidx.compose.ui.unit.Dp,
+) {
+    val context = LocalContext.current
     val colors = calculatePreviewColors(previewState)
     val borderShape = RoundedCornerShape(previewState.borderRadiusDp.dp)
     val shouldShowBorder = previewState.borderWidthDp >= WidgetConfigConstants.BORDER_VISIBILITY_THRESHOLD
@@ -113,16 +132,46 @@ fun WidgetPreviewCard(
         )
     val verticalInset = previewState.internalVerticalPaddingDp.finiteOr(0f).dp
     val innerHorizontalPadding = WidgetConfigConstants.PREVIEW_INNER_PADDING
-    val previewBarHeight = (WidgetConfigConstants.PREVIEW_HEIGHT - (verticalInset * 2)).coerceAtLeast(1.dp)
     val customButtons = previewState.customButtons.filterNotNull()
     val iconSize = WidgetConfigConstants.PREVIEW_ICON_SIZE * previewState.iconSizeScale
+    // Shows every row the buttons need at the width the preview has; the placed widget shows as many
+    // rows as its height allows.
+    val customButtonsGrid =
+        if (widgetVariant == WidgetVariant.CUSTOM_BUTTONS_ONLY) {
+            WidgetLayoutUtils.customButtonsGrid(
+                count = customButtons.size,
+                availableWidth = measuredWidth - (outerHorizontalPadding + WidgetLayoutUtils.customButtonsInset) * 2,
+                gap = WidgetLayoutUtils.customButtonsGap(customButtons.size, measuredWidth),
+                cellSize = WidgetLayoutUtils.customButtonCellSize(iconSize),
+            )
+        } else {
+            null
+        }
+    val previewBarHeight =
+        ((customButtonsGrid?.barHeight ?: WidgetConfigConstants.PREVIEW_HEIGHT) - (verticalInset * 2)).coerceAtLeast(1.dp)
+    val showMic = previewState.micAction != MicAction.OFF
+    val searchShortcuts = if (widgetVariant == WidgetVariant.STANDARD) {
+        customButtons.take(
+            WidgetLayoutUtils.searchShortcutCapacity(
+                widgetWidth = previewWidth,
+                innerWidth = previewWidth - outerHorizontalPadding * 2,
+                showLabel = previewState.showLabel,
+                showSearchIcon = previewState.showSearchIcon,
+                iconSize = iconSize,
+                showMic = showMic,
+            ),
+        )
+    } else {
+        emptyList()
+    }
+    val searchActionsWidth = WidgetLayoutUtils.searchActionsWidth(searchShortcuts.size + if (showMic) 1 else 0)
 
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(previewBarHeight + (PREVIEW_WALLPAPER_VERTICAL_PADDING * 2))
-                .clip(DesignTokens.ShapeLarge)
+                .clip(AppShapes.large)
                 .then(
                     wallpaperBitmap?.let { bitmap ->
                         Modifier.paint(
@@ -165,11 +214,20 @@ fun WidgetPreviewCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (previewState.showLabel) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            color = colors.textIcon,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(
+                                start = if (searchActionsWidth > 0.dp && previewState.showSearchIcon) iconSize else 0.dp,
+                                end = searchActionsWidth,
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                color = colors.textIcon,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     if (previewState.showSearchIcon) {
@@ -191,7 +249,10 @@ fun WidgetPreviewCard(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = innerHorizontalPadding),
+                            .padding(
+                                start = innerHorizontalPadding,
+                                end = innerHorizontalPadding + searchActionsWidth,
+                            ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -224,21 +285,21 @@ fun WidgetPreviewCard(
 
             when (widgetVariant) {
                 WidgetVariant.STANDARD -> {
-                    if (customButtons.isNotEmpty() || previewState.micAction != MicAction.OFF) {
+                    if (searchShortcuts.isNotEmpty() || showMic) {
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(end = innerHorizontalPadding),
+                                    .padding(end = WidgetLayoutUtils.searchActionsInset),
                             contentAlignment = Alignment.CenterEnd,
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(WidgetConfigConstants.CUSTOM_BUTTON_SPACING),
+                                horizontalArrangement = Arrangement.spacedBy(WidgetLayoutUtils.searchActionsGap),
                             ) {
-                                customButtons.forEach { action ->
+                                searchShortcuts.forEach { action ->
                                     Box(
-                                        modifier = Modifier.size(36.dp), // Match micTouchSpace from actual widget
+                                        modifier = Modifier.size(DesignTokens.MinTouchTarget),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         CustomWidgetButtonIcon(
@@ -249,9 +310,9 @@ fun WidgetPreviewCard(
                                         )
                                     }
                                 }
-                                if (previewState.micAction != MicAction.OFF) {
+                                if (showMic) {
                                     Box(
-                                        modifier = Modifier.size(36.dp), // Match micTouchSpace from actual widget
+                                        modifier = Modifier.size(DesignTokens.MinTouchTarget),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
@@ -276,59 +337,67 @@ fun WidgetPreviewCard(
                             R.drawable.ic_widget_shortcut,
                             R.drawable.ic_widget_settings,
                         )
-                    val touchSpace = if (customButtons.size >= 5 || customButtons.isEmpty()) 28.dp else 36.dp
-                    val containerWidth =
-                        (previewWidth.value - (outerHorizontalPadding.value * 2f)).coerceAtLeast(0f)
-                    val availableWidth =
-                        (containerWidth - (innerHorizontalPadding.value * 2f)).coerceAtLeast(0f)
-                    val minimumGap = if (touchSpace == 28.dp) 4.dp else 8.dp
-                    val maxVisibleButtons =
-                        if (customButtons.isEmpty()) {
-                            0
-                        } else {
-                            floor((availableWidth - minimumGap.value) / (touchSpace.value + minimumGap.value))
-                                .toInt()
-                                .coerceIn(0, customButtons.size)
-                        }
-                    val visibleButtons = customButtons.take(maxVisibleButtons)
+                    val grid = customButtonsGrid ?: WidgetLayoutUtils.CustomButtonsGrid(columns = 0, rows = 1)
+                    val touchSpace = grid.cellSize
+                    val visibleButtons = customButtons.take(grid.capacity)
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = innerHorizontalPadding),
+                                .padding(horizontal = WidgetLayoutUtils.customButtonsInset),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             if (visibleButtons.isNotEmpty()) {
-                                visibleButtons.forEach { action ->
-                                    Box(
-                                        modifier = Modifier.size(touchSpace),
-                                        contentAlignment = Alignment.Center,
+                                // Each row keeps a full row's spacing, so columns line up and a short last row centers.
+                                val columns = minOf(grid.columns, visibleButtons.size).coerceAtLeast(1)
+                                val contentWidth = measuredWidth - (outerHorizontalPadding + WidgetLayoutUtils.customButtonsInset) * 2
+                                val gap = ((contentWidth - touchSpace * columns) / (columns + 1)).coerceAtLeast(0.dp)
+                                visibleButtons.chunked(columns).forEach { rowButtons ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
                                     ) {
-                                        CustomWidgetButtonIcon(
-                                            action = action,
-                                            iconSize = iconSize,
-                                            iconPackPackage = iconPackPackage,
-                                            tintColor = colors.textIcon,
-                                        )
+                                        rowButtons.forEach { action ->
+                                            Box(
+                                                modifier =
+                                                    Modifier
+                                                        .padding(horizontal = gap / 2)
+                                                        .size(touchSpace),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                CustomWidgetButtonIcon(
+                                                    action = action,
+                                                    iconSize = iconSize,
+                                                    iconPackPackage = iconPackPackage,
+                                                    tintColor = colors.textIcon,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             } else {
-                                placeholderIcons.forEach { iconRes ->
-                                    Box(
-                                        modifier = Modifier.size(touchSpace),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = iconRes),
-                                            contentDescription = null,
-                                            tint = colors.textIcon,
-                                            modifier = Modifier.size(iconSize),
-                                        )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    placeholderIcons.take(grid.columns).forEach { iconRes ->
+                                        Box(
+                                            modifier = Modifier.size(touchSpace),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(id = iconRes),
+                                                contentDescription = null,
+                                                tint = colors.textIcon,
+                                                modifier = Modifier.size(iconSize),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -381,11 +450,16 @@ private fun calculatePreviewColors(state: WidgetPreferences): PreviewColors {
     val customBackgroundColor = state.backgroundColor?.let(::Color)
     val deviceThemeBackgroundColor =
         if (state.useDeviceThemeBackground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (isSystemInDarkTheme) {
-                dynamicDarkColorScheme(context).primary
-            } else {
-                dynamicLightColorScheme(context).primary
-            }
+            // Matches res/color*-v31/quick_search_widget_device_primary: Material surface tones.
+            Color(
+                context.getColor(
+                    if (isSystemInDarkTheme) {
+                        android.R.color.system_neutral2_800
+                    } else {
+                        android.R.color.system_neutral2_100
+                    },
+                ),
+            )
         } else {
             null
         }

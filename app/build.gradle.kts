@@ -9,14 +9,16 @@ plugins {
 
 android {
     namespace = "com.tk.quicksearch"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.tk.quicksearch"
         minSdk = 24
         targetSdk = 37
-        versionCode = 104
-        versionName = "5.0"
+        versionCode = 113
+        versionName = "5.3"
         manifestPlaceholders["profileCaptureExported"] =
             providers.gradleProperty("profileCapture").orElse("false").get().toBoolean()
 
@@ -86,6 +88,7 @@ android {
                 "in",
                 "it",
                 "ja",
+                "ko",
                 "nl",
                 "pl",
                 "pt-rBR",
@@ -149,6 +152,7 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.material.color.utilities)

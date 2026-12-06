@@ -23,6 +23,8 @@ plugins {
 extensions.configure<LibraryExtension> {
     namespace = "com.tk.quicksearch"
     compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) declares minCompileSdk 37.1; the legacy DSL ignores this
+    // until the new-DSL / built-in-Kotlin migration lands (see handover-p1.md).
 
     defaultConfig {
         minSdk = 24
@@ -30,8 +32,8 @@ extensions.configure<LibraryExtension> {
         // Library modules do not generate app-level BuildConfig fields by default,
         // but upstream :app source (e.g. CrashLogManager) reads them. Mirror the
         // upstream :app values here so those call sites compile.
-        buildConfigField("String", "VERSION_NAME", "\"5.0\"")
-        buildConfigField("int", "VERSION_CODE", "104")
+        buildConfigField("String", "VERSION_NAME", "\"5.3\"")
+        buildConfigField("int", "VERSION_CODE", "113")
         // Upstream :app has a `distribution` flavor dimension; core consumes `standard`.
         buildConfigField("String", "FLAVOR", "\"standard\"")
         buildConfigField("String", "APPLICATION_ID", "\"com.tk.quicksearch\"")
@@ -87,6 +89,7 @@ dependencies {
     api(libs.androidx.ui.graphics)
     api(libs.androidx.ui.tooling.preview)
     api(libs.androidx.material3)
+    api(libs.androidx.graphics.shapes)
     api(libs.androidx.material.icons.extended)
     api(libs.androidx.glance.appwidget)
     api(libs.androidx.profileinstaller)
